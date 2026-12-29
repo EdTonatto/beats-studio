@@ -44,15 +44,26 @@ async function reamostrar(buffer, taxa, canais, inicio, dur, fade) {
   return ctx.startRendering();
 }
 
+// silêncio com um estalo bem alto em cada momento marcante, para alinhar a música no editor
+function faixaPicos(ctx, tempos, dur, canais) {
+  const taxa = ctx.sampleRate, b = ctx.createBuffer(canais, Math.round(dur * taxa), taxa);
+  for (let c = 0; c < canais; c++) {
+    const y = b.getChannelData(c);
+    for (const q of tempos) for (let i = 0, k = Math.round(q * taxa); i < .08 * taxa && k + i < y.length; i++)
+      y[k + i] = Math.max(-1, Math.min(1, 1.6 * Math.cos(2 * Math.PI * 1000 * i / taxa))) * Math.exp(-45 * i / taxa) * .9;
+  }
+  return b;
+}
+
 function parar() {
   if (!tocando) return;
-  cancelAnimationFrame(tocando.quadro); tocando.fonte.onended = null; tocando.fonte.stop(); tocando.ctx.close(); tocando = null;
+  cancelAnimationFrame(tocando.quadro); tocando.fonte.onended = null; tocando.fonte.stop(); tocando.picos?.stop(); tocando.ctx.close(); tocando = null;
   $('tocar').textContent = 'TOCAR';
 }
 
 function ocupar(sim) {
   ocupado = sim;
-  for (const id of ['montar', 'musica', 'arquivo-tema']) $(id).disabled = sim;
+  for (const id of ['montar', 'musica', 'arquivo-tema', 'som']) $(id).disabled = sim;
   $('capa').disabled = sim || !projeto;
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
 }
@@ -126,17 +137,21 @@ $('montar').onclick = async () => {
     const motor = await criarMotor(tema, codigo, mapa, t1 || t2 ? [t1, t2] : null);
     projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
     pintar(Math.min(3, dur / 2));
-    diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).`);
+    diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${mapa.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
   } catch (e) { console.error(e); diz(e.message, true); }
   ocupar(false);
 };
+
+$('som').onchange = () => { parar(); $('baixar').hidden = true; };
 
 $('tocar').onclick = () => {
   if (tocando) return parar();
   const ctx = new AudioContext(), fonte = ctx.createBufferSource(), p = projeto;
   fonte.buffer = bufferMusica; fonte.connect(ctx.destination);
   const zero = ctx.currentTime + .1; fonte.start(zero, p.inicio, p.dur);
-  tocando = { ctx, fonte };
+  let picos = null;
+  if ($('som').value === 'picos') { picos = ctx.createBufferSource(); picos.buffer = faixaPicos(ctx, p.mapa.dourados, p.dur, 1); picos.connect(ctx.destination); picos.start(zero); }
+  tocando = { ctx, fonte, picos };
   // o som sai do alto-falante um pouco depois do relógio do áudio (bastante em fone Bluetooth): desconta esse atraso
   const passo = () => { const atraso = ctx.outputLatency || ctx.baseLatency || 0; pintar(Math.min(p.dur, Math.max(0, ctx.currentTime - zero - atraso))); tocando.quadro = requestAnimationFrame(passo); };
   fonte.onended = parar; passo(); $('tocar').textContent = 'PARAR';
@@ -177,7 +192,9 @@ async function exportar(p, progresso) {
   await ve.flush(); ve.close();
 
   // áudio
-  const pcm = await reamostrar(bufferMusica, 48000, 2, p.inicio, total / FPS, true);
+  const pcm = $('som').value === 'picos'
+    ? faixaPicos(new OfflineAudioContext(2, 1, 48000), p.mapa.dourados, total / FPS, 2)
+    : await reamostrar(bufferMusica, 48000, 2, p.inicio, total / FPS, true);
   const blocos = []; let cfgA = null;
   const ae = new AudioEncoder({ error: e => erro = e, output: (c, m) => {
     if (m?.decoderConfig?.description) cfgA = new Uint8Array(m.decoderConfig.description);

@@ -72,6 +72,12 @@ a[hidden]{display:none!important}
   </fieldset>
   <fieldset>
     <legend>3. AJUSTES (opcional)</legend>
+    <label for="som">Som do vídeo</label>
+    <select id="som">
+      <option value="picos">Só picos para alinhar no Instagram (sem música)</option>
+      <option value="musica">Com a música</option>
+    </select>
+    <p style="color:var(--suave);font-size:13px;margin-top:6px">Na prévia a música sempre toca, para você conferir. No modo de picos, o MP4 leva só os estalos.</p>
     <div class="par">
       <div><label for="bpm">BPM, se a batida sair errada</label><input type="number" id="bpm" min="50" max="220" placeholder="automático"></div>
       <div><label for="dourados">Dourados (s, separados por vírgula)</label><input id="dourados" placeholder="automático"></div>

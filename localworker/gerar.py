@@ -70,6 +70,17 @@ def montar_html(o, mapa, tema, destino):
 <script>{ler('motor.js')}
 if(!navigator.webdriver){{const t0=performance.now();(function f(){{desenhar(((performance.now()-t0)/1000)%M.duracao);requestAnimationFrame(f)}})()}}</script>""")
 
+def faixa_picos(tempos, dur, taxa=48000):
+    """Silêncio com um estalo bem alto em cada momento marcante, para alinhar a música no editor."""
+    import numpy as np
+    y = np.zeros(int(round(dur * taxa)), np.float32)
+    t = np.arange(int(.08 * taxa)) / taxa
+    estalo = (np.clip(1.6 * np.cos(2 * np.pi * 1000 * t), -1, 1) * np.exp(-t * 45) * .9).astype(np.float32)
+    for q in tempos:
+        i = int(round(q * taxa)); n = min(len(estalo), len(y) - i)
+        if n > 0: y[i:i + n] = estalo[:n]
+    return y
+
 def main():
     from analisar import carregar, analisar, escolher_tema, sugerir_trecho
     a = argparse.ArgumentParser()
@@ -81,6 +92,8 @@ def main():
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")
     a.add_argument("--minimo", type=float, default=60, help="duração mínima do trecho automático")
+    a.add_argument("--som", choices=["picos", "musica"], default="picos",
+                   help="picos (padrão): sem música, só estalos nos momentos marcantes; musica: com a música")
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
     a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
@@ -125,9 +138,16 @@ def main():
     lista = os.path.join(o.saida, "partes.txt")
     with open(lista, "w", encoding="utf-8") as f: f.writelines(f"file '{os.path.basename(x)}'\n" for x in arqs)
     mp4 = os.path.join(o.saida, "video.mp4")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lista, "-ss", str(o.inicio), "-t", str(total / o.fps),
-        "-i", o.musica, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-        *(["-af", f"afade=t=in:d=0.15,afade=t=out:st={max(0, total / o.fps - 1.5)}:d=1.5"] if o.duracao else []), "-movflags", "+faststart", mp4], check=True)
+    dur = total / o.fps
+    if o.som == "picos":
+        entrada, audio, filtro = ["-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "-"], faixa_picos(mapa["dourados"], dur).tobytes(), []
+    else:
+        entrada, audio = ["-ss", str(o.inicio), "-t", str(dur), "-i", o.musica], None
+        filtro = ["-af", f"afade=t=in:d=0.15,afade=t=out:st={max(0, dur - 1.5)}:d=1.5"] if o.duracao else []
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lista, *entrada,
+        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", *filtro, "-movflags", "+faststart", mp4], input=audio, check=True)
+    if o.som == "picos":
+        print(f"No Instagram, comece a música em {o.inicio:.2f} s. Picos no vídeo (s): {', '.join(f'{v:.2f}' for v in mapa['dourados'])}")
     for x in arqs + [lista]: os.remove(x)
     print(f"pronto: {mp4} ({time.time() - t0:.0f} s)")
 
