@@ -198,7 +198,9 @@ async function exportar(p, progresso) {
   const blocos = []; let cfgA = null;
   const ae = new AudioEncoder({ error: e => erro = e, output: (c, m) => {
     if (m?.decoderConfig?.description) cfgA = new Uint8Array(m.decoderConfig.description);
-    const dados = new Uint8Array(c.byteLength); c.copyTo(dados); blocos.push({ dados, ts: c.timestamp });
+    let dados = new Uint8Array(c.byteLength); c.copyTo(dados);
+    if (audio.nome === 'aac' && dados[0] === 0xff && (dados[1] & 0xf6) === 0xf0) dados = dados.subarray(dados[1] & 1 ? 7 : 9);   // tira cabeçalho ADTS
+    blocos.push({ dados, ts: c.timestamp });
   } });
   ae.configure(audio.config);
   for (let i = 0; i < pcm.length; i += 4800) {
@@ -214,7 +216,8 @@ async function exportar(p, progresso) {
   return { codecAudio: audio.nome, blob: montarMP4([
     { tipo: 'video', escala: 90000, largura: 1080, altura: 1920, config: cfgAvc,
       amostras: quadros.map((q, i) => ({ dados: q.dados, chave: q.chave, dur: passo, atraso: Math.round(q.ts * .09) - i * passo })) },
-    { tipo: 'audio', escala: 48000, canais: 2, codec: audio.nome, config: cfgA || (audio.nome === 'aac' ? Uint8Array.of(0x11, 0x90) : new Uint8Array(0)),
+    { tipo: 'audio', escala: 48000, canais: 2, codec: audio.nome, // AAC-LC 48 kHz estéreo é sempre 0x11 0x90. Não usa o que o navegador devolve: no Safari/iPhone (WebKit, bug 302253) vem em outro formato e o vídeo sai mudo.
+      config: audio.nome === 'aac' ? Uint8Array.of(0x11, 0x90) : (cfgA || new Uint8Array(0)),
       amostras: blocos.map((b, i) => ({ dados: b.dados, dur: i + 1 < blocos.length ? Math.round((blocos[i + 1].ts - b.ts) * .048) : (audio.nome === 'aac' ? 1024 : 960) })) },
   ]) };
 }
