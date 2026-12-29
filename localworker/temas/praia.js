@@ -41,6 +41,7 @@ TEMAS.praia={
     for(let k=0;k<7;k++){const q=mod(rnd(k)*700+t*(20+k*4),W+80)-40,h=40+rnd(k+3)*110+Math.sin(t+k)*8,f=Math.sin(t*8+k*2)*6;linha([[q-11,h-f],[q-4,h-3],[q,h],[q+4,h-3],[q+11,h-f]],'#26324a',3)}
     if(go<1.2)for(let k=0;k<5;k++){const q=clamp(go/1.2*1.3-k*.06),fx=[70,190,310,430,500][k],fy=60+rnd(k+Math.floor(t/9))*90;if(q<=0||q>=1)continue;for(let m=0;m<18;m++){const a=m/18*TAU,d=(1-(1-q)**2)*62;g.globalAlpha=1-q;ret(fx+Math.cos(a)*d-2,fy+Math.sin(a)*d+q*q*18-2,5,5,['#ffd84a','#fff','#ff7a1f'][m%3])}g.globalAlpha=1}},
   neblina(t,p,e,i){const q=g.createLinearGradient(0,HOR-12,0,HOR+60);q.addColorStop(0,'rgba(255,244,214,0)');q.addColorStop(.25,'rgba(255,244,214,.75)');q.addColorStop(1,'rgba(255,236,190,0)');g.fillStyle=q;g.fillRect(-12,HOR-12,W+24,72)},
+  mascote(t){this.pessoa(t,.6,1,false)},
   nObjetos:6,
   pessoa(t,v,k,tambor){const q=v*10,b=Math.floor(t*M.bpm/60+k)%2?1:-1,pele=['#8a5230','#c98a5a','#5c3820','#e8b48a'][mod(k,4)],E='#1c1408',r=['#ff5a7a','#ffd23a','#4aa8ff','#a45cff'][mod(k>>1,4)];
     for(const s of [-1,1]){membro([[s*8,-50-q],[s*(17+q*.5),-28-q*.4],[s*14,-3]],pele,10);elipse(s*17,-3,10,5,'#fff',E,0,2)}poli([[-20,-70-q],[20,-70-q],[23,-38-q],[3,-40-q],[0,-46-q],[-3,-40-q],[-23,-38-q]],'#1fa3d2',E);for(let i=0;i<4;i++)estrela(-15+i*10,-54-q,4,'#fff',null);

@@ -49,6 +49,7 @@ TEMAS.neon={
     rola(this.c2,sx*1.6,HOR-108);
     if(go<.9)soma(1-go/.9,()=>{for(let k=0;k<10;k++){const x=k*60+(rnd(k)*30);linha([[W/2,HOR],[x,0]],k%2?'#ffd84a':'#fff3a6',4)}})},
   neblina(t,p,e,i){const q=g.createLinearGradient(0,HOR-40,0,HOR+76);q.addColorStop(0,'rgba(255,70,180,0)');q.addColorStop(.4,`rgba(255,90,190,${.45+p.v*.25*e})`);q.addColorStop(1,'rgba(90,30,180,0)');g.fillStyle=q;g.fillRect(-12,HOR-40,W+24,116)},
+  mascote(t){this.objeto(2,t,.6,0,1)},
   nObjetos:6,
   objeto(tp,t,v,k,lado){const S=this.s,c=['#ff3d9a','#1fd3f2','#7cff6a','#ffe27a'][mod(k,4)];
     if(tp===0){poe(S.torre);for(let i=0;i<3;i++){const y=-32-i*66,r=21+v*4;elipse(0,y,r,r,'#05020f',c,0,3);elipse(0,y,r*.7,r*.7,'#2c2058');elipse(0,y,r*.35,r*.35,c);elipse(-4,y-5,3,3,'#fff');luz(0,y,60,60,c,v*.6);if(v>.25){g.globalAlpha=v*.7;elipse(0,y,r+(1-v)*60,r+(1-v)*60,null,c);g.globalAlpha=1}}}

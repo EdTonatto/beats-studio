@@ -15,6 +15,13 @@ Settings > Pages > "Deploy from a branch", branch `main`, pasta `/ (root)`.
 
 Abra http://localhost:8000 no Chrome ou Edge.
 
+## Capa (thumbnail)
+Na página, depois de montar a prévia: seção **4. CAPA** e botão **GERAR CAPA**. No Python:
+
+    python localworker/gerar.py musica.mp3 --tema neon --capa --nome "SONG" --banda "BAND"
+
+O mascote da capa vem de `mascote(t)` em cada tema.
+
 ## Temas
 Para publicar um tema na página e na versão Python:
 

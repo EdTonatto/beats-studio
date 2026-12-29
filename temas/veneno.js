@@ -48,6 +48,7 @@ TEMAS.veneno={
     for(let k=0;k<22;k++){const f=mod(t*(.05+rnd(k)*.07)+rnd(k+5),1),x=mod(rnd(k+2)*W+Math.sin(t*1.3+k)*14+sx,W),y=HOR-f*230,q=3+rnd(k+8)*8;g.globalAlpha=(1-f)*.75;elipse(x,y,q,q,null,['#b6ff2e','#ff7ac0','#7ff0ff'][k%3],0,2);ret(x-q*.4,y-q*.5,2,2,'#fff');g.globalAlpha=1}
     if(go<1.2)for(let k=0;k<6;k++){const q=clamp(go/1.2*1.3-k*.05);if(q<=0||q>=1)continue;g.globalAlpha=1-q;estrela([60,140,230,330,420,490][k],70+rnd(k+Math.floor(t/9))*150,6+q*34,['#ffd84a','#fff','#b6ff2e'][k%3],null,4,.22,q);g.globalAlpha=1}},
   neblina(t,p,e,i){const q=g.createLinearGradient(0,HOR-16,0,HOR+66);q.addColorStop(0,'rgba(140,230,60,0)');q.addColorStop(.28,`rgba(${mix(190,150,i)|0},${mix(80,230,i)|0},${mix(220,90,i)|0},${.55+p.v*.15*e})`);q.addColorStop(1,'rgba(70,30,120,0)');g.fillStyle=q;g.fillRect(-12,HOR-16,W+24,82)},
+  mascote(t){this.sapo(t,.6,0)},
   nObjetos:6,
   planta(t,v,k){const E='#14061c',s=Math.sin(t*2+k)*8,hx=s,hy=-128-v*12;
     for(const l of [-1,1]){g.beginPath();g.moveTo(0,-4);g.quadraticCurveTo(l*34,-62-v*6,l*66,-26);g.quadraticCurveTo(l*30,-20,0,-4);g.fillStyle=l<0?'#2c8a3a':'#48b032';g.fill();g.strokeStyle=E;g.lineWidth=3;g.stroke();linha([[0,-5],[l*40,-34]],'#a4f53a',2)}

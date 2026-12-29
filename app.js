@@ -19,9 +19,9 @@ async function criarMotor(tema, codigoTema, mapa, intro) {
   const codigo = `${comum}\n${codigoTema}\n
     const falta=${JSON.stringify(EXIGE)}.filter(k=>!TEMAS[${n}]||TEMAS[${n}][k]===undefined);
     if(falta.length)throw new Error('O tema não define: '+falta.join(', '));
-    ${intro ? `TEMAS[${n}].intro=${JSON.stringify(intro)};` : ''}\n${motor}\nreturn desenhar;`;
-  const desenhar = new Function('DADOS', 'document', 'window', codigo)({ tema, mapa }, doc, {});
-  return { canvas, desenhar };
+    ${intro ? `TEMAS[${n}].intro=${JSON.stringify(intro)};` : ''}\n${motor}\nreturn {desenhar,capa};`;
+  const motorFeito = new Function('DADOS', 'document', 'window', codigo)({ tema, mapa }, doc, {});
+  return { canvas, ...motorFeito };
 }
 
 function pintar(t) {
@@ -53,6 +53,7 @@ function parar() {
 function ocupar(sim) {
   ocupado = sim;
   for (const id of ['montar', 'musica', 'arquivo-tema']) $(id).disabled = sim;
+  $('capa').disabled = sim || !projeto;
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
 }
 
@@ -60,10 +61,34 @@ function ocupar(sim) {
 texto('temas/lista.json').then(j => $('tema').replaceChildren(new Option('Automático', 'auto'), ...JSON.parse(j).map(t => new Option(t.nome, t.id))))
   .catch(e => console.error(e));
 
+// capa: preenche os nomes a partir de "Banda - Música.mp3"
+$('musica').addEventListener('change', () => {
+  const nome = ($('musica').files[0]?.name || '').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/[([].*?[)\]]/g, '').trim();
+  const partes = nome.split(' - ');
+  $('nome-banda').value = partes.length > 1 ? partes[0].trim() : '';
+  $('nome-musica').value = (partes.length > 1 ? partes.slice(1).join(' - ') : nome).trim();
+});
+try { const s = localStorage.getItem('slogan'); if (s) $('slogan').value = s; } catch {}
+
+$('capa').onclick = () => {
+  parar();
+  try {
+    try { localStorage.setItem('slogan', $('slogan').value); } catch {}
+    projeto.capa({ musica: $('nome-musica').value, banda: $('nome-banda').value, slogan: $('slogan').value });
+    const g = tela.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+    const grande = document.createElement('canvas'); grande.width = 1080; grande.height = 1920;
+    const x = grande.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(projeto.canvas, 0, 0, 1080, 1920);
+    grande.toBlob(blob => {
+      const a = $('baixar-capa'); if (a.href) URL.revokeObjectURL(a.href);
+      a.href = URL.createObjectURL(blob); a.download = `${projeto.nome}-capa.png`; a.textContent = `Baixar ${a.download}`; a.hidden = false;
+    }, 'image/png');
+  } catch (e) { console.error(e); diz(e.message, true); }
+};
+
 $('montar').onclick = async () => {
   const arquivo = $('musica').files[0];
   if (!arquivo) return diz('Escolha uma música primeiro.', true);
-  parar(); projeto = null; ocupar(true); $('baixar').hidden = true;
+  parar(); projeto = null; ocupar(true); $('baixar').hidden = true; $('baixar-capa').hidden = true;
   try {
     diz('Lendo o áudio…'); await respira();
     if (arquivo !== arquivoLido) { bufferMusica = await decodificar(arquivo); arquivoLido = arquivo; }

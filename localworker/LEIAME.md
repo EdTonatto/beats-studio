@@ -14,6 +14,7 @@ Opções:
 - --info                 mostra BPM, energia e momentos dourados, sem gerar vídeo
 - --bpm 92               força o andamento, se a detecção errar
 - --dourados 12.5,40,71   escolhe os momentos dourados à mão (o padrão é automático)
+- --capa --nome "SONG" --banda "BAND"   só gera a capa (saida/capa.png); --slogan muda o slogan
 - --foto 5,12.3           só desenha esses segundos em PNG, para testar rápido
 - --crf 22                qualidade: menor = melhor e mais pesado
 

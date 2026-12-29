@@ -81,6 +81,9 @@ def main():
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")
     a.add_argument("--minimo", type=float, default=60, help="duração mínima do trecho automático")
+    a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
+    a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
+    a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
     a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
     sugestao = None
@@ -97,6 +100,16 @@ def main():
     if tema not in temas(): raise SystemExit(f"Tema '{tema}' não existe. Temas: {', '.join(temas())}")
     print(f"BPM {mapa['bpm']} | {len(mapa['notas'])} botões | {len(mapa['dourados'])} momentos dourados: {mapa['dourados']} | tema {tema}", flush=True)
     html = os.path.abspath(os.path.join(o.saida, "video.html")); montar_html(o, mapa, tema, html)
+    if o.capa or o.nome:
+        from playwright.sync_api import sync_playwright
+        nome = o.nome or os.path.splitext(os.path.basename(o.musica))[0]
+        with sync_playwright() as p:
+            b, pg = pagina(p, html)
+            png = pg.evaluate("i => capaPng(i)", dict(musica=nome, banda=o.banda, slogan=o.slogan))
+            open(os.path.join(o.saida, "capa.png"), "wb").write(base64.b64decode(png))
+            b.close()
+        print(f"capa: {os.path.join(o.saida, 'capa.png')}", flush=True)
+        if o.capa: return
     if o.foto:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:

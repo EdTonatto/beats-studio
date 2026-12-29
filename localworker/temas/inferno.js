@@ -50,6 +50,7 @@ TEMAS.inferno={
     if(i>.05)for(const [k,x] of [[0,34],[1,150],[2,322],[3,508]])chama(x+sx,HOR+6,44,(70+70*p.v)*i*(.6+.5*rnd(p.n+k*7)),t,k*5);
     rola(this.s2,sx*1.6,HOR-78);for(let k=0;k<26;k++)ret(mod(rnd(k)*W+t*9,W),HOR-5+rnd(k+4)*7,16*rnd(k+2)+5,2,Math.sin(t*5+k)>0?'#ffb01f':'#d63a06')},
   neblina(t,p,e,i){const q=g.createLinearGradient(0,HOR-46,0,HOR+70);q.addColorStop(0,'rgba(255,90,20,0)');q.addColorStop(.42,`rgba(255,110,30,${.4+p.v*.2*e})`);q.addColorStop(1,'rgba(120,20,10,0)');g.fillStyle=q;g.fillRect(-12,HOR-46,W+24,116)},
+  mascote(t){this.demonio(t,.6,0,true)},
   nObjetos:6,
   demonio(t,v,k,guita){const q=v*9,d=Math.sin(t*4+k)*4,S=this.s;for(const s of [-1,1]){const a=Math.sin(t*5+k)*9;poli([[s*14,-112-q],[s*50,-160-q-a],[s*82,-138-q-a],[s*70,-120-q],[s*74,-96-q],[s*54,-104-q],[s*50,-82-q],[s*22,-88-q]],'#5c1420','#0a0508');linha([[s*16,-110-q],[s*80,-138-q-a]],'#94303a',3);linha([[s*18,-104-q],[s*72,-98-q]],'#94303a',2)}
     linha([[8,-50],[34,-34],[52,-48+d],[62,-66+d]],'#0a0508',9);linha([[8,-50],[34,-34],[52,-48+d],[62,-66+d]],'#a82a2c',5);

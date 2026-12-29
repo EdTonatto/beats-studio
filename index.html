@@ -28,6 +28,7 @@ button:disabled{opacity:.4;cursor:default}
 #estado.erro{color:#ff8a8a}
 progress{width:100%;height:14px;accent-color:var(--rosa)}
 canvas{width:100%;aspect-ratio:9/16;background:#000;border:4px solid var(--linha);image-rendering:pixelated;display:block}
+a[hidden]{display:none!important}
 #baixar{display:inline-block;margin-top:12px;color:var(--ciano);font-weight:700}
 </style>
 </head>
@@ -76,6 +77,15 @@ canvas{width:100%;aspect-ratio:9/16;background:#000;border:4px solid var(--linha
       <div><label for="dourados">Dourados (s, separados por vírgula)</label><input id="dourados" placeholder="automático"></div>
     </div>
   </fieldset>
+  <fieldset>
+    <legend>4. CAPA</legend>
+    <div class="par">
+      <div><label for="nome-musica">Nome da música ("|" quebra a linha)</label><input id="nome-musica" maxlength="40"></div>
+      <div><label for="nome-banda">Banda ou artista</label><input id="nome-banda" maxlength="30"></div>
+    </div>
+    <label for="slogan">Slogan do canal (inglês)</label>
+    <input id="slogan" maxlength="26" value="TNTT BEATS CHALLENGE">
+  </fieldset>
   <div class="acoes">
     <button id="montar">MONTAR PRÉVIA</button>
   </div>
@@ -86,9 +96,11 @@ canvas{width:100%;aspect-ratio:9/16;background:#000;border:4px solid var(--linha
   <div class="acoes" style="margin-top:12px">
     <button class="sec" id="tocar" disabled>TOCAR</button>
     <button id="exportar" disabled>GERAR MP4</button>
+    <button class="sec" id="capa" disabled>GERAR CAPA</button>
   </div>
   <progress id="progresso" max="1" value="0" hidden></progress>
   <a id="baixar" hidden></a>
+  <a id="baixar-capa" hidden style="display:block;color:var(--ciano);font-weight:700;margin-top:12px"></a>
 </div>
 </main>
 <script type="module" src="app.js"></script>
