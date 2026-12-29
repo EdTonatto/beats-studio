@@ -3,5 +3,6 @@
   {"id": "neon", "nome": "Neon (eletrônica, pop)"},
   {"id": "praia", "nome": "Praia (reggae, MPB)"},
   {"id": "veneno", "nome": "Veneno (pop anos 2000)"},
-  {"id": "alem", "nome": "Além (metal, hard rock)"}
+  {"id": "alem", "nome": "Além (metal, hard rock)"},
+  {"id": "fios", "nome": "Fios (rock / nu metal)"}
 ]
