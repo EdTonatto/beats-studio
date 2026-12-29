@@ -1,0 +1,192 @@
+import { SR, analisar, sugerirTrecho, temaAutomatico } from './analisar.js';
+import { montarMP4 } from './mp4.js';
+
+const $ = id => document.getElementById(id);
+const tela = $('tela'), FPS = 30;
+let projeto = null, tocando = null, ocupado = false, bufferMusica = null, arquivoLido = null;
+
+const EXIGE = 'nevoa nevoaMax amb vinheta cores destaque barra intro unidade elogios ouroTxt icones texBotao pistaPx chaoPx prepara ceu neblina nObjetos objeto poste particula apertador'.split(' ');
+const texto = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('Não achei o arquivo ' + u); return r.text(); });
+const respira = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+const diz = (m, erro) => { $('estado').textContent = m; $('estado').className = erro ? 'erro' : ''; };
+
+// O motor e os temas são os mesmos do gerador em Python.
+async function criarMotor(tema, codigoTema, mapa, intro) {
+  const [comum, motor] = await Promise.all([texto('temas/comum.js'), texto('motor.js')]);
+  const canvas = document.createElement('canvas');
+  const doc = { getElementById: () => canvas, createElement: n => document.createElement(n) };
+  const n = JSON.stringify(tema);
+  const codigo = `${comum}\n${codigoTema}\n
+    const falta=${JSON.stringify(EXIGE)}.filter(k=>!TEMAS[${n}]||TEMAS[${n}][k]===undefined);
+    if(falta.length)throw new Error('O tema não define: '+falta.join(', '));
+    ${intro ? `TEMAS[${n}].intro=${JSON.stringify(intro)};` : ''}\n${motor}\nreturn desenhar;`;
+  const desenhar = new Function('DADOS', 'document', 'window', codigo)({ tema, mapa }, doc, {});
+  return { canvas, desenhar };
+}
+
+function pintar(t) {
+  projeto.desenhar(t);
+  const g = tela.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+}
+
+async function decodificar(arquivo) {
+  const ctx = new AudioContext();
+  try { return await ctx.decodeAudioData(await arquivo.arrayBuffer()); }
+  catch { throw new Error('O navegador não conseguiu ler esse arquivo. Tente mp3 ou wav.'); }
+  finally { ctx.close(); }
+}
+
+async function reamostrar(buffer, taxa, canais, inicio, dur, fade) {
+  const ctx = new OfflineAudioContext(canais, Math.ceil(dur * taxa), taxa), f = ctx.createBufferSource(), ganho = ctx.createGain();
+  f.buffer = buffer; f.connect(ganho).connect(ctx.destination);
+  if (fade) { ganho.gain.setValueAtTime(0, 0); ganho.gain.linearRampToValueAtTime(1, .15); ganho.gain.setValueAtTime(1, Math.max(.15, dur - 1.5)); ganho.gain.linearRampToValueAtTime(0, dur); }
+  f.start(0, inicio, dur);
+  return ctx.startRendering();
+}
+
+function parar() {
+  if (!tocando) return;
+  cancelAnimationFrame(tocando.quadro); tocando.fonte.onended = null; tocando.fonte.stop(); tocando.ctx.close(); tocando = null;
+  $('tocar').textContent = 'TOCAR';
+}
+
+function ocupar(sim) {
+  ocupado = sim;
+  for (const id of ['montar', 'musica', 'arquivo-tema']) $(id).disabled = sim;
+  $('tocar').disabled = $('exportar').disabled = sim || !projeto;
+}
+
+$('montar').onclick = async () => {
+  const arquivo = $('musica').files[0];
+  if (!arquivo) return diz('Escolha uma música primeiro.', true);
+  parar(); projeto = null; ocupar(true); $('baixar').hidden = true;
+  try {
+    diz('Lendo o áudio…'); await respira();
+    if (arquivo !== arquivoLido) { bufferMusica = await decodificar(arquivo); arquivoLido = arquivo; }
+    const total = bufferMusica.duration;
+    const bpmFixo = Number($('bpm').value) || null;
+    const dourados = $('dourados').value.split(/[,; ]+/).filter(Boolean).map(Number).filter(Number.isFinite);
+    const inteira = (await reamostrar(bufferMusica, SR, 1, 0, total)).getChannelData(0);
+    let inicio = 0, dur = total, motivo = 'música inteira';
+    const modo = $('trecho').value;
+    if (modo === 'auto') {
+      diz('Procurando o melhor trecho…'); await new Promise(r => setTimeout(r, 30));
+      const s = sugerirTrecho(inteira, analisar(inteira, { bpmFixo }));
+      ({ inicio, motivo } = s); dur = Math.min(s.duracao, total - inicio);
+    } else if (modo === 'manual') {
+      inicio = Math.max(0, Number($('inicio').value) || 0); dur = Math.min(Number($('duracao').value) || 60, total - inicio); motivo = 'escolhido por você';
+      if (dur < 10) throw new Error('O trecho precisa ter pelo menos 10 s dentro da música.');
+    }
+    $('inicio').value = +inicio.toFixed(2); $('duracao').value = +dur.toFixed(1);
+    diz('Analisando a batida…'); await new Promise(r => setTimeout(r, 30));
+    const y = inteira.subarray(Math.round(inicio * SR), Math.round((inicio + dur) * SR));
+    const mapa = analisar(y, { bpmFixo, dourados });
+
+    const meu = $('arquivo-tema').files[0];
+    let tema = $('tema').value, codigo;
+    if (meu) {
+      codigo = await meu.text();
+      tema = (codigo.match(/TEMAS\.(\w+)\s*=/) || [])[1];
+      if (!tema) throw new Error('Esse arquivo não parece um tema (faltou TEMAS.nome = …).');
+    } else {
+      if (tema === 'auto') tema = temaAutomatico(y, mapa.bpm);
+      codigo = await texto(`temas/${tema}.js`);
+    }
+    diz('Desenhando o cenário…'); await new Promise(r => setTimeout(r, 30));
+    const t1 = $('t1').value.trim(), t2 = $('t2').value.trim();
+    const motor = await criarMotor(tema, codigo, mapa, t1 || t2 ? [t1, t2] : null);
+    projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
+    pintar(Math.min(3, dur / 2));
+    diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).`);
+  } catch (e) { console.error(e); diz(e.message, true); }
+  ocupar(false);
+};
+
+$('tocar').onclick = () => {
+  if (tocando) return parar();
+  const ctx = new AudioContext(), fonte = ctx.createBufferSource(), p = projeto;
+  fonte.buffer = bufferMusica; fonte.connect(ctx.destination);
+  const zero = ctx.currentTime + .1; fonte.start(zero, p.inicio, p.dur);
+  tocando = { ctx, fonte };
+  const passo = () => { pintar(Math.min(p.dur, Math.max(0, ctx.currentTime - zero))); tocando.quadro = requestAnimationFrame(passo); };
+  fonte.onended = parar; passo(); $('tocar').textContent = 'PARAR';
+};
+
+async function configAudio() {
+  for (const [codec, nome] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+    const config = { codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 };
+    if ((await AudioEncoder.isConfigSupported(config)).supported) return { config, nome };
+  }
+  throw new Error('Este navegador não sabe codificar o áudio. Use o Chrome ou o Edge.');
+}
+
+async function exportar(p, progresso) {
+  if (!window.VideoEncoder || !window.AudioEncoder) throw new Error('Este navegador não gera MP4. Use o Chrome ou o Edge no computador.');
+  let erro = null;
+  const cfgV = { codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8_000_000, framerate: FPS, avc: { format: 'avc' } };
+  if (!(await VideoEncoder.isConfigSupported(cfgV)).supported) throw new Error('Este navegador não codifica H.264 em 1080x1920. Use o Chrome ou o Edge.');
+  const audio = await configAudio();
+
+  // vídeo
+  const quadros = []; let cfgAvc = null;
+  const ve = new VideoEncoder({ error: e => erro = e, output: (c, m) => {
+    if (m?.decoderConfig?.description) cfgAvc = new Uint8Array(m.decoderConfig.description);
+    const dados = new Uint8Array(c.byteLength); c.copyTo(dados); quadros.push({ dados, chave: c.type === 'key', ts: c.timestamp });
+  } });
+  ve.configure(cfgV);
+  const grande = new OffscreenCanvas(1080, 1920), g = grande.getContext('2d'); g.imageSmoothingEnabled = false;
+  const total = Math.floor(p.dur * FPS);
+  for (let i = 0; i < total; i++) {
+    if (erro) throw erro;
+    p.desenhar(i / FPS); g.drawImage(p.canvas, 0, 0, 1080, 1920);
+    const q = new VideoFrame(grande, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+    ve.encode(q, { keyFrame: i % 60 === 0 }); q.close();
+    if (i % 5 === 0) { progresso(i / total, i); pintar(i / FPS); await respira(); }
+    while (ve.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 5));
+  }
+  await ve.flush(); ve.close();
+
+  // áudio
+  const pcm = await reamostrar(bufferMusica, 48000, 2, p.inicio, total / FPS, true);
+  const blocos = []; let cfgA = null;
+  const ae = new AudioEncoder({ error: e => erro = e, output: (c, m) => {
+    if (m?.decoderConfig?.description) cfgA = new Uint8Array(m.decoderConfig.description);
+    const dados = new Uint8Array(c.byteLength); c.copyTo(dados); blocos.push({ dados, ts: c.timestamp });
+  } });
+  ae.configure(audio.config);
+  for (let i = 0; i < pcm.length; i += 4800) {
+    const n = Math.min(4800, pcm.length - i), d = new Float32Array(n * 2);
+    d.set(pcm.getChannelData(0).subarray(i, i + n), 0); d.set(pcm.getChannelData(1).subarray(i, i + n), n);
+    const a = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfChannels: 2, numberOfFrames: n, timestamp: Math.round(i * 1e6 / 48000), data: d });
+    ae.encode(a); a.close();
+  }
+  await ae.flush(); ae.close();
+  if (erro) throw erro;
+
+  const passo = 90000 / FPS;
+  return { codecAudio: audio.nome, blob: montarMP4([
+    { tipo: 'video', escala: 90000, largura: 1080, altura: 1920, config: cfgAvc,
+      amostras: quadros.map((q, i) => ({ dados: q.dados, chave: q.chave, dur: passo, atraso: Math.round(q.ts * .09) - i * passo })) },
+    { tipo: 'audio', escala: 48000, canais: 2, codec: audio.nome, config: cfgA || (audio.nome === 'aac' ? Uint8Array.of(0x11, 0x90) : new Uint8Array(0)),
+      amostras: blocos.map((b, i) => ({ dados: b.dados, dur: i + 1 < blocos.length ? Math.round((blocos[i + 1].ts - b.ts) * .048) : (audio.nome === 'aac' ? 1024 : 960) })) },
+  ]) };
+}
+
+$('exportar').onclick = async () => {
+  parar(); ocupar(true); $('baixar').hidden = true;
+  const barra = $('progresso'); barra.hidden = false;
+  const t0 = performance.now();
+  try {
+    const r = await exportar(projeto, (f, i) => {
+      barra.value = f;
+      const resta = i > 30 ? Math.round((performance.now() - t0) / f * (1 - f) / 1000) : null;
+      diz(`Gerando o vídeo: ${Math.round(f * 100)}%${resta === null ? '' : `, faltam cerca de ${resta} s`}. Deixe esta aba aberta.`);
+    });
+    const a = $('baixar');
+    if (a.href) URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(r.blob); a.download = `${projeto.nome}-${projeto.tema}.mp4`;
+    a.textContent = `Baixar ${a.download} (${(r.blob.size / 1e6).toFixed(0)} MB)`; a.hidden = false;
+    diz('Vídeo pronto.' + (r.codecAudio === 'opus' ? ' Este navegador não tem AAC, então o áudio saiu em Opus, que o Instagram pode recusar.' : ''));
+  } catch (e) { console.error(e); diz(e.message, true); }
+  barra.hidden = true; ocupar(false);
+};

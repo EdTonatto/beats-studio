@@ -1,0 +1,214 @@
+"""Analisa o áudio e cria o mapa de notas (só numpy + ffmpeg)."""
+import subprocess, numpy as np
+
+SR, HOP, N = 22050, 256, 1024
+
+def carregar(caminho, inicio=0, duracao=None):
+    cmd = ["ffmpeg", "-v", "error", "-ss", str(inicio), "-i", caminho]
+    if duracao: cmd += ["-t", str(duracao)]
+    cmd += ["-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
+    return np.frombuffer(subprocess.check_output(cmd), dtype=np.float32)
+
+def momentos_dourados(L, f, rms, beats, forca, grave, fps, dur):
+    """Acha sozinho os pontos altos: entradas de seção, viradas, subidas de volume e ataques fortes."""
+    nb = len(beats) - 1
+    z = lambda v: (np.asarray(v) - np.mean(v)) / (np.std(v) + 1e-9)
+    bordas = np.geomspace(40, 10000, 25)
+    B = np.stack([L[:, (f >= a) & (f < max(b, a + 25))].mean(1) for a, b in zip(bordas[:-1], bordas[1:])], 1)
+    B = np.array([B[a:b].mean(0) for a, b in zip(beats[:-1], beats[1:])])
+    V = np.array([rms[a:b].mean() for a, b in zip(beats[:-1], beats[1:])])
+    nov, sobe = np.zeros(nb), np.zeros(nb)
+    for i in range(4, nb - 4):
+        nov[i] = np.linalg.norm(B[i:i+8].mean(0) - B[max(0, i-8):i].mean(0))
+        sobe[i] = np.log((V[i:i+4].mean() + 1e-4) / (V[i-4:i].mean() + 1e-4))
+    # só conta como mudança de seção o pico local da novidade
+    pico = np.array([nov[i] if nov[i] == nov[max(0, i-3):i+4].max() else 0 for i in range(nb)])
+    # primeiro tempo do compasso (assume 4 por compasso)
+    fase = np.argmax([z(forca)[k::4].mean() + z(grave)[k::4].mean() + 2 * z(pico)[k::4].mean() for k in range(4)])
+    nota = 1.0 * z(forca) + .6 * z(grave) + 1.3 * z(pico) + .8 * z(sobe)
+    nota[fase::4] += 1.0
+    nota[V < np.percentile(V, 95) * .15] = -99
+    escolhidos, alvo = [], max(1, round(dur / 8))
+    for i in np.argsort(-nota):
+        t = beats[i] / fps
+        if len(escolhidos) >= alvo or nota[i] < .8: break
+        if t < 3 or t > dur - .6 or any(abs(t - o) < 4 for o in escolhidos): continue
+        escolhidos.append(t)
+    return sorted(escolhidos)
+
+def analisar(y, dourados=None, bpm_fixo=None, corte=50):
+    fps = SR / HOP
+    pad = np.pad(y, (N // 2, N))
+    q = 1 + len(y) // HOP
+    win = np.hanning(N)
+    S = np.array([np.abs(np.fft.rfft(pad[i*HOP:i*HOP+N] * win)) for i in range(q)])
+    L = np.log1p(10 * S)
+    d = np.maximum(0, np.diff(L, axis=0, prepend=L[:1]))
+    f = np.fft.rfftfreq(N, 1 / SR)
+
+    def env(lo, hi):
+        e = d[:, (f >= lo) & (f < hi)].sum(1)
+        k = int(fps * .5) | 1
+        e = np.maximum(0, e - np.convolve(e, np.ones(k) / k, "same"))
+        return e / (np.percentile(e, 99) + 1e-9)
+
+    total, grave, agudo = env(30, 11000), env(30, 200), env(200, 8000)
+
+    # tempo: autocorrelação, com preferência suave por ~120 BPM
+    x = total - total.mean()
+    ac = np.correlate(x, x, "full")[len(x)-1:]
+    ac = ac / np.arange(len(ac), 0, -1)          # desconta a sobreposição menor nos atrasos longos
+    bpms = np.arange(70, 200, .25)
+    # período fracionário, somando 1, 2 e 4 batidas
+    forca_de = lambda b: sum(np.interp(60 * fps / b * m, np.arange(len(ac)), ac) for m in (1, 2, 4))
+    F = np.array([forca_de(b) for b in bpms])
+    melhor = bpms[np.argmax(F * np.exp(-.5 * (np.log2(bpms / 120) / .9) ** 2))]
+    G = np.array([sum(np.interp(60 * fps / b * m, np.arange(len(ac)), ac) for m in (1, 4)) for b in bpms])   # batida e compasso
+    for razao in (3/2, 2/3):   # tira a dúvida entre andamentos em 3 contra 2
+        viz = np.abs(bpms / (melhor * razao) - 1) < .015
+        if viz.any() and G[viz].max() > 1.03 * G[bpms == melhor][0]:
+            melhor = bpms[viz][np.argmax(G[viz])]; break
+    per = int(round(60 * fps / melhor))
+    if bpm_fixo: per = max(2, int(round(60 * fps / bpm_fixo)))
+
+    # batidas: programação dinâmica (Ellis)
+    score, back = total.copy(), -np.ones(q, int)
+    for i in range(q):
+        a, b = max(0, i - 2*per), i - per // 2
+        if b <= a: continue
+        j = np.arange(a, b)
+        v = score[j] - 6 * np.log((i - j) / per) ** 2
+        k = np.argmax(v)
+        score[i] = total[i] + v[k]; back[i] = j[k]
+    i = q - 2*per + np.argmax(score[-2*per:])
+    beats = []
+    while i >= 0:
+        beats.append(i); i = back[i]
+    beats = beats[::-1]
+    if len(beats) < 12: raise SystemExit("Áudio curto ou silencioso demais: não achei uma batida.")
+    bpm = 60 * fps / np.median(np.diff(beats))
+
+    rms = np.array([np.sqrt(np.mean(pad[i*HOP:i*HOP+N]**2)) for i in range(q)])
+    k = int(fps * 2) | 1
+    energia = np.convolve(rms, np.ones(k)/k, "same")
+    energia = np.clip(energia / (np.percentile(energia, 95) + 1e-9), 0, 1)
+
+    # candidatos em cada meia batida
+    cand = []
+    for a, b in zip(beats[:-1], beats[1:]):
+        for frac, forte in ((0, True), (.5, False)):
+            i = int(round(a + (b - a) * frac))
+            lo, hi = max(0, i-4), min(q, i+5)
+            cand.append(dict(t=i/fps, forte=forte, s=total[lo:hi].max(),
+                             g=grave[lo:hi].max(), a=agudo[lo:hi].max(), e=energia[i]))
+    lim_meio = np.percentile([c["s"] for c in cand], corte)
+    meia = 60 / bpm / 2
+    dur = len(y) / SR
+    ouros = momentos_dourados(L, f, rms, beats, [c["s"] for c in cand if c["forte"]],
+                              [c["g"] for c in cand if c["forte"]], fps, dur)
+
+    if dourados:   # escolhidos à mão: encaixa cada um na batida mais próxima
+        ouros = sorted({float(beats[np.argmin(np.abs(np.array(beats[:-1]) / fps - o))] / fps) for o in dourados})
+
+    notas, livre, ult_hold, lado, rep = [], [0, 0], -9, 0, 0
+    for n, c in enumerate(cand):
+        t = c["t"]
+        if t < 1.5 or t > dur - .6: continue
+        if any(abs(t - o) < .02 for o in ouros):
+            for p in (0, 1):
+                notas.append(dict(t=round(float(t), 3), p=p, d=0, dupla=True))
+                livre[p] = t + .2
+            continue
+        if any(abs(t - o) < meia * 1.2 for o in ouros): continue   # respiro em volta do dourado
+        if c["e"] < .12: continue
+        if c["forte"]:
+            if c["s"] < .08 and c["e"] < .5: continue
+        elif c["s"] < lim_meio: continue
+        novo = 0 if c["g"] > c["a"] * 1.05 else 1
+        rep = rep + 1 if novo == lado else 0
+        if rep >= 3: novo, rep = 1 - novo, 0
+        lado = novo
+        # segurar: trecho com som sustentado e poucos ataques logo depois
+        prox = [x["s"] for x in cand[n+1:n+4]]
+        hold = 0
+        if (c["forte"] and len(prox) == 3 and t - ult_hold > 5 and c["e"] > .35
+                and np.mean(prox) < lim_meio * 1.05
+                and not any(t < o < t + meia * 3 + .25 for o in ouros) and t + meia * 3 < dur - .4):
+            hold, ult_hold = round(meia * 3, 3), t
+        if t < livre[lado]:
+            lado = 1 - lado
+            if t < livre[lado]: continue
+        notas.append(dict(t=round(float(t), 3), p=lado, d=hold, dupla=False))
+        livre[lado] = t + hold + .2
+
+    # botões demais por segundo fica injogável: refaz com menos contratempos
+    if len({v["t"] for v in notas}) / dur > 3.1 and corte < 95:
+        return analisar(y, dourados, bpm_fixo, corte + 15)
+
+    passo = int(fps / 10)
+    return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),
+                batidas=[round(float(b/fps), 3) for b in beats],
+                energia=[round(float(v), 3) for v in energia[::passo]],
+                passo_energia=float(passo/fps), notas=notas,
+                dourados=[round(float(o), 3) for o in ouros])
+
+def escolher_tema(y, mapa):
+    S = np.abs(np.fft.rfft(y[:SR*120]))
+    f = np.fft.rfftfreq(len(y[:SR*120]), 1/SR)
+    centro = (f*S).sum() / S.sum()
+    if mapa["bpm"] >= 135 or centro > 2600: return "inferno"
+    if mapa["bpm"] >= 112: return "neon"
+    return "praia"
+
+
+def sugerir_trecho(y, mapa, minimo=60.0, maximo=90.0):
+    """Escolhe começo e duração do vídeo a partir da análise da música inteira."""
+    dur, b = len(y) / SR, np.array(mapa["batidas"])
+    if dur <= minimo + 3 or len(b) < 16:
+        return dict(inicio=0.0, duracao=round(dur, 1), motivo="música curta: usar inteira"
+                    + (" (tem menos que o mínimo pedido)" if dur < minimo else ""))
+    bordas = np.geomspace(40, 10000, 17)
+    f = np.fft.rfftfreq(2048, 1 / SR)
+    feat, vol = [], []
+    for a, z in zip(b[:-1], b[1:]):
+        x = y[int(a * SR):max(int(z * SR), int(a * SR) + 2048)]
+        quad = [np.abs(np.fft.rfft(x[i:i+2048] * np.hanning(2048))) for i in range(0, max(1, len(x) - 2047), 1024) if i + 2048 <= len(x)]
+        S = np.mean(quad, 0) if quad else np.zeros(len(f))
+        feat.append([np.log1p(S[(f >= lo) & (f < max(hi, lo + 12))].mean()) for lo, hi in zip(bordas[:-1], bordas[1:])])
+        vol.append(np.sqrt(np.mean(x ** 2)))
+    feat, vol = np.array(feat), np.array(vol)
+    n = len(vol)
+    nov = np.zeros(n)
+    for i in range(4, n - 4):
+        nov[i] = np.linalg.norm(feat[i:i+8].mean(0) - feat[max(0, i-8):i].mean(0))
+    nov /= nov.max() + 1e-9
+    vol = vol / (np.percentile(vol, 95) + 1e-9)
+    fase = int(np.argmax([nov[k::4].mean() for k in range(4)]))      # primeiro tempo do compasso
+    tempos = b[:-1]
+    cands = [0.0] + [float(tempos[i]) for i in range(fase, n, 4)]
+    antes = float(np.median(np.diff(b))) * 4                          # um compasso de entrada
+    ouros = np.array(mapa["dourados"])
+    melhor = None
+    for t in cands:
+        ini = max(0.0, t - antes)
+        i = int(np.searchsorted(tempos, t))
+        comeco = nov[max(0, i-1):i+2].max(initial=0)
+        fins = [float(tempos[j]) for j in range(fase, n, 4) if minimo <= tempos[j] - ini <= maximo]
+        fins += [dur] if minimo <= dur - ini <= maximo else []
+        for fim in fins:
+            j = min(n - 1, int(np.searchsorted(tempos, fim)))
+            dentro = (tempos >= ini) & (tempos < fim)
+            fecho = 1.0 if fim >= dur - .1 else nov[max(0, j-1):j+2].max()
+            abre = vol[i:i+16].mean() if i < n else 0
+            nota = (2.0 * vol[dentro].mean() + 1.0 * abre + 1.0 * comeco + 1.0 * fecho
+                    + .3 * ((ouros >= ini) & (ouros < fim)).sum() / max(1, (fim - ini) / 10)
+                    - .012 * (fim - ini - minimo))
+            if melhor is None or nota > melhor[0]:
+                melhor = (nota, ini, fim, comeco, fecho)
+    _, ini, fim, comeco, fecho = melhor
+    ini, d = round(ini, 2), round(fim - ini, 1)
+    porque = ["trecho com mais energia e destaques"]
+    if comeco > .4: porque.append("começa numa mudança de parte")
+    if fim >= dur - .1: porque.append("termina no fim da música")
+    elif fecho > .4: porque.append("termina numa mudança de parte")
+    return dict(inicio=ini, duracao=max(d, float(minimo)), motivo=", ".join(porque))

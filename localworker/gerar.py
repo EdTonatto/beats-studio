@@ -1,0 +1,121 @@
+"""Uso: python gerar.py musica.mp3 [--tema auto|nome de um arquivo em temas/] [--titulo "LINE 1|LINE 2"]
+       [--trecho auto] [--inicio 0] [--duracao 60] [--dourados 12.5,40] [--saida pasta]"""
+import argparse, base64, json, os, subprocess, sys, time
+from multiprocessing import Pool
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+
+def abrir(p):
+    try: return p.chromium.launch(channel="chrome")
+    except Exception: return p.chromium.launch()
+
+def pagina(p, html):
+    b = abrir(p); pg = b.new_page(viewport=dict(width=540, height=960)); erros = []
+    pg.on("pageerror", lambda e: erros.append(str(e)))
+    pg.goto("file://" + html, timeout=180000)
+    if erros: raise RuntimeError("Erro no motor: " + erros[0])
+    return b, pg
+
+def trecho(a):
+    """Desenha os quadros [ini, fim) e grava um pedaço do vídeo."""
+    from playwright.sync_api import sync_playwright
+    html, arq, ini, fim, fps, crf = a
+    tmp = arq[:-4] + "_tmp.mp4"
+    ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", str(fps), "-i", "-",
+        "-vf", "scale=1080:1920:flags=neighbor,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-maxrate", "12M", "-bufsize", "24M",
+        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", tmp], stdin=subprocess.PIPE)
+    with sync_playwright() as p:
+        b, pg = pagina(p, html)
+        for i in range(ini, fim):
+            ff.stdin.write(base64.b64decode(pg.evaluate(f"quadro({i / fps})")))
+            if (i - ini) % 300 == 0: print(f"  quadro {i} de {ini}-{fim}", flush=True)
+        b.close()
+    ff.stdin.close()
+    if ff.wait(): raise RuntimeError("ffmpeg falhou")
+    os.replace(tmp, arq)
+    return arq
+
+EXIGE = """nevoa nevoaMax amb vinheta cores destaque barra intro unidade elogios ouroTxt icones texBotao pistaPx chaoPx
+prepara ceu neblina nObjetos objeto poste particula apertador""".split()
+
+def temas():
+    return sorted(f[:-3] for f in os.listdir(os.path.join(AQUI, "temas")) if f.endswith(".js") and f[0] != "_")
+
+def info(o, y, mapa):
+    """Resumo da música, para escolher o clima do tema."""
+    import numpy as np
+    tags = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", o.musica])).get("format", {}).get("tags", {})
+    S = np.abs(np.fft.rfft(y[:22050 * 120])); f = np.fft.rfftfreq(len(y[:22050 * 120]), 1 / 22050); P = S ** 2
+    e = np.array(mapa["energia"]); n = max(1, len(e) // 24)
+    print(json.dumps(dict(tags={k: v for k, v in tags.items() if k.lower() in ("title", "artist", "genre", "album")}, duracao=round(mapa["duracao"], 1),
+        bpm=mapa["bpm"], botoes=len(mapa["notas"]), segurar=sum(bool(v["d"] > 0) for v in mapa["notas"]), dourados=mapa["dourados"],
+        brilho_hz=round(float((f * S).sum() / S.sum())), graves_pct=round(float(P[f < 200].sum() / P.sum() * 100)),
+        energia_ao_longo=[round(float(e[i:i+n].mean()), 2) for i in range(0, len(e), n)]), ensure_ascii=False, indent=1))
+
+def montar_html(o, mapa, tema, destino):
+    ler = lambda n: open(os.path.join(AQUI, n), encoding="utf-8").read()
+    tit = ""
+    if o.titulo:
+        l = (o.titulo.split("|") + [""])[:2]
+        tit = f"TEMAS['{tema}'].intro={json.dumps(l)};"
+    with open(destino, "w", encoding="utf-8") as f:
+        f.write(f"""<!doctype html><meta charset="utf-8">
+<style>body{{margin:0;background:#000;display:grid;place-items:center;height:100vh}}canvas{{height:100vh;image-rendering:pixelated}}</style>
+<canvas id="c"></canvas>
+<script>const DADOS={json.dumps(dict(tema=tema, mapa=mapa))};</script>
+<script>{ler('temas/_comum.js')}
+{ler('temas/' + tema + '.js')}
+{tit}</script>
+<script>const FALTA={json.dumps(EXIGE)}.filter(k=>TEMAS[DADOS.tema][k]===undefined);if(FALTA.length)throw new Error("o tema não define: "+FALTA.join(", "));</script>
+<script>{ler('motor.js')}
+if(!navigator.webdriver){{const t0=performance.now();(function f(){{desenhar(((performance.now()-t0)/1000)%M.duracao);requestAnimationFrame(f)}})()}}</script>""")
+
+def main():
+    from analisar import carregar, analisar, escolher_tema, sugerir_trecho
+    a = argparse.ArgumentParser()
+    a.add_argument("musica"); a.add_argument("--tema", default="auto"); a.add_argument("--titulo")
+    a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
+    a.add_argument("--dourados", help="segundos dos momentos dourados, se quiser escolher à mão")
+    a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
+    a.add_argument("--saida", default="saida"); a.add_argument("--fps", type=int, default=30); a.add_argument("--crf", type=int, default=22)
+    a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
+    a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")
+    a.add_argument("--minimo", type=float, default=60, help="duração mínima do trecho automático")
+    a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
+    o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
+    sugestao = None
+    if o.info or o.trecho == "auto":
+        inteira = carregar(o.musica)
+        sugestao = sugerir_trecho(inteira, analisar(inteira, bpm_fixo=o.bpm), o.minimo, max(90, o.minimo + 30))
+        if o.trecho == "auto":
+            o.inicio, o.duracao = sugestao["inicio"], sugestao["duracao"]
+        print(f"trecho sugerido: --inicio {sugestao['inicio']} --duracao {sugestao['duracao']} ({sugestao['motivo']})", flush=True)
+    y = carregar(o.musica, o.inicio, o.duracao)
+    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm)
+    if o.info: return info(o, y, mapa)
+    tema = escolher_tema(y, mapa) if o.tema == "auto" else o.tema
+    if tema not in temas(): raise SystemExit(f"Tema '{tema}' não existe. Temas: {', '.join(temas())}")
+    print(f"BPM {mapa['bpm']} | {len(mapa['notas'])} botões | {len(mapa['dourados'])} momentos dourados: {mapa['dourados']} | tema {tema}", flush=True)
+    html = os.path.abspath(os.path.join(o.saida, "video.html")); montar_html(o, mapa, tema, html)
+    if o.foto:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            b, pg = pagina(p, html)
+            for s in o.foto.split(","):
+                open(os.path.join(o.saida, f"foto_{s}.png"), "wb").write(base64.b64decode(pg.evaluate(f"quadro({float(s)})")))
+            b.close()
+        return
+    total, n = int(mapa["duracao"] * o.fps), max(1, min(8, (os.cpu_count() or 2)))
+    cortes = [total * i // n for i in range(n + 1)]
+    partes = [(html, os.path.abspath(os.path.join(o.saida, f"parte{i}.mp4")), cortes[i], cortes[i+1], o.fps, o.crf) for i in range(n)]
+    with Pool(n) as pool: arqs = pool.map(trecho, partes, chunksize=1)
+    lista = os.path.join(o.saida, "partes.txt")
+    with open(lista, "w", encoding="utf-8") as f: f.writelines(f"file '{os.path.basename(x)}'\n" for x in arqs)
+    mp4 = os.path.join(o.saida, "video.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lista, "-ss", str(o.inicio), "-t", str(total / o.fps),
+        "-i", o.musica, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+        *(["-af", f"afade=t=in:d=0.15,afade=t=out:st={max(0, total / o.fps - 1.5)}:d=1.5"] if o.duracao else []), "-movflags", "+faststart", mp4], check=True)
+    for x in arqs + [lista]: os.remove(x)
+    print(f"pronto: {mp4} ({time.time() - t0:.0f} s)")
+
+if __name__ == "__main__": main()

@@ -1,0 +1,23 @@
+# Gerador de vídeo rítmico
+
+Precisa de Python 3 (numpy, playwright), ffmpeg e Google Chrome.
+
+    pip install numpy playwright
+    python gerar.py musica.mp3
+    python gerar.py musica.mp3 --tema neon --titulo "LINE ONE|LINE TWO" --inicio 30 --duracao 30
+
+Saída: saida/video.mp4 (1080x1920, 30 fps) e saida/video.html (o código do vídeo; abra no Chrome para ver a animação, sem som).
+
+Opções:
+- --trecho auto          escolhe sozinho o começo e a duração (mínimo 60 s; mude com --minimo)
+- --tema nome            qualquer arquivo da pasta temas/ (auto escolhe entre inferno, neon e praia)
+- --info                 mostra BPM, energia e momentos dourados, sem gerar vídeo
+- --bpm 92               força o andamento, se a detecção errar
+- --dourados 12.5,40,71   escolhe os momentos dourados à mão (o padrão é automático)
+- --foto 5,12.3           só desenha esses segundos em PNG, para testar rápido
+- --crf 22                qualidade: menor = melhor e mais pesado
+
+Arquivos:
+- analisar.py: batida, botões e momentos dourados
+- motor.js: pista em perspectiva, botões, impacto, efeito dourado, placar
+- temas/: um arquivo por tema (céu, chão, borda, cenário, ícones e quem aperta); _comum.js tem as peças compartilhadas
