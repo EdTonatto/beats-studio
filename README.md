@@ -16,6 +16,9 @@ Settings > Pages > "Deploy from a branch", branch `main`, pasta `/ (root)`.
 Abra http://localhost:8000 no Chrome ou Edge.
 
 ## Temas
-Cada versão tem a própria cópia do motor (`motor.js`) e dos temas. Ao criar ou alterar um tema, copie o arquivo para
-`temas/` e para `localworker/temas/`. Na página, um tema novo também pode ser carregado direto pelo formulário.
+Para publicar um tema na página e na versão Python:
+
+    python localworker/publicar_tema.py caminho/nome.js "Nome na lista (gênero)"
+
+Depois faça commit e push. A lista da página vem de `temas/lista.json`. Na página, um tema também pode ser carregado direto pelo formulário.
 Um tema é um programa JavaScript: carregue só os que você criou ou em que confia.

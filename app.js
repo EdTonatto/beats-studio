@@ -56,6 +56,10 @@ function ocupar(sim) {
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
 }
 
+// temas publicados (temas/lista.json)
+texto('temas/lista.json').then(j => $('tema').replaceChildren(new Option('Automático', 'auto'), ...JSON.parse(j).map(t => new Option(t.nome, t.id))))
+  .catch(e => console.error(e));
+
 $('montar').onclick = async () => {
   const arquivo = $('musica').files[0];
   if (!arquivo) return diz('Escolha uma música primeiro.', true);
