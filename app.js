@@ -137,7 +137,8 @@ $('tocar').onclick = () => {
   fonte.buffer = bufferMusica; fonte.connect(ctx.destination);
   const zero = ctx.currentTime + .1; fonte.start(zero, p.inicio, p.dur);
   tocando = { ctx, fonte };
-  const passo = () => { pintar(Math.min(p.dur, Math.max(0, ctx.currentTime - zero))); tocando.quadro = requestAnimationFrame(passo); };
+  // o som sai do alto-falante um pouco depois do relógio do áudio (bastante em fone Bluetooth): desconta esse atraso
+  const passo = () => { const atraso = ctx.outputLatency || ctx.baseLatency || 0; pintar(Math.min(p.dur, Math.max(0, ctx.currentTime - zero - atraso))); tocando.quadro = requestAnimationFrame(passo); };
   fonte.onended = parar; passo(); $('tocar').textContent = 'PARAR';
 };
 

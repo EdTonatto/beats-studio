@@ -122,41 +122,77 @@ export function analisar(y, { dourados = null, bpmFixo = null } = {}) {
   const k2 = Math.floor(fps * 2) | 1, em = mediaMovel(rms, k2), p95 = pct(em, 95) + 1e-9;
   const energia = em.map(v => Math.min(1, Math.max(0, v / p95)));
 
+  // candidatos em cada meia batida (só para escolher os momentos dourados)
   const cand = [];
   for (let n = 0; n < beats.length - 1; n++) for (const [frac, forte] of [[0, true], [.5, false]]) {
     const j = par(beats[n] + (beats[n + 1] - beats[n]) * frac), lo = j - 4, hi = j + 5;
-    cand.push({ t: j / fps, forte, s: maxDe(total, lo, hi), g: maxDe(grave, lo, hi), a: maxDe(agudo, lo, hi), e: energia[j] });
+    cand.push({ forte, s: maxDe(total, lo, hi), g: maxDe(grave, lo, hi) });
   }
-  const meia = 60 / bpm / 2, fortes = cand.filter(c => c.forte);
+  const batida = 60 / bpm, fortes = cand.filter(c => c.forte);
   let ouros = momentosDourados(L, rms, beats, fortes.map(c => c.s), fortes.map(c => c.g), fps, dur);
-  if (dourados && dourados.length) ouros = [...new Set(dourados.map(o => {
-    let m = 0; for (let j = 1; j < beats.length - 1; j++) if (Math.abs(beats[j] / fps - o) < Math.abs(beats[m] / fps - o)) m = j; return beats[m] / fps;
-  }))].sort((a, c) => a - c);
 
-  const montar = corte => {
-    const lim = pct(cand.map(c => c.s), corte), notas = [], livre = [0, 0]; let ultHold = -9, lado = 0, rep = 0;
-    cand.forEach((c, n) => {
-      const t = c.t;
-      if (t < 1.5 || t > dur - .6) return;
-      if (ouros.some(o => Math.abs(t - o) < .02)) { for (const p of [0, 1]) { notas.push({ t: r3(t), p, d: 0, dupla: true }); livre[p] = t + .2; } return; }
-      if (ouros.some(o => Math.abs(t - o) < meia * 1.2)) return;
-      if (c.e < .12) return;
-      if (c.forte) { if (c.s < .08 && c.e < .5) return; } else if (c.s < lim) return;
-      let novo = c.g > c.a * 1.05 ? 0 : 1;
-      rep = novo === lado ? rep + 1 : 0;
-      if (rep >= 3) { novo = 1 - novo; rep = 0; }
-      lado = novo;
-      const prox = cand.slice(n + 1, n + 4).map(v => v.s);
-      let hold = 0;
-      if (c.forte && prox.length === 3 && t - ultHold > 5 && c.e > .35 && media(prox) < lim * 1.05
-        && !ouros.some(o => t < o && o < t + meia * 3 + .25) && t + meia * 3 < dur - .4) { hold = r3(meia * 3); ultHold = t; }
-      if (t < livre[lado]) { lado = 1 - lado; if (t < livre[lado]) return; }
-      notas.push({ t: r3(t), p: lado, d: hold, dupla: false });
-      livre[lado] = t + hold + .2;
-    });
-    return (new Set(notas.map(v => v.t)).size / dur > 3.1 && corte < 95) ? montar(corte + 15) : notas;
-  };
-  const notas = montar(50), passo = Math.floor(fps / 10);
+  // ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
+  const ataques = [];
+  for (let i = 3; i < q - 3; i++) {
+    if (!(total[i] > .14 && total[i] === maxDe(total, i - 3, i + 4) && energia[i] > .06)) continue;
+    if (ataques.length && i - ataques[ataques.length - 1].i < 4) continue;
+    ataques.push({ i, t: i / fps, s: total[i], g: maxDe(grave, i - 2, i + 3), a: maxDe(agudo, i - 2, i + 3) });
+  }
+  if (!ataques.length) throw new Error('Não achei sons marcados o bastante para criar os botões.');
+  // quem cai na batida (ou no contratempo) tem preferência
+  const grade = [];
+  for (let n = 0; n < beats.length - 1; n++) for (const [frac, peso] of [[0, 1.35], [.25, 1], [.5, 1.18], [.75, 1]])
+    grade.push([(beats[n] + (beats[n + 1] - beats[n]) * frac) / fps, peso]);
+  for (const c of ataques) {
+    let m = 0; for (let j = 1; j < grade.length; j++) if (Math.abs(grade[j][0] - c.t) < Math.abs(grade[m][0] - c.t)) m = j;
+    c.nota = c.s * (Math.abs(grade[m][0] - c.t) < .06 ? grade[m][1] : .85);
+  }
+
+  if (dourados && dourados.length) ouros = dourados;   // escolhidos à mão
+  // cada dourado vai para o ataque mais forte perto dele; sem som por perto, não há dourado
+  const certos = new Set();
+  for (const o of ouros) {
+    let m = -1, mv = -Infinity;
+    ataques.forEach((c, k) => { const d = Math.abs(c.t - o); if (d < Math.max(.12, batida * .5) && c.s - d > mv) { mv = c.s - d; m = k; } });
+    if (m >= 0) certos.add(m);
+  }
+  ouros = [...certos].map(k => ataques[k].t).sort((a, c) => a - c);
+
+  // escolhe do mais forte para o mais fraco, sem deixar dois botões colados
+  const folga = Math.min(Math.max(.19, batida * .36), .3);
+  let escolhidos = [];
+  for (const k of ataques.map((_, k) => k).sort((a, c) => ataques[c].nota - ataques[a].nota || a - c)) {
+    const t = ataques[k].t;
+    if (t < 1.5 || t > dur - .6 || certos.has(k)) continue;
+    if (ouros.some(o => Math.abs(t - o) < folga * 1.5)) continue;   // respiro em volta do dourado
+    if (escolhidos.some(j => Math.abs(t - ataques[j].t) < folga)) continue;
+    escolhidos.push(k);
+  }
+  escolhidos = escolhidos.slice(0, Math.floor(dur * 2.5));          // limite para continuar jogável
+  const todos = [...new Set([...escolhidos, ...[...certos].filter(k => ataques[k].t >= 1.5 && ataques[k].t <= dur - .6)])].sort((a, c) => a - c);
+
+  const notas = [], livre = [0, 0], pulados = new Set(); let ultHold = -9, lado = 0, rep = 0;
+  todos.forEach((k, n) => {
+    if (pulados.has(k)) return;
+    const c = ataques[k], t = c.t;
+    if (certos.has(k)) { for (const p of [0, 1]) { notas.push({ t: r3(t), p, d: 0, dupla: true }); livre[p] = t + .2; } return; }
+    let novo = c.g > c.a * 1.05 ? 0 : 1;
+    rep = novo === lado ? rep + 1 : 0;
+    if (rep >= 3) { novo = 1 - novo; rep = 0; }
+    lado = novo;
+    // segurar: nota marcante, o som continua e o que vem logo depois é fraco
+    let hold = 0; const d = batida * 1.5;
+    if (t - ultHold > 6 && t + d < dur - .4 && c.s > .3 && energia[c.i] > .35) {
+      const dentro = todos.slice(n + 1).filter(j => ataques[j].t < t + d + .2);
+      const fraco = dentro.every(j => !certos.has(j) && ataques[j].s < Math.min(.55, c.s * .8));
+      if (fraco && energia[Math.min(q - 1, Math.floor((t + d) * fps))] > energia[c.i] * .7) { hold = r3(d); ultHold = t; dentro.forEach(j => pulados.add(j)); }
+    }
+    if (t < livre[lado]) { lado = 1 - lado; if (t < livre[lado]) return; }
+    notas.push({ t: r3(t), p: lado, d: hold, dupla: false });
+    livre[lado] = t + hold + .15;
+  });
+
+  const passo = Math.floor(fps / 10);
   return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: beats.map(b => r3(b / fps)),
     energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3) };
 }

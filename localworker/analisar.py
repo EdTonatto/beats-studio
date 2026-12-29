@@ -36,7 +36,7 @@ def momentos_dourados(L, f, rms, beats, forca, grave, fps, dur):
         escolhidos.append(t)
     return sorted(escolhidos)
 
-def analisar(y, dourados=None, bpm_fixo=None, corte=50):
+def analisar(y, dourados=None, bpm_fixo=None):
     fps = SR / HOP
     pad = np.pad(y, (N // 2, N))
     q = 1 + len(y) // HOP
@@ -93,57 +93,85 @@ def analisar(y, dourados=None, bpm_fixo=None, corte=50):
     energia = np.convolve(rms, np.ones(k)/k, "same")
     energia = np.clip(energia / (np.percentile(energia, 95) + 1e-9), 0, 1)
 
-    # candidatos em cada meia batida
+    # candidatos em cada meia batida (só para escolher os momentos dourados)
     cand = []
     for a, b in zip(beats[:-1], beats[1:]):
         for frac, forte in ((0, True), (.5, False)):
             i = int(round(a + (b - a) * frac))
             lo, hi = max(0, i-4), min(q, i+5)
-            cand.append(dict(t=i/fps, forte=forte, s=total[lo:hi].max(),
-                             g=grave[lo:hi].max(), a=agudo[lo:hi].max(), e=energia[i]))
-    lim_meio = np.percentile([c["s"] for c in cand], corte)
-    meia = 60 / bpm / 2
+            cand.append(dict(forte=forte, s=total[lo:hi].max(), g=grave[lo:hi].max()))
     dur = len(y) / SR
+    batida = 60 / bpm
     ouros = momentos_dourados(L, f, rms, beats, [c["s"] for c in cand if c["forte"]],
                               [c["g"] for c in cand if c["forte"]], fps, dur)
 
-    if dourados:   # escolhidos à mão: encaixa cada um na batida mais próxima
-        ouros = sorted({float(beats[np.argmin(np.abs(np.array(beats[:-1]) / fps - o))] / fps) for o in dourados})
+    # ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
+    ataques = []
+    for i in range(3, q - 3):
+        if total[i] > .14 and total[i] == total[i-3:i+4].max() and energia[i] > .06:
+            if ataques and i - ataques[-1]["i"] < 4: continue
+            lo, hi = max(0, i-2), min(q, i+3)
+            ataques.append(dict(i=i, t=i/fps, s=float(total[i]), g=float(grave[lo:hi].max()), a=float(agudo[lo:hi].max())))
+    if not ataques: raise SystemExit("Não achei sons marcados o bastante para criar os botões.")
+    # quem cai na batida (ou no contratempo) tem preferência
+    grade = []
+    for a, b in zip(beats[:-1], beats[1:]):
+        grade += [(a / fps, 1.35), ((a + (b - a) * .25) / fps, 1.0), ((a + (b - a) * .5) / fps, 1.18), ((a + (b - a) * .75) / fps, 1.0)]
+    gt = np.array([g[0] for g in grade])
+    for c in ataques:
+        k = int(np.argmin(np.abs(gt - c["t"])))
+        c["nota"] = c["s"] * (grade[k][1] if abs(gt[k] - c["t"]) < .06 else .85)
+
+    at = np.array([c["t"] for c in ataques])
+    if dourados:   # escolhidos à mão
+        ouros = [float(v) for v in dourados]
+    # cada dourado vai para o ataque mais forte perto dele; sem som por perto, não há dourado
+    certos = set()
+    for o in ouros:
+        perto = [k for k in range(len(at)) if abs(at[k] - o) < max(.12, batida * .5)]
+        if perto: certos.add(max(perto, key=lambda k: ataques[k]["s"] - abs(at[k] - o)))
+    ouros = sorted(float(at[k]) for k in certos)
+
+    # escolhe do mais forte para o mais fraco, sem deixar dois botões colados
+    folga = min(max(.19, batida * .36), .3)
+    escolhidos = []
+    for k in sorted(range(len(ataques)), key=lambda k: (-ataques[k]["nota"], k)):
+        t = ataques[k]["t"]
+        if t < 1.5 or t > dur - .6 or k in certos: continue
+        if any(abs(t - o) < folga * 1.5 for o in ouros): continue   # respiro em volta do dourado
+        if any(abs(t - ataques[j]["t"]) < folga for j in escolhidos): continue
+        escolhidos.append(k)
+    escolhidos = escolhidos[:int(dur * 2.5)]                       # limite para continuar jogável
+    todos = sorted(set(escolhidos) | {k for k in certos if 1.5 <= at[k] <= dur - .6})
 
     notas, livre, ult_hold, lado, rep = [], [0, 0], -9, 0, 0
-    for n, c in enumerate(cand):
-        t = c["t"]
-        if t < 1.5 or t > dur - .6: continue
-        if any(abs(t - o) < .02 for o in ouros):
+    pulados = set()
+    for n, k in enumerate(todos):
+        if k in pulados: continue
+        c = ataques[k]; t = c["t"]
+        if k in certos:
             for p in (0, 1):
                 notas.append(dict(t=round(float(t), 3), p=p, d=0, dupla=True))
                 livre[p] = t + .2
             continue
-        if any(abs(t - o) < meia * 1.2 for o in ouros): continue   # respiro em volta do dourado
-        if c["e"] < .12: continue
-        if c["forte"]:
-            if c["s"] < .08 and c["e"] < .5: continue
-        elif c["s"] < lim_meio: continue
         novo = 0 if c["g"] > c["a"] * 1.05 else 1
         rep = rep + 1 if novo == lado else 0
         if rep >= 3: novo, rep = 1 - novo, 0
         lado = novo
-        # segurar: trecho com som sustentado e poucos ataques logo depois
-        prox = [x["s"] for x in cand[n+1:n+4]]
+        # segurar: nota marcante, o som continua e o que vem logo depois é fraco
         hold = 0
-        if (c["forte"] and len(prox) == 3 and t - ult_hold > 5 and c["e"] > .35
-                and np.mean(prox) < lim_meio * 1.05
-                and not any(t < o < t + meia * 3 + .25 for o in ouros) and t + meia * 3 < dur - .4):
-            hold, ult_hold = round(meia * 3, 3), t
+        d = batida * 1.5
+        if t - ult_hold > 6 and t + d < dur - .4 and c["s"] > .3 and energia[c["i"]] > .35:
+            dentro = [j for j in todos[n+1:] if ataques[j]["t"] < t + d + .2]
+            fraco = all(j not in certos and ataques[j]["s"] < min(.55, c["s"] * .8) for j in dentro)
+            if fraco and energia[min(q - 1, int((t + d) * fps))] > energia[c["i"]] * .7:
+                hold, ult_hold = round(float(d), 3), t
+                pulados.update(dentro)
         if t < livre[lado]:
             lado = 1 - lado
             if t < livre[lado]: continue
         notas.append(dict(t=round(float(t), 3), p=lado, d=hold, dupla=False))
-        livre[lado] = t + hold + .2
-
-    # botões demais por segundo fica injogável: refaz com menos contratempos
-    if len({v["t"] for v in notas}) / dur > 3.1 and corte < 95:
-        return analisar(y, dourados, bpm_fixo, corte + 15)
+        livre[lado] = t + hold + .15
 
     passo = int(fps / 10)
     return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),
