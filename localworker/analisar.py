@@ -36,7 +36,41 @@ def momentos_dourados(L, f, rms, beats, forca, grave, fps, dur):
         escolhidos.append(t)
     return sorted(escolhidos)
 
-def analisar(y, dourados=None, bpm_fixo=None):
+FAIXAS = dict(bateria=(30, 2500), baixo=(35, 260), guitarra=(260, 4000))
+
+def mediana(A, k, eixo):
+    """Mediana móvel de largura k ao longo de um eixo (em blocos, para não estourar a memória)."""
+    A = np.moveaxis(A, eixo, 0)
+    P = np.pad(A, ((k // 2, k // 2), (0, 0)), "edge")
+    R = np.empty_like(A)
+    for i in range(0, len(A), 1000):
+        j = min(len(A), i + 1000)
+        R[i:j] = np.median(np.lib.stride_tricks.sliding_window_view(P[i:j + k - 1], k, axis=0), axis=-1)
+    return np.moveaxis(R, 0, eixo)
+
+def envelope_instrumento(S, f, fps, instrumento):
+    """Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som."""
+    nb = int(6000 * N / SR)
+    A = S[:, :nb]
+    H, P = mediana(A, 17, 0), mediana(A, 17, 1)          # sustentado no tempo x espalhado nas frequências
+    mp = P ** 2 / (P ** 2 + H ** 2 + 1e-12)
+    parte = A * (mp if instrumento == "bateria" else 1 - mp)
+    lo, hi = FAIXAS[instrumento]
+    banda = (f[:nb] >= lo) & (f[:nb] < hi)
+    parte[:, ~banda] = 0
+    L = np.log1p(10 * parte[:, banda])
+    e = np.maximum(0, np.diff(L, axis=0, prepend=L[:1])).sum(1)
+    k = int(fps * .5) | 1
+    e = np.maximum(0, e - np.convolve(e, np.ones(k) / k, "same"))
+    e = e / (np.percentile(e, 99) + 1e-9)
+    som = parte[:, banda].sum(1)
+    soa = np.array([som[i:i+4].max() for i in range(len(som))])
+    e[soa < .15 * np.percentile(som, 95)] = 0            # instrumento calado
+    fb = f[:nb][banda]
+    centro = (parte[:, banda] * fb).sum(1) / (som + 1e-9)
+    return e, parte, centro
+
+def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo"):
     fps = SR / HOP
     pad = np.pad(y, (N // 2, N))
     q = 1 + len(y) // HOP
@@ -106,12 +140,34 @@ def analisar(y, dourados=None, bpm_fixo=None):
                               [c["g"] for c in cand if c["forte"]], fps, dur)
 
     # ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
-    ataques = []
-    for i in range(3, q - 3):
-        if total[i] > .14 and total[i] == total[i-3:i+4].max() and energia[i] > .06:
-            if ataques and i - ataques[-1]["i"] < 4: continue
-            lo, hi = max(0, i-2), min(q, i+3)
-            ataques.append(dict(i=i, t=i/fps, s=float(total[i]), g=float(grave[lo:hi].max()), a=float(agudo[lo:hi].max())))
+    def achar(env):
+        lista = []
+        for i in range(3, q - 3):
+            if env[i] > .14 and env[i] == env[i-3:i+4].max() and energia[i] > .06:
+                if lista and i - lista[-1]["i"] < 4: continue
+                lo, hi = max(0, i-2), min(q, i+3)
+                lista.append(dict(i=i, t=i/fps, s=float(env[i]), g=float(grave[lo:hi].max()), a=float(agudo[lo:hi].max())))
+        return lista
+    ataques = achar(total)
+    if seguir != "tudo":
+        env, parte, centro = envelope_instrumento(S, f, fps, seguir)
+        do_inst = achar(env)
+        if seguir == "bateria":   # bumbo de um lado, caixa e pratos do outro
+            fb = f[:parte.shape[1]]
+            for c in do_inst:
+                i = c["i"]
+                dif = np.maximum(0, parte[min(q - 1, i + 1)] - parte[max(0, i - 2)])
+                c["g"], c["a"] = (1.0, 0.0) if dif[fb < 150].sum() > .3 * dif.sum() else (0.0, 1.0)
+        elif do_inst:             # notas graves de um lado, agudas do outro
+            alturas = [float(centro[min(q - 1, c["i"] + 2)]) for c in do_inst]
+            meio_tom = float(np.median(alturas))
+            for c, h in zip(do_inst, alturas):
+                c["g"], c["a"] = (1.0, 0.0) if h < meio_tom else (0.0, 1.0)
+        # em pausas longas do instrumento (mais de 4 s) e em dourados sem ele, entram os outros sons
+        ti = np.array([c["t"] for c in do_inst] or [-99.0])
+        extra = [c for c in ataques if np.abs(ti - c["t"]).min() > 2
+                 or any(abs(c["t"] - o) < batida * .5 and np.abs(ti - o).min() > batida * .5 for o in ouros)]
+        ataques = sorted(do_inst + extra, key=lambda c: c["i"])
     if not ataques: raise SystemExit("Não achei sons marcados o bastante para criar os botões.")
     # quem cai na batida (ou no contratempo) tem preferência
     grade = []

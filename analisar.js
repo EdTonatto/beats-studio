@@ -82,7 +82,45 @@ function momentosDourados(L, rms, beats, forca, grave, fps, dur) {
   return escolhidos.sort((a, c) => a - c);
 }
 
-export function analisar(y, { dourados = null, bpmFixo = null } = {}) {
+const FAIXAS = { bateria: [30, 2500], baixo: [35, 260], guitarra: [260, 4000] };
+
+// Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som.
+function envelopeInstrumento(L, q, fps, instrumento) {
+  const nb = Math.floor(6000 * N / SR), [lo, hi] = FAIXAS[instrumento], bins = [];
+  for (let k = 0; k < nb; k++) { const f = k * SR / N; if (f >= lo && f < hi) bins.push(k); }
+  const S = []; for (let i = 0; i < q; i++) { const l = new Float64Array(nb); for (let k = 0; k < nb; k++) l[k] = Math.expm1(L[i][k]) / 10; S.push(l); }
+  const janela = new Float64Array(17);
+  const med = v => {   // mediana de 17 valores, por inserção
+    for (let a = 1; a < 17; a++) { const x = v[a]; let b = a - 1; while (b >= 0 && v[b] > x) { v[b + 1] = v[b]; b--; } v[b + 1] = x; }
+    return v[8];
+  };
+  const parte = S.map((linha, i) => {
+    const r = new Float64Array(nb);
+    for (const k of bins) {
+      for (let d = -8; d <= 8; d++) janela[d + 8] = S[Math.min(q - 1, Math.max(0, i + d))][k];
+      const H = med(janela);                                   // sustentado no tempo
+      for (let d = -8; d <= 8; d++) janela[d + 8] = linha[Math.min(nb - 1, Math.max(0, k + d))];
+      const P = med(janela), mp = P * P / (P * P + H * H + 1e-12);   // espalhado nas frequências
+      r[k] = linha[k] * (instrumento === 'bateria' ? mp : 1 - mp);
+    }
+    return r;
+  });
+  const bruto = new Float64Array(q), som = new Float64Array(q), centro = new Float64Array(q);
+  for (let i = 0; i < q; i++) {
+    let c = 0;
+    for (const k of bins) {
+      som[i] += parte[i][k]; c += parte[i][k] * k * SR / N;
+      if (i) { const d = Math.log1p(10 * parte[i][k]) - Math.log1p(10 * parte[i - 1][k]); if (d > 0) bruto[i] += d; }
+    }
+    centro[i] = c / (som[i] + 1e-9);
+  }
+  const m = mediaMovel(bruto, Math.floor(fps * .5) | 1), r = bruto.map((v, i) => Math.max(0, v - m[i])), p = pct(r, 99) + 1e-9;
+  const corte = .15 * pct(som, 95);
+  const e = r.map((v, i) => maxDe(som, i, i + 4) < corte ? 0 : v / p);   // instrumento calado
+  return { e, parte, centro };
+}
+
+export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo' } = {}) {
   const fps = SR / HOP, { q, L, rms } = espectro(y), dur = y.length / SR;
   const env = (lo, hi) => {
     const e = new Float64Array(q);
@@ -132,11 +170,33 @@ export function analisar(y, { dourados = null, bpmFixo = null } = {}) {
   let ouros = momentosDourados(L, rms, beats, fortes.map(c => c.s), fortes.map(c => c.g), fps, dur);
 
   // ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
-  const ataques = [];
-  for (let i = 3; i < q - 3; i++) {
-    if (!(total[i] > .14 && total[i] === maxDe(total, i - 3, i + 4) && energia[i] > .06)) continue;
-    if (ataques.length && i - ataques[ataques.length - 1].i < 4) continue;
-    ataques.push({ i, t: i / fps, s: total[i], g: maxDe(grave, i - 2, i + 3), a: maxDe(agudo, i - 2, i + 3) });
+  const achar = env => {
+    const lista = [];
+    for (let i = 3; i < q - 3; i++) {
+      if (!(env[i] > .14 && env[i] === maxDe(env, i - 3, i + 4) && energia[i] > .06)) continue;
+      if (lista.length && i - lista[lista.length - 1].i < 4) continue;
+      lista.push({ i, t: i / fps, s: env[i], g: maxDe(grave, i - 2, i + 3), a: maxDe(agudo, i - 2, i + 3) });
+    }
+    return lista;
+  };
+  let ataques = achar(total);
+  if (seguir !== 'tudo') {
+    const { e, parte, centro } = envelopeInstrumento(L, q, fps, seguir), doInst = achar(e);
+    if (seguir === 'bateria') {   // bumbo de um lado, caixa e pratos do outro
+      for (const c of doInst) {
+        let grv = 0, tudo = 0; const depois = parte[Math.min(q - 1, c.i + 1)], antes = parte[Math.max(0, c.i - 2)];
+        for (let k = 0; k < depois.length; k++) { const d = Math.max(0, depois[k] - antes[k]); tudo += d; if (k * SR / N < 150) grv += d; }
+        [c.g, c.a] = grv > .3 * tudo ? [1, 0] : [0, 1];
+      }
+    } else if (doInst.length) {   // notas graves de um lado, agudas do outro
+      const alturas = doInst.map(c => centro[Math.min(q - 1, c.i + 2)]), meioTom = pct(alturas, 50);
+      doInst.forEach((c, k) => { [c.g, c.a] = alturas[k] < meioTom ? [1, 0] : [0, 1]; });
+    }
+    // em pausas longas do instrumento (mais de 4 s) e em dourados sem ele, entram os outros sons
+    const ti = doInst.length ? doInst.map(c => c.t) : [-99];
+    const dist = t => ti.reduce((m, v) => Math.min(m, Math.abs(v - t)), Infinity);
+    const extra = ataques.filter(c => dist(c.t) > 2 || ouros.some(o => Math.abs(c.t - o) < batida * .5 && dist(o) > batida * .5));
+    ataques = [...doInst, ...extra].sort((a, c) => a.i - c.i);
   }
   if (!ataques.length) throw new Error('Não achei sons marcados o bastante para criar os botões.');
   // quem cai na batida (ou no contratempo) tem preferência
