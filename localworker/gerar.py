@@ -94,8 +94,8 @@ def main():
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")
     a.add_argument("--minimo", type=float, default=60, help="duração mínima do trecho automático")
-    a.add_argument("--som", choices=["picos", "musica"], default="picos",
-                   help="picos (padrão): sem música, só estalos nos momentos marcantes; musica: com a música")
+    a.add_argument("--som", choices=["picos", "musica"], default="musica",
+                   help="musica (padrão): com a música; picos: sem música, só estalos nos momentos marcantes")
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
     a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
