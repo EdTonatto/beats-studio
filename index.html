@@ -17,6 +17,7 @@ header p{color:var(--suave);margin-top:8px}
 fieldset{border:2px solid var(--linha);background:var(--painel);padding:16px;margin-bottom:16px}
 legend{font:700 13px ui-monospace,Consolas,monospace;color:var(--ouro);padding:0 6px}
 label{display:block;margin:8px 0 4px;color:var(--suave);font-size:13px}
+label.caixa{color:var(--texto);display:flex;gap:8px;align-items:center;cursor:pointer}label.caixa input{width:auto}
 input,select{width:100%;background:var(--fundo);color:var(--texto);border:2px solid var(--linha);padding:8px;font:inherit}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--ciano);outline-offset:1px}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -95,6 +96,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
     <label for="seguir">Botões e setas seguem</label>
     <select id="seguir">
       <option value="tudo">Todos os sons</option>
+      <option value="otimizado">Otimizado: a IA escolhe o que destacar (separa as faixas)</option>
       <option value="bateria">Bateria</option>
       <option value="baixo">Baixo</option>
       <option value="guitarra">Guitarra e melodia</option>
@@ -102,6 +104,8 @@ a[hidden],[data-modo][hidden]{display:none!important}
       <option value="marcantes">Sons marcantes</option>
       <option value="batida">Bumbo e caixa (graves e agudos)</option>
     </select>
+    <label class="caixa" for="separar"><input type="checkbox" id="separar"> Separar as faixas com IA antes de marcar os botões</label>
+    <p id="separar-nota" style="color:var(--suave);font-size:13px;margin-top:6px"></p>
     </div>
     <div data-modo="botoes setas faixas">
     <label for="som">Som do vídeo</label>

@@ -119,3 +119,11 @@ A separação é feita por processamento de sinal, sem IA, e pode errar em músi
 ## Popup "curtir e seguir"
 
 Aparece uma vez (3 s), logo depois do primeiro dourado a partir de 45% do vídeo. Na página, campo "Popup"; no Python, `--popup follow|subscribe|nao` (padrão `follow`).
+
+## Separar as faixas na página
+
+Em "Botões e setas seguem", marque **Separar as faixas com IA** (com Todos os sons, Bumbo ou Guitarra e melodia) ou escolha **Otimizado**, que já separa sozinho. Vale nos modos botões, setas e 4 faixas, com as mesmas regras da versão em Python.
+
+- Tudo roda no navegador (`separador.js`, ONNX Runtime Web): a música não é enviada. No primeiro uso ele baixa o modelo `htdemucs_6s` (285 MB, licença MIT, do Hugging Face) e guarda no navegador.
+- Usa a placa de vídeo quando o navegador tem WebGPU (Chrome ou Edge). Sem ela, usa o processador e pode levar vários minutos: prefira um trecho curto.
+- Trocar de modo, tema ou dificuldade no mesmo trecho não separa de novo.

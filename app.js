@@ -1,6 +1,7 @@
 import { SR, analisar, sugerirTrecho, temaAutomatico, importancia } from './analisar.js';
 import { somDourado } from './efeitos.js';
 import { montarMP4 } from './mp4.js';
+import { separarFaixas, fecharSeparador, TAXA_SEPARADOR } from './separador.js';
 
 const $ = id => document.getElementById(id);
 const tela = $('tela'), FPS = 30;
@@ -137,10 +138,48 @@ function parar() {
 
 function ocupar(sim) {
   ocupado = sim;
-  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'dificuldade', 'modo']) $(id).disabled = sim;
+  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'separar', 'dificuldade', 'modo']) $(id).disabled = sim;
   $('capa').disabled = sim || !projeto;
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
+  ajustarSeparar();
 }
+
+// ---------- separar as faixas com IA (separador.js), no próprio navegador ----------
+const SEPARAVEIS = ['tudo', 'bumbo', 'guitarra', 'otimizado'];   // as outras opções escutam a música misturada
+let querSeparar = false;                                         // a escolha da pessoa, mesmo quando a opção de cima manda
+function ajustarSeparar() {
+  const s = $('seguir').value, c = $('separar'), pode = SEPARAVEIS.includes(s), manda = s === 'otimizado' || !pode;
+  c.checked = s === 'otimizado' || (pode && querSeparar); c.disabled = ocupado || manda;
+  $('separar-nota').textContent = !pode ? 'Para separar, escolha acima: Todos os sons, Bumbo, Guitarra e melodia ou Otimizado.'
+    : !c.checked ? 'Desligado: mais rápido, com marcação aproximada.'
+    : 'A música não sai do seu aparelho. No primeiro uso baixa a IA (cerca de 285 MB), que fica guardada no navegador. Melhor no computador, com Chrome ou Edge; sem placa de vídeo pode levar vários minutos.';
+}
+$('seguir').onchange = ajustarSeparar;
+$('separar').onchange = () => { querSeparar = $('separar').checked; ajustarSeparar(); };
+
+let separado = null;   // última separação: { arquivo, inicio, dur, faixas }
+async function faixasDoTrecho(arquivo, inicio, dur, n) {
+  if (separado && separado.arquivo === arquivo && separado.inicio === inicio && separado.dur === dur) return separado.faixas;
+  const b = await reamostrar(bufferMusica, TAXA_SEPARADOR, 2, inicio, dur), barra = $('progresso'); barra.hidden = false; barra.removeAttribute('value');
+  try {
+    const { faixas, aparelho } = await separarFaixas(b.getChannelData(0).slice(), b.getChannelData(1).slice(), m => {
+      if (m.f === undefined || m.etapa === 'preparar') barra.removeAttribute('value'); else barra.value = m.f;
+      diz({ baixar: `Baixando a IA de separação: ${Math.round(m.f * 100)}% de ${m.mb} MB (só na primeira vez)…`, preparar: 'Preparando a IA…', trocar: 'A placa de vídeo não deu conta; tentando no processador (mais lento)…',
+        separar: `Separando as faixas: ${Math.round(m.f * 100)}%${m.resta ? `, faltam cerca de ${m.resta} s` : ''}${m.aparelho === 'wasm' ? ' (sem placa de vídeo, é mais lento)' : ''}. Deixe esta aba aberta.` }[m.etapa]);
+    });
+    const r = {};
+    for (const [k, v] of Object.entries(faixas)) {   // para a taxa da análise, com exatamente n amostras
+      const ctx = new OfflineAudioContext(1, n, SR), f = ctx.createBufferSource(), q = ctx.createBuffer(1, v.length, TAXA_SEPARADOR);
+      q.copyToChannel(v, 0); f.buffer = q; f.connect(ctx.destination); f.start(); r[k] = (await ctx.startRendering()).getChannelData(0);
+    }
+    console.info('Faixas separadas em', aparelho);
+    separado = { arquivo, inicio, dur, faixas: r };
+    return r;
+  } finally { fecharSeparador(); barra.hidden = true; barra.value = 0; }   // devolve a memória para gerar o vídeo
+}
+// o que a IA achou, para a mensagem final
+const resumoFaixas = m => !m.faixas ? '' : `\nToques por faixa: ${Object.entries(m.faixas).map(([k, n]) => `${k} ${n}`).join(', ')}.` +
+  (m.partes ? `\nEm destaque: ${m.partes.map(p => `${Math.round(p.inicio)}-${Math.round(p.fim)} s ${p.quem}`).join(', ')}.` : '') + (m.aviso ? `\n${m.aviso}` : '');
 
 // temas publicados de cada modo (temas/lista.json, temas-aneis/lista.json e temas-setas/lista.json)
 const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)', setas: 'Automático (neon)', faixas: 'Automático (neon)' };
@@ -156,6 +195,7 @@ function trocarModo() {
 }
 $('modo').onchange = trocarModo;
 trocarModo();
+
 
 // capa: preenche os nomes a partir de "Banda - Música.mp3"
 $('musica').addEventListener('change', () => {
@@ -205,7 +245,9 @@ $('montar').onclick = async () => {
     $('inicio').value = +inicio.toFixed(2); $('duracao').value = +dur.toFixed(1);
     diz('Analisando a batida…'); await new Promise(r => setTimeout(r, 30));
     const y = inteira.subarray(Math.round(inicio * SR), Math.round((inicio + dur) * SR));
-    const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
+    const separadas = !aneis() && $('separar').checked ? await faixasDoTrecho(arquivo, inicio, dur, y.length) : null;
+    if (separadas) { diz('Marcando os botões…'); await new Promise(r => setTimeout(r, 30)); }
+    const mapa = analisar(y, { bpmFixo, faixas: separadas, setas: setas(), dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
 
     const meu = $('arquivo-tema').files[0];
     if (aneis()) {
@@ -235,7 +277,7 @@ $('montar').onclick = async () => {
       projeto = { ...motor, mapa: { ...mapa, dourados: motor.D.dourados }, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
       await prepararPrevia();
       pintar(Math.min(motor.D.tempos[0] ?? 3, dur / 2));
-      diz(`Pronto. ${mapa.bpm} BPM, ${motor.D.notas.length} notas em ${motor.D.toques.length} toques, ${motor.D.dourados.length} dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${motor.D.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
+      diz(`Pronto. ${mapa.bpm} BPM, ${motor.D.notas.length} notas em ${motor.D.toques.length} toques, ${motor.D.dourados.length} dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${motor.D.dourados.map(v => v.toFixed(1)).join(', ')} s.` + resumoFaixas(mapa));
       return ocupar(false);
     }
     if (setas()) {
@@ -249,7 +291,7 @@ $('montar').onclick = async () => {
       projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
       await prepararPrevia();
       pintar(Math.min(motor.D.tempos[0] ?? 3, dur / 2));
-      diz(`Pronto. ${mapa.bpm} BPM, ${motor.D.setas.length} setas, ${motor.D.passos.length} passos, ${motor.D.dourados.length} pulos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${motor.D.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
+      diz(`Pronto. ${mapa.bpm} BPM, ${motor.D.setas.length} setas, ${motor.D.passos.length} passos, ${motor.D.dourados.length} pulos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${motor.D.dourados.map(v => v.toFixed(1)).join(', ')} s.` + resumoFaixas(mapa));
       return ocupar(false);
     }
     let tema = $('tema').value, codigo;
@@ -267,7 +309,7 @@ $('montar').onclick = async () => {
     projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
     await prepararPrevia();
     pintar(Math.min(3, dur / 2));
-    diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${mapa.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
+    diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${mapa.dourados.map(v => v.toFixed(1)).join(', ')} s.` + resumoFaixas(mapa));
   } catch (e) { console.error(e); diz(e.message, true); }
   ocupar(false);
 };

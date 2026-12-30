@@ -55,7 +55,7 @@ Sem `--separar` tudo funciona como antes. Com ele, o Demucs separa bateria, baix
 - **Otimizado** (botoes, setas ou faixas): a mão esquerda segue os graves (bumbo e baixo) e a direita segue quem se destaca a cada 2 compassos (guitarra, voz ou teclado), ou a caixa quando ninguém se destaca. O gerador mostra a escolha de cada parte.
 - Nas **setas**, `otimizado` e `guitarra` também valem (no otimizado, a seta da direita segue quem se destaca), e `--dificuldade` muda a quantidade de toques.
 - `otimizado` e `guitarra` usam outro modelo, o `htdemucs_6s` (baixado no primeiro uso). O Demucs o chama de experimental: a guitarra sai razoável, o piano mal.
-- Não vale para o modo anéis. A página ainda não separa faixas.
+- Não vale para o modo anéis. A página também separa (veja o README): lá é sempre o `htdemucs_6s`, então no `--separar` comum os toques podem sair um pouco diferentes daqui, que usa o `htdemucs`.
 
 ## Notas de segurar
 
