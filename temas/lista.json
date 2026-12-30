@@ -12,5 +12,6 @@
   {"id": "escuro", "nome": "Escuro (heavy metal)"},
   {"id": "reptil", "nome": "Réptil (indie, garage rock)"},
   {"id": "travessia", "nome": "Travessia (power metal)"},
-  {"id": "tregua", "nome": "Trégua (pop rock anos 80)"}
+  {"id": "tregua", "nome": "Trégua (pop rock anos 80)"},
+  {"id": "subsolo", "nome": "Subsolo (metal, hard rock)"}
 ]
