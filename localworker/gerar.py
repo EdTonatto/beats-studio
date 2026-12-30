@@ -87,7 +87,7 @@ def main():
     a.add_argument("musica"); a.add_argument("--tema", default="auto"); a.add_argument("--titulo")
     a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
     a.add_argument("--dourados", help="segundos dos momentos dourados, se quiser escolher à mão")
-    a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra"], default="tudo",
+    a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes"], default="tudo",
                    help="qual instrumento os botões acompanham")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
     a.add_argument("--dificuldade", choices=["normal", "medio", "dificil"], default="normal",

@@ -147,6 +147,136 @@ function tomDe(y, t) {
 
 const FAIXAS = { bateria: [30, 2500], baixo: [35, 260], guitarra: [260, 4000] };
 
+const perto = (g, t) => { let m = 0; for (let j = 1; j < g.length; j++) if (Math.abs(g[j] - t) < Math.abs(g[m] - t)) m = j; return m; };
+const unitario = v => { let s = 0; for (const x of v) s += x * x; const n = Math.sqrt(s) + 1e-9; return v.map(x => x / n); };
+const produto = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) s += a[k] * b[k]; return s; };
+const ordemDe = v => v.map((_, i) => i).sort((a, c) => v[c] - v[a] || a - c);   // do maior para o menor
+
+// A que distância (s) dos pontos dados o grave costuma começar a subir: a mediana de todos tira o que é de uma vez só.
+function inicioTipico(z, tempos) {
+  const de = Math.trunc(-.12 * SR), ate = Math.trunc(.09 * SR), e = new Float64Array(z.length + 1);
+  for (let i = 0; i < z.length; i++) e[i + 1] = e[i] + z[i] * z[i];
+  const desl = []; for (let k = de; k < ate; k += 22) desl.push(k);
+  const M = [];
+  for (const t of tempos) {
+    const c = par(t * SR); if (c + desl[0] - 220 < 0 || c + desl[desl.length - 1] + 110 >= z.length) continue;
+    M.push(desl.map(d => { const k = c + d; return Math.sqrt(Math.max(0, e[k + 110] - e[k]) / 110) - Math.sqrt(Math.max(0, e[k] - e[k - 220]) / 220); }));
+  }
+  return M.length ? desl[argmax(desl.map((_, j) => pct(M.map(l => l[j]), 50)))] / SR : 0;
+}
+
+// Só os bumbos: {t: instante (s), v: força, perto de 1 = bumbo típico da música}.
+// Aprende o som do bumbo desta música pelos golpes graves mais fortes e procura os parecidos; em música de andamento
+// certo, cada um é alinhado à grade de semicolcheias.
+function acharBumbos(y, L, q, fps, batidas) {
+  const bandas = [[30, 65], [65, 100], [100, 150], [150, 260]].map(([a, b]) => binsDe(a, b, N / 2 + 1));
+  const B = L.map(l => bandas.map(ks => { let s = 0; for (const k of ks) { const m = Math.expm1(l[k]) / 10; s += m * m; } return Math.sqrt(s); }));
+  const sobe = new Float64Array(q);
+  for (let i = 2; i < q; i++) for (let b = 0; b < 4; b++) sobe[i] += Math.max(0, B[i][b] - B[i - 2][b]);
+  const p99 = pct(sobe, 99) + 1e-9;
+  const grade = []; for (let n = 0; n < batidas.length - 1; n++) for (let j = 0; j < 4; j++) grade.push(batidas[n] + (batidas[n + 1] - batidas[n]) * j / 4);
+  const colcheias = grade.filter((_, k) => k % 2 === 0);
+
+  let cand = [];
+  for (let i = 4; i < q - 10; i++) if (sobe[i] > .08 * p99 && sobe[i] === maxDe(sobe, i - 6, i + 7)) cand.push(i);
+  for (const g of grade) {                        // e o golpe mais forte perto de cada semicolcheia
+    const c = par(g * fps), lo = Math.max(4, c - 4), hi = Math.min(q - 10, c + 5);
+    if (hi > lo) { let i = lo; for (let j = lo + 1; j < hi; j++) if (sobe[j] > sobe[i]) i = j; if (sobe[i] > .05 * p99) cand.push(i); }
+  }
+  const soltos = [];
+  for (const i of [...new Set(cand)].sort((a, c) => sobe[c] - sobe[a] || a - c)) if (soltos.every(j => Math.abs(i - j) > 6)) soltos.push(i);
+  cand = soltos.sort((a, c) => a - c);
+  if (cand.length < 4) return [];
+
+  let P = [], amp = [];
+  for (const i of cand) {
+    const antes = B[i - 3].map((v, b) => Math.min(v, B[i - 2][b]));
+    const m = [0, 1, 2, 3, 5, 7, 9].map(d => B[i + d].map((v, b) => Math.max(0, v - antes[b])));
+    amp.push(soma(antes.map((_, b) => Math.max(m[0][b], m[1][b], m[2][b], m[3][b])))); P.push(unitario(m.flat()));
+  }
+  const nFortes = Math.max(8, Math.floor(cand.length / 4));
+  let fortes = ordemDe(amp).slice(0, nFortes);
+
+  let z = y; for (let k = 0; k < 3; k++) z = mediaMovel(z, 37);   // só o grave (até ~150 Hz)
+  const t = cand.map(i => tempoFino(y, i));
+  const desvio = inicioTipico(z, fortes.map(k => colcheias[perto(colcheias, t[k])]));
+  const justo = media(fortes.map(k => Math.abs(t[k] - desvio - colcheias[perto(colcheias, t[k] - desvio)]) < .035 ? 1 : 0)) >= .6;
+  if (justo) for (let n = 0; n < t.length; n++)   // outro som junto do bumbo atrasa a medida: a grade corrige
+    for (const [g, folga] of [[colcheias, .065], [grade, .045]]) {
+      const alvo = g[perto(g, t[n] - desvio)] + desvio;
+      if (Math.abs(t[n] - alvo) < folga) { if (Math.abs(t[n] - alvo) > .012) t[n] = alvo; break; }
+    }
+  const ordem = [];
+  for (const n of ordemDe(amp)) if (ordem.every(m => Math.abs(t[n] - t[m]) > .06)) ordem.push(n);
+  ordem.sort((a, c) => a - c);
+  const tt = ordem.map(n => t[n]); P = ordem.map(n => P[n]); amp = ordem.map(n => amp[n]);
+  fortes = ordemDe(amp).slice(0, nFortes);
+
+  // forma de onda grave de cada golpe: o bumbo de uma música costuma ser sempre o mesmo som
+  const W = tt.map(ti => { const a = Math.max(0, Math.trunc(ti * SR) - 110), w = new Float64Array(160); for (let k = 0; k < 160 && a + k * 11 < z.length; k++) w[k] = z[a + k * 11]; return unitario(w); });
+  const giro = (w, l) => w.map((_, k) => w[(k - l + 160) % 160]);
+  const giros = w => Array.from({ length: 13 }, (_, i) => giro(w, i - 6));
+  const G = fortes.map(k => giros(W[k]));
+  const parecido = (a, gs) => Math.max(...gs.map(w => produto(a, w)));
+  const CC = fortes.map(a => G.map(gs => parecido(W[a], gs)));
+  const melhor = argmax(CC.map(l => l.filter(v => v > .8).length + media(l))), coer = pct(CC[melhor], 50);
+  const onda = W.map(w => parecido(w, G[melhor]));
+  // e o desenho de como o grave sobe e some, faixa por faixa
+  const tipico = ks => unitario(Float64Array.from(P[0], (_, c) => pct(ks.map(k => P[k][c]), 50)));
+  let mod = tipico(fortes);
+  for (let v = 0; v < 3; v++) {
+    const sim = P.map(p => produto(p, mod)), corte = .5 * pct(amp, 75), m = P.map((_, k) => k).filter(k => sim[k] > .9 && amp[k] > corte);
+    if (m.length < 4) break;
+    mod = tipico(m);
+  }
+  const sim = P.map(p => produto(p, mod)), ref = pct(fortes.map(k => amp[k]), 50) + 1e-9, rel = amp.map(a => a / ref);
+
+  const peso = .7 * Math.min(1, Math.max(0, (coer - .5) / .4));   // música cheia de outros sons no grave: a forma de onda vale menos
+  const casa = [], nota = [];
+  tt.forEach((ti, n) => {
+    const k = perto(grade, ti - desvio), erro = Math.abs(grade[k] + desvio - ti);
+    casa.push(erro < .05 ? k : -1);
+    const bonus = erro > .055 ? -.05 : k % 4 === 0 ? .08 : k % 4 === 2 ? .03 : 0;
+    nota.push((1 - peso) * sim[n] + peso * onda[n] + bonus + .3 * (Math.min(rel[n], 1.1) - .7));
+  });
+  const ok = nota.map((v, n) => v > .7 && rel[n] > .6), tem = new Array(grade.length).fill(0);
+  ok.forEach((o, n) => { if (o && casa[n] >= 0) tem[casa[n]] = 1; });
+  const duvidosos = ok.map((o, n) => !o && casa[n] >= 0 ? n : -1).filter(n => n >= 0);
+  for (const n of duvidosos)                      // o bumbo se repete: onde os vizinhos têm, o duvidoso vale
+    for (const passo of [4, 16]) {
+      const viz = [-4, -3, -2, -1, 1, 2, 3, 4].map(k => casa[n] + passo * k).filter(j => j >= 0 && j < grade.length);
+      if (viz.length >= 4 && media(viz.map(j => tem[j])) >= .65 && rel[n] > .45 && nota[n] > .5) ok[n] = true;
+    }
+  return tt.map((ti, n) => ({ t: ti, v: rel[n] })).filter((_, n) => ok[n]);
+}
+
+// Os sons que se destacam: {i: quadro, v: nota}. Vale o salto de volume como o ouvido sente, mais quando o timbre é raro
+// na música (um naipe, uma virada, uma entrada de voz) e menos quando é o mesmo golpe que se repete sem parar.
+function acharMarcantes(L, q, fps) {
+  const ouvido = Float64Array.from({ length: N / 2 + 1 }, (_, k) => {   // peso do ouvido (curva A, suavizada)
+    const f2 = Math.max(k * SR / N, 1) ** 2;
+    return (12194 ** 2 * f2 ** 2 / ((f2 + 20.6 ** 2) * Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2))) ** .5;
+  });
+  const lim = logs(50, 11000, 25), bandas = lim.slice(0, -1).map((a, i) => binsDe(a, Math.max(lim[i + 1], a + 22), N / 2 + 1));
+  const E = L.map(l => bandas.map(ks => { let s = 0; for (const k of ks) { const m = Math.expm1(l[k]) / 10 * ouvido[k]; s += m * m; } return Math.sqrt(s) ** .6; }));
+  const salto = new Float64Array(q);
+  for (let i = 0; i < q; i++) {
+    const A = E[Math.max(0, i - 2)];
+    for (let b = 0; b < 24; b++) salto[i] += Math.max(0, E[i][b] - Math.max(A[b], b ? A[b - 1] : 0, b < 23 ? A[b + 1] : 0));
+  }
+  const p99 = pct(salto, 99) + 1e-9, cand = [];
+  for (let i = 4; i < q - 8; i++) if (salto[i] > .12 * p99 && salto[i] === maxDe(salto, i - 5, i + 6) && (!cand.length || i - cand[cand.length - 1] > 5)) cand.push(i);
+  if (!cand.length) return [];
+  const V = cand.map(i => E[i].map((_, b) => { let m = 0; for (let j = i; j < Math.min(q, i + 6); j++) m = Math.max(m, E[j][b]); return Math.max(0, m - Math.min(E[i - 3][b], E[i - 2][b])); }));
+  const forca = V.map(soma), U = V.map(unitario);
+  const comum = U.map(a => U.filter(b => produto(a, b) > .9).length / U.length);   // quantos golpes da música soam como este
+  let nota = forca.map((v, n) => v * (1 + .8 * Math.max(0, 1 - comum[n] / .3)));
+  const t = cand.map(i => i / fps), ao = t.map(x => pct(nota.filter((_, k) => Math.abs(t[k] - x) < 4), 75));
+  nota = nota.map((v, n) => v / Math.sqrt(ao[n] + 1e-9));   // parte calma também tem os seus destaques
+  const topo = pct(nota, 95) + 1e-9;
+  return cand.map((i, n) => ({ i, v: nota[n] / topo })).filter(c => c.v > .3);
+}
+
 // Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som.
 function envelopeInstrumento(L, q, fps, instrumento) {
   const nb = Math.floor(6000 * N / SR), [lo, hi] = FAIXAS[instrumento], bins = [];
@@ -267,7 +397,18 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     return lista;
   };
   let ataques = achar(total);
-  if (seguir !== 'tudo') {
+  const soltos = seguir === 'bumbo' || seguir === 'marcantes';   // modos com detector próprio: cada botão é um bumbo, ou um som que se destaca
+  if (soltos) {
+    const achados = seguir === 'bumbo'
+      ? acharBumbos(y, L, q, fps, batidasFinas(beats, fps)).map(c => ({ ...c, i: Math.max(0, Math.min(q - 1, par(c.t * fps))) }))
+      : acharMarcantes(L, q, fps).map(c => ({ ...c, t: Math.max(0, tempoFino(y, c.i)) }));
+    ataques = achados.filter(c => energia[c.i] > .06).map(({ i, t, v }) => ({
+      i, t, s: Math.min(1, v), nota: v,
+      g: seguir === 'bumbo' ? 1 : maxDe(grave, i - 2, i + 3), a: seguir === 'bumbo' ? 1 : maxDe(agudo, i - 2, i + 3) }));
+    if (ataques.length < Math.max(4, dur * .15)) throw new Error(seguir === 'bumbo'
+      ? 'Achei poucos bumbos neste trecho: escolha outra opção em "Botões e setas seguem".'
+      : 'Achei poucos sons marcantes neste trecho: escolha outra opção em "Botões e setas seguem".');
+  } else if (seguir !== 'tudo') {
     const { e, parte, centro } = envelopeInstrumento(L, q, fps, seguir), doInst = achar(e);
     if (seguir === 'bateria') {   // bumbo de um lado, caixa e pratos do outro
       for (const c of doInst) {
@@ -287,36 +428,48 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   }
   // os dourados são os mesmos em qualquer dificuldade e instrumento: cada um entra na lista como um ataque próprio
   for (const o of ouros) {
+    if (soltos) {   // o dourado cai no próprio bumbo (ou som marcante) mais próximo
+      let m = null; for (const c of ataques) if (!c.ouro && Math.abs(c.t - o) < .6 * batida && (!m || Math.abs(c.t - o) < Math.abs(m.t - o))) m = c;
+      if (m) { m.ouro = true; continue; }
+    }
     const i = noSom(o, total, fps, batida); if (i < 0) continue;
     ataques = ataques.filter(c => Math.abs(c.i - i) > 4 || c.ouro);
-    ataques.push({ i, t: i / fps, s: total[i], g: grave[i], a: agudo[i], ouro: true });
+    ataques.push({ i, t: soltos ? Math.max(0, tempoFino(y, i)) : i / fps, s: total[i], g: grave[i], a: agudo[i], nota: 1, ouro: true });
   }
   ataques.sort((a, c) => a.i - c.i);
   if (!ataques.length) throw new Error('Não achei sons marcados o bastante para criar os botões.');
-  // quem cai na batida (ou no contratempo) tem preferência
-  const grade = [];
-  for (let n = 0; n < beats.length - 1; n++) for (const [frac, peso] of [[0, 1.35], [.25, 1], [.5, 1.18], [.75, 1]])
-    grade.push([(beats[n] + (beats[n + 1] - beats[n]) * frac) / fps, peso]);
-  for (const c of ataques) {
-    let m = 0; for (let j = 1; j < grade.length; j++) if (Math.abs(grade[j][0] - c.t) < Math.abs(grade[m][0] - c.t)) m = j;
-    c.nota = c.s * (Math.abs(grade[m][0] - c.t) < .06 ? grade[m][1] : .85);
-    c.casa = Math.abs(grade[m][0] - c.t) < batida * .11 ? m : -1;
+  if (!soltos) {
+    // quem cai na batida (ou no contratempo) tem preferência
+    const grade = [];
+    for (let n = 0; n < beats.length - 1; n++) for (const [frac, peso] of [[0, 1.35], [.25, 1], [.5, 1.18], [.75, 1]])
+      grade.push([(beats[n] + (beats[n + 1] - beats[n]) * frac) / fps, peso]);
+    for (const c of ataques) {
+      let m = 0; for (let j = 1; j < grade.length; j++) if (Math.abs(grade[j][0] - c.t) < Math.abs(grade[m][0] - c.t)) m = j;
+      c.nota = c.s * (Math.abs(grade[m][0] - c.t) < .06 ? grade[m][1] : .85);
+      c.casa = Math.abs(grade[m][0] - c.t) < batida * .11 ? m : -1;
+    }
+    // o que se repete no mesmo lugar do compasso (bumbo, caixa, riff) é o que o ouvido acompanha: vale mais
+    const casas = new Float64Array(grade.length + 1);
+    for (const c of ataques) if (c.casa >= 0) casas[c.casa] = Math.max(casas[c.casa], Math.min(1, c.s));
+    for (const c of ataques) {
+      if (c.casa < 0) { c.nota *= .6; continue; }
+      const viz = []; for (let n = -4; n < 5; n++) { const k = c.casa + 16 * n; if (n && k >= 0 && k < grade.length) viz.push(casas[k]); }
+      c.nota *= .55 + .9 * (viz.length ? media(viz) : .4);
+    }
+    for (const c of ataques) c.t = Math.max(0, tempoFino(y, c.i));
   }
-  // o que se repete no mesmo lugar do compasso (bumbo, caixa, riff) é o que o ouvido acompanha: vale mais
-  const casas = new Float64Array(grade.length + 1);
-  for (const c of ataques) if (c.casa >= 0) casas[c.casa] = Math.max(casas[c.casa], Math.min(1, c.s));
-  for (const c of ataques) {
-    if (c.casa < 0) { c.nota *= .6; continue; }
-    const viz = []; for (let n = -4; n < 5; n++) { const k = c.casa + 16 * n; if (n && k >= 0 && k < grade.length) viz.push(casas[k]); }
-    c.nota *= .55 + .9 * (viz.length ? media(viz) : .4);
-  }
-  for (const c of ataques) c.t = Math.max(0, tempoFino(y, c.i));
 
   const certos = new Set(); ataques.forEach((c, k) => { if (c.ouro) certos.add(k); });
   ouros = [...certos].map(k => ataques[k].t).sort((a, c) => a - c);
 
   // escolhe do mais forte para o mais fraco, sem deixar dois botões colados
-  const folga = nivel.colados(batida), respiro = Math.max(folga * 1.5, batida * .45, .22);
+  let folga = nivel.colados(batida), teto = nivel.porSegundo;
+  if (seguir === 'bumbo') teto = Math.max(teto, bpm / 60 * 1.15);      // um botão por bumbo, mesmo em música rápida
+  if (seguir === 'marcantes') {
+    folga = { normal: Math.max(.3, batida * .7), medio: Math.max(.2, batida * .45), dificil: .15 }[dificuldade];
+    teto = { normal: 1.6, medio: 2.4, dificil: 3.5 }[dificuldade];
+  }
+  const respiro = Math.max(folga * 1.5, batida * .45, .22);
   let escolhidos = [];
   for (const k of ataques.map((_, k) => k).sort((a, c) => ataques[c].nota - ataques[a].nota || a - c)) {
     const t = ataques[k].t;
@@ -325,7 +478,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     if (escolhidos.some(j => Math.abs(t - ataques[j].t) < folga)) continue;
     escolhidos.push(k);
   }
-  escolhidos = escolhidos.slice(0, Math.floor(dur * nivel.porSegundo));          // limite para continuar jogável
+  escolhidos = escolhidos.slice(0, Math.floor(dur * teto));          // limite para continuar jogável
   const todos = [...new Set([...escolhidos, ...[...certos].filter(k => ataques[k].t >= 1.5 && ataques[k].t <= dur - .6)])].sort((a, c) => a - c);
 
   // Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
@@ -341,9 +494,10 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     frases.get(fr).push(k);
   }
   [...frases.keys()].sort((a, c) => a - c).forEach((chave, nFrase) => {
-    const ks = frases.get(chave), tipo = ORDEM[nFrase % ORDEM.length];
+    const ks = frases.get(chave);
+    const tipo = seguir === 'bumbo' ? ['alternado', 'pares', 'alternado', 'espelho'][nFrase % 4] : ORDEM[nFrase % ORDEM.length];   // bumbos são todos iguais: só o desenho
     const parteGrave = ks.filter(k => ataques[k].g > ataques[k].a).length / ks.length;
-    if (seguir !== 'tudo' && parteGrave >= .35 && parteGrave <= .65) {
+    if (['bateria', 'baixo', 'guitarra'].includes(seguir) && parteGrave >= .35 && parteGrave <= .65) {
       for (const k of ks) lados.set(k, ataques[k].g > ataques[k].a ? 0 : 1);   // o instrumento já separa os lados
     } else if (tipo === 'som') {
       const peso = k => ataques[k].g / (ataques[k].a + .05);
@@ -366,7 +520,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     lado = novo;
     // segurar: nota marcante, o som continua e o que vem logo depois é fraco
     let hold = 0; const d = batida * 1.5;
-    if (t - ultHold > 6 && t + d < dur - .4 && c.s > .3 && energia[c.i] > .35) {
+    if (seguir !== 'bumbo' && t - ultHold > 6 && t + d < dur - .4 && c.s > .3 && energia[c.i] > .35) {
       const dentro = todos.slice(n + 1).filter(j => ataques[j].t < t + d + .2);
       const fraco = dentro.every(j => !certos.has(j) && ataques[j].s < Math.min(.55, c.s * .8));
       if (fraco && energia[Math.min(q - 1, Math.floor((t + d) * fps))] > energia[c.i] * .7) { hold = r3(d); ultHold = t; dentro.forEach(j => pulados.add(j)); }

@@ -15,7 +15,8 @@ Opções:
 - --bpm 92               força o andamento, se a detecção errar
 - --dourados 12.5,40,71   escolhe os momentos dourados à mão (o padrão é automático)
 - --dificuldade normal|medio|dificil   no modo botões: até 2,5, 4 ou 6 botões por segundo
-- --seguir tudo|bateria|baixo|guitarra   qual som os botões acompanham (padrão: tudo)
+- --seguir tudo|bateria|baixo|guitarra|bumbo|marcantes   qual som os botões acompanham (padrão: tudo)
+                          bumbo: um botão por bumbo (kick) e nada mais; marcantes: só os sons que se destacam
 - --som musica|efeitos|picos   musica (padrão): vídeo com a música; efeitos: sem música, só o som dos dourados (para somar a música no Instagram); picos: só um estalo em cada dourado, para alinhar
 - --efeito dourado|nenhum   som especial no acerto dourado, afinado com a música (padrão: dourado)
 - --capa --nome "SONG" --banda "BAND"   só gera a capa (saida/capa.png); --slogan muda o slogan

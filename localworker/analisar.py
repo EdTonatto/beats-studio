@@ -100,6 +100,137 @@ def mediana(A, k, eixo):
         R[i:j] = np.median(np.lib.stride_tricks.sliding_window_view(P[i:j + k - 1], k, axis=0), axis=-1)
     return np.moveaxis(R, 0, eixo)
 
+def media_movel(a, k):
+    """Média de k amostras centrada, com zeros além das pontas (igual à da página)."""
+    c = np.concatenate([[0.0], np.cumsum(a)]); i = np.arange(len(a)); h = (k - 1) // 2
+    return (c[np.minimum(len(a), i + h + 1)] - c[np.maximum(0, i - h)]) / k
+
+def inicio_tipico(z, tempos):
+    """A que distância (s) dos pontos dados o grave costuma começar a subir: a mediana de todos tira o que é de uma vez só."""
+    desl = np.arange(int(-.12 * SR), int(.09 * SR), 22)
+    e = np.concatenate([[0.0], np.cumsum(z * z)])
+    M = []
+    for t in tempos:
+        c = int(round(t * SR))
+        if c + desl[0] - 220 < 0 or c + desl[-1] + 110 >= len(z): continue
+        k = c + desl
+        M.append(np.sqrt(np.maximum(0, e[k + 110] - e[k]) / 110) - np.sqrt(np.maximum(0, e[k] - e[k - 220]) / 220))
+    return float(desl[np.argmax(np.median(M, 0))] / SR) if M else 0.0
+
+def achar_bumbos(y, S, f, batidas):
+    """Só os bumbos: (instante em s, força perto de 1 = bumbo típico da música).
+    Aprende o som do bumbo desta música pelos golpes graves mais fortes e procura os parecidos; em música de andamento
+    certo, cada um é alinhado à grade de semicolcheias."""
+    q, fps = len(S), SR / HOP
+    B = np.stack([np.sqrt((S[:, (f >= a) & (f < b)] ** 2).sum(1)) for a, b in ((30, 65), (65, 100), (100, 150), (150, 260))], 1)
+    sobe = np.zeros(q); sobe[2:] = np.maximum(0, B[2:] - B[:-2]).sum(1)
+    p99 = np.percentile(sobe, 99) + 1e-9
+    bt = np.array(batidas)
+    grade = np.concatenate([a + (b - a) * np.arange(4) / 4 for a, b in zip(bt[:-1], bt[1:])])
+    colcheias = grade[::2]
+    perto = lambda g, t: int(np.argmin(np.abs(g - t)))
+
+    cand = [i for i in range(4, q - 10) if sobe[i] > .08 * p99 and sobe[i] == sobe[max(0, i-6):i+7].max()]
+    for g in grade:                               # e o golpe mais forte perto de cada semicolcheia
+        c = int(round(g * fps)); lo, hi = max(4, c - 4), min(q - 10, c + 5)
+        if hi > lo:
+            i = lo + int(np.argmax(sobe[lo:hi]))
+            if sobe[i] > .05 * p99: cand.append(i)
+    soltos = []
+    for i in sorted(set(cand), key=lambda i: (-sobe[i], i)):
+        if all(abs(i - j) > 6 for j in soltos): soltos.append(i)
+    cand = sorted(soltos)
+    if len(cand) < 4: return []
+
+    P, amp = [], []
+    for i in cand:
+        antes = np.minimum(B[i-3], B[i-2])
+        m = np.stack([np.maximum(0, B[i + d] - antes) for d in (0, 1, 2, 3, 5, 7, 9)])
+        amp.append(m[:4].max(0).sum()); P.append(m.ravel() / (np.linalg.norm(m) + 1e-9))
+    P, amp = np.array(P), np.array(amp)
+    fortes = np.argsort(-amp, kind="stable")[:max(8, len(cand) // 4)]
+
+    z = np.asarray(y, np.float64)
+    for _ in range(3): z = media_movel(z, 37)     # só o grave (até ~150 Hz)
+    t = np.array([tempo_fino(y, i) for i in cand])
+    desvio = inicio_tipico(z, [colcheias[perto(colcheias, t[k])] for k in fortes])
+    justo = np.mean([abs(t[k] - desvio - colcheias[perto(colcheias, t[k] - desvio)]) < .035 for k in fortes]) >= .6
+    if justo:                                     # outro som junto do bumbo atrasa a medida: a grade corrige
+        for n in range(len(t)):
+            for g, folga in ((colcheias, .065), (grade, .045)):
+                alvo = g[perto(g, t[n] - desvio)] + desvio
+                if abs(t[n] - alvo) < folga:
+                    if abs(t[n] - alvo) > .012: t[n] = alvo
+                    break
+    ordem = []
+    for n in sorted(range(len(t)), key=lambda n: (-amp[n], n)):
+        if all(abs(t[n] - t[m]) > .06 for m in ordem): ordem.append(n)
+    ordem.sort()
+    t, P, amp = t[ordem], P[ordem], amp[ordem]
+    fortes = np.argsort(-amp, kind="stable")[:max(8, len(cand) // 4)]
+
+    # forma de onda grave de cada golpe: o bumbo de uma música costuma ser sempre o mesmo som
+    W = np.zeros((len(t), 160))
+    for n, ti in enumerate(t):
+        a = max(0, int(ti * SR) - 110); w = z[a:a+1760:11]
+        W[n, :len(w)] = w; W[n] /= np.linalg.norm(W[n]) + 1e-9
+    giros = range(-6, 7)
+    CC = np.max([W[fortes] @ np.roll(W[fortes], l, axis=1).T for l in giros], 0)
+    melhor = int(np.argmax((CC > .8).sum(1) + CC.mean(1)))
+    coer = float(np.median(CC[melhor]))
+    onda = np.max([W @ np.roll(W[fortes[melhor]], l) for l in giros], 0)
+    # e o desenho de como o grave sobe e some, faixa por faixa
+    mod = np.median(P[fortes], 0); mod /= np.linalg.norm(mod) + 1e-9
+    for _ in range(3):
+        sim = P @ mod
+        m = np.where((sim > .9) & (amp > .5 * np.percentile(amp, 75)))[0]
+        if len(m) < 4: break
+        mod = np.median(P[m], 0); mod /= np.linalg.norm(mod) + 1e-9
+    sim = P @ mod
+    rel = amp / (np.median(amp[fortes]) + 1e-9)
+
+    peso = .7 * min(1, max(0, (coer - .5) / .4))  # música cheia de outros sons no grave: a forma de onda vale menos
+    casa = np.full(len(t), -1); nota = np.zeros(len(t))
+    for n, ti in enumerate(t):
+        k = perto(grade, ti - desvio); erro = abs(grade[k] + desvio - ti)
+        if erro < .05: casa[n] = k
+        bonus = -.05 if erro > .055 else (.08 if k % 4 == 0 else .03 if k % 4 == 2 else 0)
+        nota[n] = (1 - peso) * sim[n] + peso * onda[n] + bonus + .3 * (min(rel[n], 1.1) - .7)
+    ok = (nota > .7) & (rel > .6)
+    tem = np.zeros(len(grade), bool); tem[casa[ok & (casa >= 0)]] = True
+    for n in np.where(~ok & (casa >= 0))[0]:      # o bumbo se repete: onde os vizinhos têm, o duvidoso vale
+        for passo in (4, 16):
+            viz = [casa[n] + passo * k for k in (-4, -3, -2, -1, 1, 2, 3, 4) if 0 <= casa[n] + passo * k < len(grade)]
+            if len(viz) >= 4 and tem[viz].mean() >= .65 and rel[n] > .45 and nota[n] > .5: ok[n] = True
+    return [(float(t[n]), float(rel[n])) for n in np.where(ok)[0]]
+
+def achar_marcantes(S, f, fps):
+    """Os sons que se destacam: (quadro, nota). Vale o salto de volume como o ouvido sente, mais quando o timbre é raro
+    na música (um naipe, uma virada, uma entrada de voz) e menos quando é o mesmo golpe que se repete sem parar."""
+    q = len(S)
+    f2 = np.maximum(f, 1) ** 2                    # peso do ouvido (curva A, suavizada)
+    peso = (12194**2 * f2**2 / ((f2 + 20.6**2) * np.sqrt((f2 + 107.7**2) * (f2 + 737.9**2)) * (f2 + 12194**2))) ** .5
+    lim = np.geomspace(50, 11000, 25)
+    E = np.stack([np.sqrt(((S * peso)[:, (f >= a) & (f < max(b, a + 22))] ** 2).sum(1)) for a, b in zip(lim[:-1], lim[1:])], 1) ** .6
+    ant = np.vstack([E[:1], E[:1], E[:-2]]); viz = ant.copy()
+    viz[:, 1:] = np.maximum(viz[:, 1:], ant[:, :-1]); viz[:, :-1] = np.maximum(viz[:, :-1], ant[:, 1:])
+    salto = np.maximum(0, E - viz).sum(1)
+    p99 = np.percentile(salto, 99) + 1e-9
+    cand = []
+    for i in range(4, q - 8):
+        if salto[i] > .12 * p99 and salto[i] == salto[max(0, i-5):i+6].max() and (not cand or i - cand[-1] > 5): cand.append(i)
+    if not cand: return []
+    V = np.array([np.maximum(0, E[i:i+6].max(0) - E[i-3:i-1].min(0)) for i in cand])
+    forca = V.sum(1)
+    N_ = V / (np.linalg.norm(V, axis=1)[:, None] + 1e-9)
+    comum = ((N_ @ N_.T) > .9).mean(1)            # quantos golpes da música soam como este
+    nota = forca * (1 + .8 * np.maximum(0, 1 - comum / .3))
+    t = np.array(cand) / fps
+    perto = np.array([np.percentile(nota[np.abs(t - x) < 4], 75) for x in t])
+    nota = nota / np.sqrt(perto + 1e-9)           # parte calma também tem os seus destaques
+    nota /= np.percentile(nota, 95) + 1e-9
+    return [(i, float(v)) for i, v in zip(cand, nota) if v > .3]
+
 def envelope_instrumento(S, f, fps, instrumento):
     """Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som."""
     nb = int(6000 * N / SR)
@@ -222,7 +353,22 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
                 lista.append(dict(i=i, t=i/fps, s=float(env[i]), g=float(grave[lo:hi].max()), a=float(agudo[lo:hi].max())))
         return lista
     ataques = achar(total)
-    if seguir != "tudo":
+    soltos = seguir in ("bumbo", "marcantes")   # modos com detector próprio: cada botão é um bumbo, ou um som que se destaca
+    if soltos:
+        if seguir == "bumbo":
+            achados = [(max(0, min(q - 1, int(round(t * fps)))), t, v) for t, v in achar_bumbos(y, S, f, batidas_finas(beats, fps))]
+        else:
+            achados = [(i, max(0.0, tempo_fino(y, i)), v) for i, v in achar_marcantes(S, f, fps)]
+        ataques = []
+        for i, t, v in achados:
+            if energia[i] <= .06: continue
+            lo, hi = max(0, i-2), min(q, i+3)
+            g, a = (1.0, 1.0) if seguir == "bumbo" else (float(grave[lo:hi].max()), float(agudo[lo:hi].max()))
+            ataques.append(dict(i=i, t=t, s=min(1.0, v), g=g, a=a, nota=v))
+        if len(ataques) < max(4, len(y) / SR * .15):
+            raise SystemExit("Achei poucos bumbos neste trecho: use outra opção em --seguir." if seguir == "bumbo"
+                             else "Achei poucos sons marcantes neste trecho: use outra opção em --seguir.")
+    elif seguir != "tudo":
         env, parte, centro = envelope_instrumento(S, f, fps, seguir)
         do_inst = achar(env)
         if seguir == "bateria":   # bumbo de um lado, caixa e pratos do outro
@@ -242,37 +388,48 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         ataques = sorted(do_inst + extra, key=lambda c: c["i"])
     # os dourados são os mesmos em qualquer dificuldade e instrumento: cada um entra na lista como um ataque próprio
     for o in ouros:
+        if soltos:   # o dourado cai no próprio bumbo (ou som marcante) mais próximo
+            perto = [c for c in ataques if abs(c["t"] - o) < .6 * batida and not c.get("ouro")]
+            if perto:
+                min(perto, key=lambda c: abs(c["t"] - o))["ouro"] = True
+                continue
         i = no_som(o, total, fps, batida)
         if i is None: continue
         ataques = [c for c in ataques if abs(c["i"] - i) > 4 or c.get("ouro")]
-        ataques.append(dict(i=i, t=i/fps, s=float(total[i]), g=float(grave[i]), a=float(agudo[i]), ouro=True))
+        t = max(0.0, tempo_fino(y, i)) if soltos else i / fps
+        ataques.append(dict(i=i, t=t, s=float(total[i]), g=float(grave[i]), a=float(agudo[i]), nota=1.0, ouro=True))
     ataques.sort(key=lambda c: c["i"])
     if not ataques: raise SystemExit("Não achei sons marcados o bastante para criar os botões.")
-    # quem cai na batida (ou no contratempo) tem preferência
-    grade = []
-    for a, b in zip(beats[:-1], beats[1:]):
-        grade += [(a / fps, 1.35), ((a + (b - a) * .25) / fps, 1.0), ((a + (b - a) * .5) / fps, 1.18), ((a + (b - a) * .75) / fps, 1.0)]
-    gt = np.array([g[0] for g in grade])
-    for c in ataques:
-        k = int(np.argmin(np.abs(gt - c["t"])))
-        c["nota"] = c["s"] * (grade[k][1] if abs(gt[k] - c["t"]) < .06 else .85)
-        c["casa"] = k if abs(gt[k] - c["t"]) < batida * .11 else -1
-    # o que se repete no mesmo lugar do compasso (bumbo, caixa, riff) é o que o ouvido acompanha: vale mais
-    casas = np.zeros(len(gt) + 1)
-    for c in ataques:
-        if c["casa"] >= 0: casas[c["casa"]] = max(casas[c["casa"]], min(1, c["s"]))
-    for c in ataques:
-        if c["casa"] < 0: c["nota"] *= .6; continue
-        viz = [casas[c["casa"] + 16 * n] for n in range(-4, 5) if n and 0 <= c["casa"] + 16 * n < len(gt)]
-        c["nota"] *= .55 + .9 * (sum(viz) / len(viz) if viz else .4)
+    if not soltos:
+        # quem cai na batida (ou no contratempo) tem preferência
+        grade = []
+        for a, b in zip(beats[:-1], beats[1:]):
+            grade += [(a / fps, 1.35), ((a + (b - a) * .25) / fps, 1.0), ((a + (b - a) * .5) / fps, 1.18), ((a + (b - a) * .75) / fps, 1.0)]
+        gt = np.array([g[0] for g in grade])
+        for c in ataques:
+            k = int(np.argmin(np.abs(gt - c["t"])))
+            c["nota"] = c["s"] * (grade[k][1] if abs(gt[k] - c["t"]) < .06 else .85)
+            c["casa"] = k if abs(gt[k] - c["t"]) < batida * .11 else -1
+        # o que se repete no mesmo lugar do compasso (bumbo, caixa, riff) é o que o ouvido acompanha: vale mais
+        casas = np.zeros(len(gt) + 1)
+        for c in ataques:
+            if c["casa"] >= 0: casas[c["casa"]] = max(casas[c["casa"]], min(1, c["s"]))
+        for c in ataques:
+            if c["casa"] < 0: c["nota"] *= .6; continue
+            viz = [casas[c["casa"] + 16 * n] for n in range(-4, 5) if n and 0 <= c["casa"] + 16 * n < len(gt)]
+            c["nota"] *= .55 + .9 * (sum(viz) / len(viz) if viz else .4)
 
-    for c in ataques: c["t"] = max(0.0, tempo_fino(y, c["i"]))
+        for c in ataques: c["t"] = max(0.0, tempo_fino(y, c["i"]))
     at = np.array([c["t"] for c in ataques])
     certos = {k for k, c in enumerate(ataques) if c.get("ouro")}
     ouros = sorted(float(at[k]) for k in certos)
 
     # escolhe do mais forte para o mais fraco, sem deixar dois botões colados
-    folga = nivel["colados"](batida)
+    folga, teto = nivel["colados"](batida), nivel["por_segundo"]
+    if seguir == "bumbo": teto = max(teto, bpm / 60 * 1.15)        # um botão por bumbo, mesmo em música rápida
+    if seguir == "marcantes":
+        folga = dict(normal=max(.3, batida * .7), medio=max(.2, batida * .45), dificil=.15)[dificuldade]
+        teto = dict(normal=1.6, medio=2.4, dificil=3.5)[dificuldade]
     respiro = max(folga * 1.5, batida * .45, .22)
     escolhidos = []
     for k in sorted(range(len(ataques)), key=lambda k: (-ataques[k]["nota"], k)):
@@ -281,7 +438,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         if any(abs(t - o) < respiro for o in ouros): continue   # respiro em volta do dourado
         if any(abs(t - ataques[j]["t"]) < folga for j in escolhidos): continue
         escolhidos.append(k)
-    escolhidos = escolhidos[:int(dur * nivel["por_segundo"])]                       # limite para continuar jogável
+    escolhidos = escolhidos[:int(dur * teto)]                       # limite para continuar jogável
     todos = sorted(set(escolhidos) | {k for k in certos if 1.5 <= at[k] <= dur - .6})
 
     # Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
@@ -295,7 +452,8 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     lados = {}
     for n_frase, (_, ks) in enumerate(sorted(frases.items())):
         tipo = ORDEM[n_frase % len(ORDEM)]
-        if seguir != "tudo" and .35 <= sum(ataques[k]["g"] > ataques[k]["a"] for k in ks) / len(ks) <= .65:
+        if seguir == "bumbo": tipo = ("alternado", "pares", "alternado", "espelho")[n_frase % 4]   # todos iguais: só o desenho
+        if seguir in ("bateria", "baixo", "guitarra") and .35 <= sum(ataques[k]["g"] > ataques[k]["a"] for k in ks) / len(ks) <= .65:
             for k in ks: lados[k] = 0 if ataques[k]["g"] > ataques[k]["a"] else 1   # o instrumento já separa os lados
         elif tipo == "som":
             graves = sorted(ks, key=lambda k: (-ataques[k]["g"] / (ataques[k]["a"] + .05), k))[:(len(ks) + n_frase // 2 % 2) // 2]
@@ -321,7 +479,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         # segurar: nota marcante, o som continua e o que vem logo depois é fraco
         hold = 0
         d = batida * 1.5
-        if t - ult_hold > 6 and t + d < dur - .4 and c["s"] > .3 and energia[c["i"]] > .35:
+        if seguir != "bumbo" and t - ult_hold > 6 and t + d < dur - .4 and c["s"] > .3 and energia[c["i"]] > .35:
             dentro = [j for j in todos[n+1:] if ataques[j]["t"] < t + d + .2]
             fraco = all(j not in certos and ataques[j]["s"] < min(.55, c["s"] * .8) for j in dentro)
             if fraco and energia[min(q - 1, int((t + d) * fps))] > energia[c["i"]] * .7:

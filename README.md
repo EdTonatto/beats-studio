@@ -92,3 +92,12 @@ Feche e abra o terminal, depois:
 - No Mac e no Linux, rode `source .venv/bin/activate` em cada terminal novo antes de usar o script.
 - Se um download parar de funcionar, atualize o `yt-dlp` com o mesmo comando `pip install -U`.
 - Baixe só o que você tem permissão para baixar: os termos do YouTube restringem downloads.
+
+## Botões e setas seguem
+
+Campo "Botões e setas seguem" na página, `--seguir` no Python: `tudo`, `bateria`, `baixo`, `guitarra`, `bumbo` ou `marcantes`.
+
+- `bumbo` (kicks): um botão por bumbo e nada mais. O detector aprende o som do bumbo da própria música e, em música de andamento certo, alinha cada um à grade. Onde a música fica sem bumbo, a pista fica vazia. A dificuldade quase não muda nada.
+- `marcantes`: os sons que se destacam (naipes, viradas, entradas), com menos botões e mais fortes.
+
+A separação é feita por processamento de sinal, sem IA, e pode errar em músicas com o baixo muito forte: confira de ouvido.
