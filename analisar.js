@@ -60,26 +60,60 @@ function momentosDourados(L, rms, beats, forca, grave, fps, dur) {
     for (let i = beats[n]; i < beats[n + 1]; i++) { faixas.forEach((ks, j) => { let s = 0; for (const k of ks) s += L[i][k]; acc[j] += s / ks.length; }); v += rms[i]; }
     const c = beats[n + 1] - beats[n]; B.push(acc.map(x => x / c)); V.push(v / c);
   }
+  for (let n = 0; n < nb; n++) V[n] += 1e-4;
   const mediaB = (i, j) => faixas.map((_, k) => { let s = 0; for (let n = i; n < j; n++) s += B[n][k]; return s / (j - i); });
-  const nov = new Array(nb).fill(0), sobe = new Array(nb).fill(0);
+  const mv = (i, j) => media(V.slice(Math.max(0, i), j)), zc = v => z(v).map(x => Math.min(3, x));   // teto: um momento gigante não apaga os outros
+  const agudos = B.map(l => media(l.slice(20))), ma = (i, j) => media(agudos.slice(i, j));
+  const nov = new Array(nb).fill(0), sobe = new Array(nb).fill(0), prato = new Array(nb).fill(0), volta = new Array(nb).fill(0);
   for (let i = 4; i < nb - 4; i++) {
-    const d = mediaB(i, Math.min(nb, i + 8)), a = mediaB(Math.max(0, i - 8), i);
-    nov[i] = Math.hypot(...d.map((x, k) => x - a[k]));
-    sobe[i] = Math.log((media(V.slice(i, i + 4)) + 1e-4) / (media(V.slice(i - 4, i)) + 1e-4));
+    for (const [n, peso] of [[8, 1], [4, .5]]) {
+      const d = mediaB(i, Math.min(nb, i + n)), a = mediaB(Math.max(0, i - n), i);
+      nov[i] += peso * Math.hypot(...d.map((x, k) => x - a[k]));
+    }
+    nov[i] *= Math.min(1, Math.max(0, 1 + 2 * Math.log(mv(i, i + 8) / mv(i - 8, i))));   // mudança para uma parte mais calma vale menos
+    sobe[i] = Math.max(0, Math.log(mv(i, i + 8) / mv(i - 4, i)));
+    prato[i] = Math.max(0, ma(i, i + 2) - ma(i - 4, i));
+    volta[i] = Math.min(1.5, Math.max(0, Math.log(V[i] / V[i - 1])));
   }
-  const pico = nov.map((v, i) => v === maxDe(nov, i - 3, i + 4) ? v : 0);
-  const zf = z(forca), zg = z(grave), zp = z(pico), zs = z(sobe), de4 = (a, k) => media(a.filter((_, i) => i % 4 === k));
-  const fase = argmax([0, 1, 2, 3].map(k => de4(zf, k) + de4(zg, k) + 2 * de4(zp, k)));
-  const corte = pct(V, 95) * .15;
-  const nota = zf.map((v, i) => V[i] < corte ? -99 : v + .6 * zg[i] + 1.3 * zp[i] + .8 * zs[i] + (i % 4 === fase ? 1 : 0));
-  const escolhidos = [], alvo = Math.max(1, Math.round(dur / 8));
-  for (const i of nota.map((_, i) => i).sort((a, c) => nota[c] - nota[a])) {
+  // só o pico local da mudança conta; os vizinhos ganham metade, e a força do ataque decide a batida exata
+  const topo = nov.map((v, i) => v === maxDe(nov, i - 4, i + 5) ? v : 0), pico = topo.map((v, i) => Math.max(v, .5 * maxDe(topo, i - 1, i + 2)));
+  const zf = zc(forca), zg = zc(grave), zp = zc(pico), zr = zc(prato), zs = zc(sobe), zv = zc(volta);
+  const cada = (a, ini, passo) => media(a.filter((_, i) => i >= ini && (i - ini) % passo === 0));
+  const marca = zf.map((v, i) => v + zg[i] + 2 * zp[i] + zr[i]);
+  const fase = argmax([0, 1, 2, 3].map(k => cada(marca, k, 4)));                                // primeiro tempo do compasso (4 por compasso)
+  const frase = (fase + 4 * argmax([0, 4].map(k => cada(zp, fase + k, 8)))) % 8, p95 = pct(V, 95);   // começo de frase de 2 compassos
+  const nota = zf.map((v, i) => .7 * v + .4 * zg[i] + 1.6 * zp[i] + zs[i] + .8 * zr[i] + .6 * zv[i] + (i % 4 === fase ? 1.2 : 0) + (i % 8 === frase ? .6 : 0)
+    - 4 * Math.max(0, .6 - mv(i, i + 8) / p95));                                                 // parte calma não é hora de dourado
+  const folga = Math.min(12, Math.max(8, 16 * pct(beats.slice(1).map((v, k) => v - beats[k]), 50) / fps));
+  const escolhidos = [], alvo = Math.max(1, par(dur / 15)), minimo = Math.max(1, par(dur / 19));   // abaixo do mínimo, aceita momentos menos óbvios
+  let melhor = 0;
+  for (const i of nota.map((_, i) => i).sort((a, c) => nota[c] - nota[a] || a - c)) {
     const t = beats[i] / fps;
-    if (escolhidos.length >= alvo || nota[i] < .8) break;
-    if (t < 3 || t > dur - .6 || escolhidos.some(o => Math.abs(t - o) < 4)) continue;
+    if (escolhidos.length >= alvo || (escolhidos.length >= minimo && nota[i] < .3 * melhor) || nota[i] < .5) break;
+    if (t < 4 || t > dur - 2.5 || escolhidos.some(o => Math.abs(t - o) < folga)) continue;
+    if (!escolhidos.length) melhor = nota[i];
     escolhidos.push(t);
   }
   return escolhidos.sort((a, c) => a - c);
+}
+
+// Leva o dourado para o quadro em que o som mais forte perto dessa batida começa (-1 se não houver som).
+function noSom(t, env, fps, batida) {
+  const w = Math.max(.07, .3 * batida), a = Math.max(1, Math.ceil((t - w) * fps)), b = Math.min(env.length - 2, Math.floor((t + w) * fps)), valor = i => env[i] * (1 - .6 * Math.abs(i / fps - t) / w);
+  let m = -1; for (let i = a; i <= b; i++) if (env[i] > .14 && env[i] >= env[i - 1] && env[i] >= env[i + 1] && (m < 0 || valor(i) > valor(m))) m = i;
+  return m;
+}
+
+// Nota (0 = dó ... 11 = si) em que a música está logo depois de t, para o efeito sonoro combinar com ela.
+function tomDe(y, t) {
+  const i0 = Math.floor(t * SR), x = y.subarray(i0, i0 + Math.floor(1.2 * SR)), n = x.length; if (n < Math.floor(SR / 4)) return 9;
+  const croma = new Float64Array(12);
+  for (let m = 38; m < 87; m++) {
+    const w = 2 * Math.PI * 440 * 2 ** ((m - 69) / 12) / SR; let c = 0, s = 0;
+    for (let k = 0; k < n; k++) { const v = x[k] * (.5 - .5 * Math.cos(2 * Math.PI * k / (n - 1))); c += v * Math.cos(w * k); s += v * Math.sin(w * k); }
+    croma[m % 12] += Math.hypot(c, s);
+  }
+  return argmax(Array.from({ length: 12 }, (_, r) => croma[r] + .6 * croma[(r + 7) % 12] + .3 * Math.max(croma[(r + 3) % 12], croma[(r + 4) % 12])));
 }
 
 const FAIXAS = { bateria: [30, 2500], baixo: [35, 260], guitarra: [260, 4000] };
@@ -177,6 +211,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   }
   const batida = 60 / bpm, fortes = cand.filter(c => c.forte);
   let ouros = momentosDourados(L, rms, beats, fortes.map(c => c.s), fortes.map(c => c.g), fps, dur);
+  if (dourados && dourados.length) ouros = dourados;   // escolhidos à mão
 
   // ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
   const achar = env => {
@@ -202,12 +237,19 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
       const alturas = doInst.map(c => centro[Math.min(q - 1, c.i + 2)]), meioTom = pct(alturas, 50);
       doInst.forEach((c, k) => { [c.g, c.a] = alturas[k] < meioTom ? [1, 0] : [0, 1]; });
     }
-    // em pausas longas do instrumento (mais de 4 s) e em dourados sem ele, entram os outros sons
+    // em pausas longas do instrumento (mais de 4 s) entram os outros sons
     const ti = doInst.length ? doInst.map(c => c.t) : [-99];
     const dist = t => ti.reduce((m, v) => Math.min(m, Math.abs(v - t)), Infinity);
-    const extra = ataques.filter(c => dist(c.t) > 2 || ouros.some(o => Math.abs(c.t - o) < batida * .5 && dist(o) > batida * .5));
+    const extra = ataques.filter(c => dist(c.t) > 2);
     ataques = [...doInst, ...extra].sort((a, c) => a.i - c.i);
   }
+  // os dourados são os mesmos em qualquer dificuldade e instrumento: cada um entra na lista como um ataque próprio
+  for (const o of ouros) {
+    const i = noSom(o, total, fps, batida); if (i < 0) continue;
+    ataques = ataques.filter(c => Math.abs(c.i - i) > 4 || c.ouro);
+    ataques.push({ i, t: i / fps, s: total[i], g: grave[i], a: agudo[i], ouro: true });
+  }
+  ataques.sort((a, c) => a.i - c.i);
   if (!ataques.length) throw new Error('Não achei sons marcados o bastante para criar os botões.');
   // quem cai na batida (ou no contratempo) tem preferência
   const grade = [];
@@ -218,18 +260,11 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     c.nota = c.s * (Math.abs(grade[m][0] - c.t) < .06 ? grade[m][1] : .85);
   }
 
-  if (dourados && dourados.length) ouros = dourados;   // escolhidos à mão
-  // cada dourado vai para o ataque mais forte perto dele; sem som por perto, não há dourado
-  const certos = new Set();
-  for (const o of ouros) {
-    let m = -1, mv = -Infinity;
-    ataques.forEach((c, k) => { const d = Math.abs(c.t - o); if (d < Math.max(.12, batida * .5) && c.s - d > mv) { mv = c.s - d; m = k; } });
-    if (m >= 0) certos.add(m);
-  }
+  const certos = new Set(); ataques.forEach((c, k) => { if (c.ouro) certos.add(k); });
   ouros = [...certos].map(k => ataques[k].t).sort((a, c) => a - c);
 
   // escolhe do mais forte para o mais fraco, sem deixar dois botões colados
-  const folga = nivel.colados(batida), respiro = Math.max(folga * 1.5, .22);
+  const folga = nivel.colados(batida), respiro = Math.max(folga * 1.5, batida * .45, .22);
   let escolhidos = [];
   for (const k of ataques.map((_, k) => k).sort((a, c) => ataques[c].nota - ataques[a].nota || a - c)) {
     const t = ataques[k].t;
@@ -291,7 +326,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
 
   const passo = Math.floor(fps / 10);
   return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: beats.map(b => r3(b / fps)),
-    energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3) };
+    energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3), tons: ouros.map(o => tomDe(y, o)) };
 }
 
 // quanto cada batida marca uma parte importante: mudança de timbre, volta do grave, subida de volume e pratada
@@ -346,7 +381,7 @@ export function sugerirTrecho(y, mapa, minimo = 60, maximo = 90) {
     for (const fim of fins) {
       const j = Math.min(n - 1, idx(fim)), fecho = fim >= dur - .1 ? 1 : maxDe(nov, j - 1, j + 2);
       const dentro = V.filter((_, k) => tempos[k] >= ini && tempos[k] < fim), abre = i < n ? media(V.slice(i, i + 16)) : 0;
-      const nota = 2 * media(dentro) + abre + comeco + fecho + .3 * mapa.dourados.filter(o => o >= ini && o < fim).length / Math.max(1, (fim - ini) / 10) - .012 * (fim - ini - minimo);
+      const nota = 2 * media(dentro) + abre + comeco + fecho + .3 * mapa.dourados.filter(o => o >= ini && o < fim).length / Math.max(1, (fim - ini) / 18) - .012 * (fim - ini - minimo);
       if (!melhor || nota > melhor.nota) melhor = { nota, ini, fim, comeco, fecho };
     }
   }

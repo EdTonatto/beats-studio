@@ -73,7 +73,7 @@ TEMAS.contagem={
     const prox=OUROS.find(o=>o>t),falta=prox===undefined?99:Math.ceil(prox-t),E='#0d0820';
     const px=70+sx*.15,py=164;ret(px-52,py-24,104,50,E);ret(px-48,py-20,96,42,'#2a1f48');ret(px-44,py-16,88,34,'#0a0616');
     const lanca=go<1.7,urg=falta<=3;
-    texto(lanca?'GO!':'T-'+(falta>9?'--':'0'+falta),px,py-10,lanca?4:3,lanca?'#ffd84a':urg?'#ff3fa4':'#2fc4ff');
+    texto(lanca?'GO!':'T-'+(falta>9?falta:'0'+falta),px,py-10,lanca?4:3,lanca?'#ffd84a':urg?'#ff3fa4':'#2fc4ff');
     for(let k=0;k<10;k++)ret(px-44+k*9,py+30,7,5,!lanca&&falta<=10&&k<10-falta+1?(urg?'#ff3fa4':'#2fc4ff'):'#2a1f48');
     this.globo(W/2+sx*.6+Math.sin(t*.7)*4,58,17,t,p.v);linha([[W/2+sx*.6,0],[W/2+sx*.6+Math.sin(t*.7)*4,41]],'#8f86c4',2);
     rola(this.horiz,sx*.7,HOR-78);

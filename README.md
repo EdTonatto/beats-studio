@@ -32,7 +32,7 @@ Na página: seção **2. VISUAL**, Modo "Setas de dança". No Python:
     python localworker/gerar.py musica.mp3 --modo setas --tema disco --trecho auto --semente 7
 
 O motor é o `setas.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas-setas/` (`TEMAS_SETAS.nome`).
-Valem as mesmas opções do modo botões: `--som musica|picos`, `--seguir`, `--dourados`, `--bpm`, capa.
+Valem as mesmas opções do modo botões: `--som musica|efeitos|picos`, `--efeito dourado|nenhum`, `--seguir`, `--dourados`, `--bpm`, capa.
 Um tema de setas só precisa das cores; o resto (cenário, palco, alvo, seta, rastro, faísca, dançarino, textos e final) é opcional. Modelos em 2D: `temas-setas/neon.js` e `temas-setas/disco.js`.
 
 Tema em 3D (modelo: `temas-setas/blefe.js`): usa o `palco3d.js`, um motor WebGL2 próprio, sem bibliotecas, com malhas, materiais, luzes, sombra, reflexo, dançarina articulada e bichinhos.

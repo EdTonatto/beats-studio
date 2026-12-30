@@ -1,4 +1,5 @@
 import { SR, analisar, sugerirTrecho, temaAutomatico, importancia } from './analisar.js';
+import { somDourado } from './efeitos.js';
 import { montarMP4 } from './mp4.js';
 
 const $ = id => document.getElementById(id);
@@ -82,6 +83,18 @@ async function reamostrar(buffer, taxa, canais, inicio, dur, fade) {
   if (fade) { ganho.gain.setValueAtTime(0, 0); ganho.gain.linearRampToValueAtTime(1, .15); ganho.gain.setValueAtTime(1, Math.max(.15, dur - 1.5)); ganho.gain.linearRampToValueAtTime(0, dur); }
   f.start(0, inicio, dur);
   return ctx.startRendering();
+}
+
+// som do vídeo: musica (com o efeito nos dourados), limpo (só a música) ou efeitos (só o efeito)
+async function somFinal(p, dur, tipo) {
+  const b = tipo === 'efeitos' ? new OfflineAudioContext(2, 1, 48000).createBuffer(2, Math.round(dur * 48000), 48000) : await reamostrar(bufferMusica, 48000, 2, p.inicio, dur, true);
+  if (tipo !== 'limpo') somDourado(b.getChannelData(0), b.getChannelData(1), 48000, p.mapa.dourados, p.mapa.tons);
+  return b;
+}
+// a prévia toca a música junto com o efeito, igual ao vídeo
+async function prepararPrevia() {
+  if (!projeto || projeto.som) return;
+  projeto.previa = ['musica', 'efeitos'].includes($('som').value) ? await somFinal(projeto, projeto.dur, 'musica') : null;
 }
 
 // silêncio com um estalo bem alto em cada momento marcante, para alinhar a música no editor
@@ -199,6 +212,7 @@ $('montar').onclick = async () => {
       diz('Montando a coreografia…'); await new Promise(r => setTimeout(r, 30));
       const motor = await criarSetas(tema, codigo, mapa, { semente: Number($('semente').value) || 7 });
       projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
+      await prepararPrevia();
       pintar(Math.min(motor.D.tempos[0] ?? 3, dur / 2));
       diz(`Pronto. ${mapa.bpm} BPM, ${motor.D.setas.length} setas, ${motor.D.passos.length} passos, ${motor.D.dourados.length} pulos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${motor.D.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
       return ocupar(false);
@@ -216,19 +230,21 @@ $('montar').onclick = async () => {
     const t1 = $('t1').value.trim(), t2 = $('t2').value.trim();
     const motor = await criarMotor(tema, codigo, mapa, t1 || t2 ? [t1, t2] : null);
     projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
+    await prepararPrevia();
     pintar(Math.min(3, dur / 2));
     diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${mapa.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
   } catch (e) { console.error(e); diz(e.message, true); }
   ocupar(false);
 };
 
-$('som').onchange = () => { parar(); $('baixar').hidden = true; };
+$('som').onchange = async () => { parar(); $('baixar').hidden = true; if (!projeto) return; ocupar(true); try { await prepararPrevia(); } catch (e) { console.error(e); diz(e.message, true); } ocupar(false); };
 
 $('tocar').onclick = () => {
   if (tocando) return parar();
   const ctx = new AudioContext(), fonte = ctx.createBufferSource(), p = projeto;
-  fonte.buffer = p.som || bufferMusica; fonte.connect(ctx.destination);
-  const zero = ctx.currentTime + .1; fonte.start(zero, p.som ? 0 : p.inicio, p.dur);
+  const pronto = p.som || p.previa;
+  fonte.buffer = pronto || bufferMusica; fonte.connect(ctx.destination);
+  const zero = ctx.currentTime + .1; fonte.start(zero, pronto ? 0 : p.inicio, p.dur);
   let picos = null;
   if (!p.som && $('som').value === 'picos') { picos = ctx.createBufferSource(); picos.buffer = faixaPicos(ctx, p.mapa.dourados, p.dur, 1); picos.connect(ctx.destination); picos.start(zero); }
   tocando = { ctx, fonte, picos };
@@ -274,7 +290,7 @@ async function exportar(p, progresso) {
   // áudio
   const pcm = p.som ? p.som : $('som').value === 'picos'
     ? faixaPicos(new OfflineAudioContext(2, 1, 48000), p.mapa.dourados, total / FPS, 2)
-    : await reamostrar(bufferMusica, 48000, 2, p.inicio, total / FPS, true);
+    : await somFinal(p, total / FPS, $('som').value);
   const blocos = []; let cfgA = null;
   const ae = new AudioEncoder({ error: e => erro = e, output: (c, m) => {
     if (m?.decoderConfig?.description) cfgA = new Uint8Array(m.decoderConfig.description);

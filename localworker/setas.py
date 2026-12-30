@@ -64,14 +64,11 @@ def gerar(o):
     lista = os.path.join(o.saida, "partes.txt")
     with open(lista, "w", encoding="utf-8") as f: f.writelines(f"file '{os.path.basename(a)}'\n" for a in arqs)
     mp4, dur = os.path.join(o.saida, "video.mp4"), total / FPS
-    if o.som == "picos":
-        entrada, audio, filtro = ["-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "-"], faixa_picos(D["dourados"], dur).tobytes(), []
-    else:
-        entrada, audio = ["-ss", str(o.inicio), "-t", str(dur), "-i", o.musica], None
-        filtro = ["-af", f"afade=t=in:d=0.15,afade=t=out:st={max(0, dur - 1.5)}:d=1.5"] if o.duracao else []
+    from efeitos import preparar_som
+    entrada, audio = preparar_som(o, dur, mapa, D["dourados"], faixa_picos)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lista, *entrada,
-        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", *filtro, "-movflags", "+faststart", mp4], input=audio, check=True)
-    if o.som == "picos":
+        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", mp4], input=audio, check=True)
+    if o.som != "musica":
         print(f"No Instagram, comece a música em {o.inicio:.2f} s. Picos no vídeo (s): {', '.join(f'{v:.2f}' for v in D['dourados'])}")
     for a in arqs + [lista]: os.remove(a)
     print(f"pronto: {mp4}")

@@ -96,8 +96,9 @@ def main():
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")
     a.add_argument("--minimo", type=float, default=60, help="duração mínima do trecho automático")
-    a.add_argument("--som", choices=["picos", "musica"], default="musica",
-                   help="musica (padrão): com a música; picos: sem música, só estalos nos momentos marcantes")
+    a.add_argument("--som", choices=["musica", "efeitos", "picos"], default="musica",
+                   help="musica (padrão): com a música; efeitos: sem música, só o som dos dourados; picos: sem música, só estalos para alinhar")
+    a.add_argument("--efeito", choices=["dourado", "nenhum"], default="dourado", help="som especial no acerto dourado, junto com a música")
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
     a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
@@ -153,14 +154,11 @@ def main():
     with open(lista, "w", encoding="utf-8") as f: f.writelines(f"file '{os.path.basename(x)}'\n" for x in arqs)
     mp4 = os.path.join(o.saida, "video.mp4")
     dur = total / o.fps
-    if o.som == "picos":
-        entrada, audio, filtro = ["-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "-"], faixa_picos(mapa["dourados"], dur).tobytes(), []
-    else:
-        entrada, audio = ["-ss", str(o.inicio), "-t", str(dur), "-i", o.musica], None
-        filtro = ["-af", f"afade=t=in:d=0.15,afade=t=out:st={max(0, dur - 1.5)}:d=1.5"] if o.duracao else []
+    from efeitos import preparar_som
+    entrada, audio = preparar_som(o, dur, mapa, mapa["dourados"], faixa_picos)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lista, *entrada,
-        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", *filtro, "-movflags", "+faststart", mp4], input=audio, check=True)
-    if o.som == "picos":
+        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", mp4], input=audio, check=True)
+    if o.som != "musica":
         print(f"No Instagram, comece a música em {o.inicio:.2f} s. Picos no vídeo (s): {', '.join(f'{v:.2f}' for v in mapa['dourados'])}")
     for x in arqs + [lista]: os.remove(x)
     print(f"pronto: {mp4} ({time.time() - t0:.0f} s)")

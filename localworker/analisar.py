@@ -10,31 +10,59 @@ def carregar(caminho, inicio=0, duracao=None):
     return np.frombuffer(subprocess.check_output(cmd), dtype=np.float32)
 
 def momentos_dourados(L, f, rms, beats, forca, grave, fps, dur):
-    """Acha sozinho os pontos altos: entradas de seção, viradas, subidas de volume e ataques fortes."""
+    """Os grandes momentos da música: entrada de parte, volta depois de uma pausa, subida com pratada.
+    Poucos (cerca de 1 a cada 15 s) e bem espaçados, sempre em batida; devolve os tempos em segundos."""
     nb = len(beats) - 1
-    z = lambda v: (np.asarray(v) - np.mean(v)) / (np.std(v) + 1e-9)
+    z = lambda v: np.minimum(3, (np.asarray(v) - np.mean(v)) / (np.std(v) + 1e-9))   # teto: um momento gigante não apaga os outros
     bordas = np.geomspace(40, 10000, 25)
     B = np.stack([L[:, (f >= a) & (f < max(b, a + 25))].mean(1) for a, b in zip(bordas[:-1], bordas[1:])], 1)
     B = np.array([B[a:b].mean(0) for a, b in zip(beats[:-1], beats[1:])])
-    V = np.array([rms[a:b].mean() for a, b in zip(beats[:-1], beats[1:])])
-    nov, sobe = np.zeros(nb), np.zeros(nb)
+    V = np.array([rms[a:b].mean() for a, b in zip(beats[:-1], beats[1:])]) + 1e-4
+    agudos = B[:, 20:].mean(1)
+    nov, sobe, prato, volta = np.zeros(nb), np.zeros(nb), np.zeros(nb), np.zeros(nb)
     for i in range(4, nb - 4):
-        nov[i] = np.linalg.norm(B[i:i+8].mean(0) - B[max(0, i-8):i].mean(0))
-        sobe[i] = np.log((V[i:i+4].mean() + 1e-4) / (V[i-4:i].mean() + 1e-4))
-    # só conta como mudança de seção o pico local da novidade
-    pico = np.array([nov[i] if nov[i] == nov[max(0, i-3):i+4].max() else 0 for i in range(nb)])
-    # primeiro tempo do compasso (assume 4 por compasso)
-    fase = np.argmax([z(forca)[k::4].mean() + z(grave)[k::4].mean() + 2 * z(pico)[k::4].mean() for k in range(4)])
-    nota = 1.0 * z(forca) + .6 * z(grave) + 1.3 * z(pico) + .8 * z(sobe)
-    nota[fase::4] += 1.0
-    nota[V < np.percentile(V, 95) * .15] = -99
-    escolhidos, alvo = [], max(1, round(dur / 8))
-    for i in np.argsort(-nota):
+        for n, peso in ((8, 1), (4, .5)):
+            nov[i] += peso * np.linalg.norm(B[i:i+n].mean(0) - B[max(0, i-n):i].mean(0))
+        nov[i] *= min(1, max(0, 1 + 2 * np.log(V[i:i+8].mean() / V[max(0, i-8):i].mean())))   # mudança para uma parte mais calma vale menos
+        sobe[i] = max(0, np.log(V[i:i+8].mean() / V[i-4:i].mean()))
+        prato[i] = max(0, agudos[i:i+2].mean() - agudos[i-4:i].mean())
+        volta[i] = min(1.5, max(0, np.log(V[i] / V[i-1])))
+    # só o pico local da mudança conta; os vizinhos ganham metade, e a força do ataque decide a batida exata
+    topo = np.array([nov[i] if nov[i] == nov[max(0, i-4):i+5].max() else 0 for i in range(nb)])
+    pico = np.array([max(topo[i], .5 * topo[max(0, i-1):i+2].max()) for i in range(nb)])
+    marca = z(forca) + z(grave) + 2 * z(pico) + z(prato)
+    fase = int(np.argmax([marca[k::4].mean() for k in range(4)]))               # primeiro tempo do compasso (4 por compasso)
+    frase = fase + 4 * int(np.argmax([z(pico)[fase + k::8].mean() for k in (0, 4)]))   # começo de frase de 2 compassos
+    nota = .7 * z(forca) + .4 * z(grave) + 1.6 * z(pico) + z(sobe) + .8 * z(prato) + .6 * z(volta)
+    nota[fase::4] += 1.2
+    nota[frase % 8::8] += .6
+    cheio = np.array([V[i:i+8].mean() for i in range(nb)]) / np.percentile(V, 95)
+    nota -= 4 * np.maximum(0, .6 - cheio)                                       # parte calma não é hora de dourado
+    folga = min(12, max(8, 16 * 60 / (60 * fps / np.median(np.diff(beats)))))
+    escolhidos, alvo, minimo = [], max(1, round(dur / 15)), max(1, round(dur / 19))   # abaixo do mínimo, aceita momentos menos óbvios
+    for i in np.argsort(-nota, kind="stable"):
         t = beats[i] / fps
-        if len(escolhidos) >= alvo or nota[i] < .8: break
-        if t < 3 or t > dur - .6 or any(abs(t - o) < 4 for o in escolhidos): continue
+        if len(escolhidos) >= alvo or (len(escolhidos) >= minimo and nota[i] < .3 * melhor) or nota[i] < .5: break
+        if t < 4 or t > dur - 2.5 or any(abs(t - o) < folga for o in escolhidos): continue
+        if not escolhidos: melhor = nota[i]
         escolhidos.append(t)
     return sorted(escolhidos)
+
+def no_som(t, env, fps, batida):
+    """Leva o dourado para o quadro em que o som mais forte perto dessa batida começa (None se não houver som)."""
+    w = max(.07, .3 * batida); a, b = max(1, int(np.ceil((t - w) * fps))), min(len(env) - 2, int((t + w) * fps))
+    picos = [i for i in range(a, b + 1) if env[i] > .14 and env[i] >= env[i-1] and env[i] >= env[i+1]]
+    return max(picos, key=lambda i: env[i] * (1 - .6 * abs(i / fps - t) / w)) if picos else None
+
+def tom_de(y, t):
+    """Nota (0 = dó ... 11 = si) em que a música está logo depois de t, para o efeito sonoro combinar com ela."""
+    x = y[int(t * SR):int(t * SR) + int(1.2 * SR)].astype(float)
+    if len(x) < SR // 4: return 9
+    x = x * (.5 - .5 * np.cos(2 * np.pi * np.arange(len(x)) / (len(x) - 1))); n = np.arange(len(x)); croma = np.zeros(12)
+    for m in range(38, 87):
+        w = 2 * np.pi * 440 * 2 ** ((m - 69) / 12) / SR
+        croma[m % 12] += np.hypot((x * np.cos(w * n)).sum(), (x * np.sin(w * n)).sum())
+    return int(np.argmax([croma[r] + .6 * croma[(r + 7) % 12] + .3 * max(croma[(r + 3) % 12], croma[(r + 4) % 12]) for r in range(12)]))
 
 FAIXAS = dict(bateria=(30, 2500), baixo=(35, 260), guitarra=(260, 4000))
 
@@ -146,6 +174,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     batida = 60 / bpm
     ouros = momentos_dourados(L, f, rms, beats, [c["s"] for c in cand if c["forte"]],
                               [c["g"] for c in cand if c["forte"]], fps, dur)
+    if dourados: ouros = [float(v) for v in dourados]   # escolhidos à mão
 
     # ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
     def achar(env):
@@ -172,11 +201,17 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
             meio_tom = float(np.median(alturas))
             for c, h in zip(do_inst, alturas):
                 c["g"], c["a"] = (1.0, 0.0) if h < meio_tom else (0.0, 1.0)
-        # em pausas longas do instrumento (mais de 4 s) e em dourados sem ele, entram os outros sons
+        # em pausas longas do instrumento (mais de 4 s) entram os outros sons
         ti = np.array([c["t"] for c in do_inst] or [-99.0])
-        extra = [c for c in ataques if np.abs(ti - c["t"]).min() > 2
-                 or any(abs(c["t"] - o) < batida * .5 and np.abs(ti - o).min() > batida * .5 for o in ouros)]
+        extra = [c for c in ataques if np.abs(ti - c["t"]).min() > 2]
         ataques = sorted(do_inst + extra, key=lambda c: c["i"])
+    # os dourados são os mesmos em qualquer dificuldade e instrumento: cada um entra na lista como um ataque próprio
+    for o in ouros:
+        i = no_som(o, total, fps, batida)
+        if i is None: continue
+        ataques = [c for c in ataques if abs(c["i"] - i) > 4 or c.get("ouro")]
+        ataques.append(dict(i=i, t=i/fps, s=float(total[i]), g=float(grave[i]), a=float(agudo[i]), ouro=True))
+    ataques.sort(key=lambda c: c["i"])
     if not ataques: raise SystemExit("Não achei sons marcados o bastante para criar os botões.")
     # quem cai na batida (ou no contratempo) tem preferência
     grade = []
@@ -188,18 +223,12 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         c["nota"] = c["s"] * (grade[k][1] if abs(gt[k] - c["t"]) < .06 else .85)
 
     at = np.array([c["t"] for c in ataques])
-    if dourados:   # escolhidos à mão
-        ouros = [float(v) for v in dourados]
-    # cada dourado vai para o ataque mais forte perto dele; sem som por perto, não há dourado
-    certos = set()
-    for o in ouros:
-        perto = [k for k in range(len(at)) if abs(at[k] - o) < max(.12, batida * .5)]
-        if perto: certos.add(max(perto, key=lambda k: ataques[k]["s"] - abs(at[k] - o)))
+    certos = {k for k, c in enumerate(ataques) if c.get("ouro")}
     ouros = sorted(float(at[k]) for k in certos)
 
     # escolhe do mais forte para o mais fraco, sem deixar dois botões colados
     folga = nivel["colados"](batida)
-    respiro = max(folga * 1.5, .22)
+    respiro = max(folga * 1.5, batida * .45, .22)
     escolhidos = []
     for k in sorted(range(len(ataques)), key=lambda k: (-ataques[k]["nota"], k)):
         t = ataques[k]["t"]
@@ -264,7 +293,8 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
                 batidas=[round(float(b/fps), 3) for b in beats],
                 energia=[round(float(v), 3) for v in energia[::passo]],
                 passo_energia=float(passo/fps), notas=notas,
-                dourados=[round(float(o), 3) for o in ouros])
+                dourados=[round(float(o), 3) for o in ouros],
+                tons=[tom_de(y, o) for o in ouros])
 
 def escolher_tema(y, mapa):
     S = np.abs(np.fft.rfft(y[:SR*120]))
@@ -335,7 +365,7 @@ def sugerir_trecho(y, mapa, minimo=60.0, maximo=90.0):
             fecho = 1.0 if fim >= dur - .1 else nov[max(0, j-1):j+2].max()
             abre = vol[i:i+16].mean() if i < n else 0
             nota = (2.0 * vol[dentro].mean() + 1.0 * abre + 1.0 * comeco + 1.0 * fecho
-                    + .3 * ((ouros >= ini) & (ouros < fim)).sum() / max(1, (fim - ini) / 10)
+                    + .3 * ((ouros >= ini) & (ouros < fim)).sum() / max(1, (fim - ini) / 18)
                     - .012 * (fim - ini - minimo))
             if melhor is None or nota > melhor[0]:
                 melhor = (nota, ini, fim, comeco, fecho)
