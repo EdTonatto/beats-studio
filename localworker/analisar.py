@@ -174,6 +174,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
             melhor = bpms[viz][np.argmax(G[viz])]; break
     per = int(round(60 * fps / melhor))
     if bpm_fixo: per = max(2, int(round(60 * fps / bpm_fixo)))
+    periodo = 60 * fps / (bpm_fixo or melhor)
 
     # batidas: programação dinâmica (Ellis)
     score, back = total.copy(), -np.ones(q, int)
@@ -181,7 +182,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         a, b = max(0, i - 2*per), i - per // 2
         if b <= a: continue
         j = np.arange(a, b)
-        v = score[j] - 6 * np.log((i - j) / per) ** 2
+        v = score[j] - 40 * np.log((i - j) / periodo) ** 2   # firme: não sai do andamento atrás de viradas
         k = np.argmax(v)
         score[i] = total[i] + v[k]; back[i] = j[k]
     i = q - 2*per + np.argmax(score[-2*per:])

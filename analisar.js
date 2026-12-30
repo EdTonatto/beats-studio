@@ -226,14 +226,15 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     let alt = -1; bpms.forEach((b, i) => { if (Math.abs(b / (bpms[im] * razao) - 1) < .015 && (alt < 0 || G[i] > G[alt])) alt = i; });
     if (alt >= 0 && G[alt] > 1.03 * G[im]) { im = alt; break; }
   }
-  const per = bpmFixo ? Math.max(2, Math.round(60 * fps / bpmFixo)) : Math.round(60 * fps / bpms[im]);
+  const per = bpmFixo ? Math.max(2, Math.round(60 * fps / bpmFixo)) : Math.round(60 * fps / bpms[im]), periodo = 60 * fps / (bpmFixo || bpms[im]);
 
   // batidas (programação dinâmica)
   const score = Float64Array.from(total), back = new Int32Array(q).fill(-1);
   for (let i = 0; i < q; i++) {
     const a = Math.max(0, i - 2 * per), b = i - Math.floor(per / 2); if (b <= a) continue;
     let mv = -Infinity, mj = a;
-    for (let j = a; j < b; j++) { const v = score[j] - 6 * Math.log((i - j) / per) ** 2; if (v > mv) { mv = v; mj = j; } }
+    for (let j = a; j < b; j++) { const v = score[j] - 40 * Math.log((i - j) / periodo) ** 2;   // firme: não sai do andamento atrás de viradas
+      if (v > mv) { mv = v; mj = j; } }
     score[i] = total[i] + mv; back[i] = mj;
   }
   let i = Math.max(0, q - 2 * per); for (let j = i + 1; j < q; j++) if (score[j] > score[i]) i = j;
