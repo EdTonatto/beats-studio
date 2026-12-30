@@ -120,12 +120,11 @@ def main():
     if o.seguir == "otimizado": o.separar = True   # este modo depende das faixas separadas
     if o.separar and o.modo == "aneis": raise SystemExit("--separar vale só para os modos botoes, setas e faixas.")
     if o.separar and o.seguir not in ("tudo", "bumbo", "guitarra", "otimizado"): raise SystemExit("Com --separar, --seguir aceita tudo (padrão), bumbo, guitarra ou otimizado.")
-    if o.separar and o.seguir in ("guitarra", "otimizado") and o.modo == "setas": raise SystemExit("--seguir guitarra (com --separar) e otimizado valem só para os modos botoes e faixas.")
     sugestao = None
     if o.info or o.trecho == "auto":
         inteira = carregar(o.musica)
         minimo, maximo = (o.minimo if o.minimo != 60 else 35, 50) if o.modo == "aneis" else (o.minimo, max(90, o.minimo + 30))
-        sugestao = sugerir_trecho(inteira, analisar(inteira, bpm_fixo=o.bpm), minimo, max(maximo, minimo + 10))
+        sugestao = sugerir_trecho(inteira, analisar(inteira, bpm_fixo=o.bpm, com_segurar=False), minimo, max(maximo, minimo + 10))
         if o.trecho == "auto":
             o.inicio, o.duracao = sugestao["inicio"], sugestao["duracao"]
         print(f"trecho sugerido: --inicio {sugestao['inicio']} --duracao {sugestao['duracao']} ({sugestao['motivo']})", flush=True)

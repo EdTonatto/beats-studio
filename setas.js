@@ -246,6 +246,12 @@ function motorSetas(canvas, D, fabrica) {
       for (let n = 0; n < 7 * f; n++) { const p = e / VIDA, r = 5.5 * Math.sin(p * Math.PI) * (.5 + .5 * Math.abs(Math.sin(e * 16 + n * 2))), px = x + (hash(i, n + 160) - .5) * 124 * f, py = Y_ALVO + (hash(i, n + 170) - .5) * 116 - 26 * p; g.globalAlpha = 1 - p; g.fillStyle = '#ffffff'; g.beginPath(); for (let q = 0; q < 8; q++) { const w = q % 2 ? r * .25 : r, an = q * Math.PI / 4; g.lineTo(px + Math.cos(an) * w, py + Math.sin(an) * w); } g.fill(); }
       if (!K) for (let n = 0; n < 9 * f; n++) { const d = hash(i, n + 300) * TAU, v = (70 + 120 * hash(i, n + 330)) * f, k = 1 - Math.exp(-e * 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 - e / VIDA; T.particula(x + Math.cos(d) * v * k, Y_ALVO + Math.sin(d) * v * k + 150 * e * e, 9 * (1 - e * .5), n + e * 5, n % 3 ? cor : '#ffffff'); }
     }
+    // soltou: clarão, anel e faíscas
+    for (let c = 0; c < 4; c++) { const u = ultimaEm(t, c), solto = u && u.d > 0 ? t - u.t - u.d : -1; if (solto < 0 || solto >= .45) continue; const x = COLUNAS[c], cor = T.cores[c], k = solto / .45; g.globalCompositeOperation = 'lighter';
+      clarao(x, Y_ALVO, 90 + 70 * k, cor, .9 * (1 - k));
+      g.globalAlpha = 1 - k; g.strokeStyle = '#ffffff'; g.lineWidth = 7 * (1 - k) + 1; g.beginPath(); g.arc(x, Y_ALVO, 48 + 90 * k, 0, TAU); g.stroke();
+      for (let n = 0; n < 18; n++) { const a = hash(n, c + 5) * TAU, r = 40 + (70 + 80 * hash(n, c)) * k; g.strokeStyle = n % 3 ? cor : '#ffffff'; g.lineWidth = 4 * (1 - k) + .5; g.beginPath(); g.moveTo(x + Math.cos(a) * r, Y_ALVO + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r + 18), Y_ALVO + Math.sin(a) * (r + 18)); g.stroke(); }
+    }
     // nota segurada: chama contínua no alvo
     for (let c = 0; c < 4; c++) { const u = ultimaEm(t, c); if (!u || !(t < u.t + u.d)) continue; const x = COLUNAS[c], cor = T.cores[c]; g.globalCompositeOperation = 'lighter';
       clarao(x, Y_ALVO, 84 + 12 * Math.sin(t * 40), cor, .8);
@@ -304,7 +310,16 @@ function motorSetas(canvas, D, fabrica) {
         const x = COLUNAS[s.c], seg = t >= s.t, y = seg ? Y_ALVO : Y_ALVO + (s.t - t) * VEL, cor = s.ouro ? T.ouro : T.cores[s.c], nasce = sm((Y_NASCE + 10 - y) / 50);
         if (s.d > 0) {
           const y2 = Math.min(Y_NASCE + 14, Y_ALVO + (s.t + s.d - t) * VEL);
-          if (y2 > y) { g.save(); g.globalAlpha = nasce; let q = g.createLinearGradient(x - 20, 0, x + 20, 0); q.addColorStop(0, '#00000088'); q.addColorStop(.18, cor); q.addColorStop(.4, '#ffffff'); q.addColorStop(.55, cor); q.addColorStop(1, '#00000088'); g.fillStyle = q; g.beginPath(); g.roundRect(x - 18, y, 36, y2 - y, 18); g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff6e0'; g.stroke(); g.clip();
+          if (y2 > y) { g.save(); g.globalAlpha = nasce; let q = g.createLinearGradient(x - 20, 0, x + 20, 0); q.addColorStop(0, '#00000088'); q.addColorStop(.18, cor); q.addColorStop(.4, '#ffffff'); q.addColorStop(.55, cor); q.addColorStop(1, '#00000088'); g.fillStyle = q; g.beginPath();
+            if (!seg) g.roundRect(x - 18, y, 36, y2 - y, 18);
+            else {   // segurando: o rastro ondula (preso no alvo) e engorda na batida
+              const onda = yy => Math.sin(yy * .055 - t * 18) * (6 + 7 * bat) * Math.min(1, (yy - y) / 70), m = 18 * (1 + .3 * bat), ys = [];
+              for (let yy = y; yy < y2; yy += 8) ys.push(yy); ys.push(y2);
+              ys.forEach((yy, i) => g[i ? 'lineTo' : 'moveTo'](x + onda(yy) - m, yy));
+              for (const yy of ys.reverse()) g.lineTo(x + onda(yy) + m, yy);
+              g.closePath();
+            }
+            g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff6e0'; g.stroke(); g.clip();
             g.globalCompositeOperation = 'lighter'; g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.globalAlpha = seg ? .8 : .35; for (let k = -1; k < (y2 - y) / 26 + 1; k++) { const yy = y + k * 26 + 26 - (t * 110) % 26; g.beginPath(); g.moveTo(x - 18, yy + 11); g.lineTo(x, yy - 3); g.lineTo(x + 18, yy + 11); g.stroke(); } g.restore(); }
         }
         g.save(); g.globalCompositeOperation = 'lighter';

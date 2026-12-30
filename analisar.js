@@ -107,6 +107,110 @@ function noSom(t, env, fps, batida) {
   return m;
 }
 
+// ---------- notas que se sustentam (mesmas contas do analisar.py) ----------
+const BANDA_SUSTENTA = { baixo: [40, 300], guitarra: [250, 4000] };   // onde procurar a nota que se sustenta
+const PAUSA_HOLD = 1;                                                 // respiro entre uma nota de segurar e a próxima
+const mediana = v => { const o = Float64Array.from(v).sort(), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
+
+// Por quantos segundos a nota que começa em t continua soando (até o limite). Segue os harmônicos da própria nota e fica
+// de propósito um pouco abaixo do real, para o botão nunca ser segurado depois que o som acabou.
+export function sustentacao(y, t, limite, banda = [60, 4000]) {
+  if (limite <= .2) return 0;
+  const n = banda[1] <= 400 ? 4096 : 2048, passo = 256, ini = par(t * SR), antes = 9, ref0 = 6, ref1 = 15;
+  const q = Math.floor(limite * SR / passo) + 8, lo = Math.ceil(banda[0] * n / SR), hi = Math.min(Math.floor(banda[1] * n / SR), n / 2 - 30);
+  const C = Math.min(n / 2 + 1, Math.floor(hi * 1.1) + 32), win = hann(n), re = new Float64Array(n), im = new Float64Array(n), R = [], M = [];
+  const cru = j => {   // quadro j (0 = 0,1 s antes do ataque), calculado só quando é olhado
+    if (R[j]) return R[j];
+    const a = ini - n / 2 + passo * (j - antes);
+    for (let k = 0; k < n; k++) { re[k] = (y[a + k] || 0) * win[k]; im[k] = 0; }
+    fft(re, im);
+    return R[j] = Float64Array.from({ length: C }, (_, k) => Math.hypot(re[k], im[k]));
+  };
+  // M = o som sem a pancada da bateria (mediana de 9 quadros): acha a nota. R = o som como é: decide quando ela parou.
+  const viz = new Float64Array(9);
+  const semPancada = j => {
+    if (M[j]) return M[j];
+    const vizinhos = []; for (let d = -4; d <= 4; d++) vizinhos.push(cru(Math.min(antes + q - 1, Math.max(0, j + d))));
+    return M[j] = Float64Array.from({ length: C }, (_, k) => {
+    for (let d = 0; d < 9; d++) viz[d] = vizinhos[d][k];
+    viz.sort(); return viz[4];
+    });
+  };
+  const refs = []; for (let j = antes + ref0; j < antes + ref1; j++) refs.push(semPancada(j));
+  const ref = Float64Array.from({ length: C }, (_, k) => mediana(refs.map(l => l[k])));
+  let topo = 0; for (let k = lo; k < hi; k++) topo = Math.max(topo, ref[k]);
+  if (topo < 1e-3 * n / 1024) return 0;
+  const vizMed = (l, k) => mediana(l.subarray(Math.max(0, k - 25), k + 26));
+  let picos = [];
+  for (let k = Math.max(lo, 3); k < hi; k++) if (ref[k] > .12 * topo && ref[k] === maxDe(ref, k - 3, k + 4) && ref[k] > 4 * vizMed(ref, k)) picos.push(k);
+  picos = picos.sort((a, c) => ref[c] - ref[a]).slice(0, 6);
+  if (!picos.length) return 0;                              // só pancada ou chiado: nada a segurar
+  let nota = 0, tudo = 0;
+  for (let k = lo; k < hi; k++) { const e = ref[k] ** 2; tudo += e; if (picos.some(p => k >= p - 2 && k <= p + 2)) nota += e; }
+  if (nota < .25 * tudo) return 0;                          // a nota mal aparece no som
+  const forte = picos.map(k => ref[k]), total = soma(forte), perto = picos.map(k => Math.max(2, par(k * .045)));
+  const le = l => picos.map((k, i) => maxDe(l, k - perto[i], k + perto[i] + 1));
+  if (soma(le(semPancada(antes - 6))) > .7 * total) return 0;   // já vinha soando: não é uma nota que começa aqui
+  const onde = l => {
+    const k = picos[0], w = perto[0]; let m = k - w; for (let x = k - w; x <= k + w; x++) if (l[x] > l[m]) m = x;
+    const e = Math.log(l[m - 1] + 1e-9), c = Math.log(l[m] + 1e-9), d = Math.log(l[m + 1] + 1e-9);
+    return m + Math.min(.5, Math.max(-.5, .5 * (e - d) / (e - 2 * c + d - 1e-12)));
+  };
+  let ultimo = 0, menor = null; const desvios = [];
+  for (let j = ref0; j < q; j++) {
+    const l = semPancada(antes + j), a = le(l), r = le(cru(antes + j)).map((v, i) => v / forte[i]);
+    const tom = picos.slice(0, 2).some((k, i) => a[i] > 2.5 * vizMed(l, k));
+    let resta = 0; for (let i = 0; i < picos.length; i++) resta += forte[i] * Math.min(r[i], 1);
+    if (tom && r[0] >= .4 && resta >= .55 * total) {
+      const agora = soma(a);
+      if (menor !== null && agora > 1.5 * menor && agora > 1.1 * total) break;   // tocou de novo
+      menor = menor === null ? agora : Math.min(menor, agora);
+      desvios.push([j, onde(l)]);
+      if (desvios.length > 24) {   // mudou de nota: a altura, na média de um ciclo de vibrato, saiu mais de 3% da do começo
+        const base = media(desvios.slice(0, 16).map(d => d[1]));
+        if (Math.abs(media(desvios.slice(-12).map(d => d[1])) / base - 1) > .032) {
+          let fora = desvios.length - 1;
+          while (fora > 16 && Math.abs(desvios[fora - 1][1] / base - 1) > .025) fora--;
+          ultimo = desvios[fora - 1][0];
+          break;
+        }
+      }
+      ultimo = j;
+    } else if (j - ultimo > 2) break;                        // parou de soar
+  }
+  return Math.max(0, Math.min(limite, ultimo * passo / SR - .04));
+}
+
+// (segundo) de cada nota que começa numa faixa de frequências
+function ataquesDe(y, L, q, rms, fps, baixa, alta) {
+  const ks = binsDe(baixa, alta, N / 2 + 1), n = ks.length;
+  let e = new Float64Array(q);
+  for (let i = 0; i < q; i++) {
+    const A = L[Math.max(0, i - 2)], B = L[i]; let s = 0;
+    for (let x = 0; x < n; x++) { const d = B[ks[x]] - Math.max(A[ks[x]], x ? A[ks[x - 1]] : 0, x < n - 1 ? A[ks[x + 1]] : 0); if (d > 0) s += d; }
+    e[i] = s;
+  }
+  const m = mediaMovel(e, Math.floor(SR / HOP * .5) | 1); e = e.map((v, i) => Math.max(0, v - m[i]));
+  const p = pct(e, 98) + 1e-9; e = e.map(v => v / p);
+  const chao = Math.max(.08 * pct(rms, 98), 1e-3), saida = []; let ult = -9;
+  for (let i = 4; i < q - 4; i++) if (e[i] > .18 && maxDe(rms, i, i + 8) > chao && e[i] === maxDe(e, i - 3, i + 4) && i - ult >= 5) { saida.push(Math.max(0, tempoFino(y, i))); ult = i; }
+  return saida;
+}
+
+// [começo, duração] de cada ponto em que uma nota começa e continua soando, longe dos dourados
+function sustentadas(y, pontos, batida, dur, ouros, banda) {
+  const saida = []; let ult = -9;
+  for (const t of [...pontos].sort((a, c) => a - c)) {
+    if (t - ult < .05 || t < 1.5 || ouros.some(o => t - o > -.25 && t - o < .5)) continue;
+    ult = t;
+    const limite = Math.min(batida * 4, dur - .4 - t, ...ouros.filter(o => o > t).map(o => o - t - .25));
+    if (limite < .4) continue;
+    const d = sustentacao(y, t, limite, banda);
+    if (d >= Math.max(.4, batida * .75)) saida.push([t, d]);
+  }
+  return saida;
+}
+
 // Instante exato (s) em que o som do quadro i começa: maior salto de energia, de 1 em 1 ms, no grave, no som todo e no agudo.
 function tempoFino(y, i) {
   const P = 22, J = 5, A = 12, n = 95, c = i * HOP, a0 = c - 45 * P, tam = (n + J + A) * P + 1;   // janelas de 5 ms depois e 12 ms antes
@@ -377,7 +481,7 @@ const NIVEIS = {
   dificil: { limiar: .06, viz: 2, colados: batida => Math.min(Math.max(.1, batida * .18), .13), porSegundo: 6, lado: .11 },
 };
 
-export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', dificuldade = 'normal', livres = false } = {}) {
+export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', dificuldade = 'normal', livres = false, comSegurar = true } = {}) {
   const nivel = NIVEIS[dificuldade];
   const fps = SR / HOP, { q, L, rms } = espectro(y), dur = y.length / SR;
   const env = (lo, hi) => {
@@ -540,7 +644,28 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     escolhidos.push(k);
   }
   escolhidos = escolhidos.slice(0, Math.floor(dur * teto));          // limite para continuar jogável
-  const todos = [...new Set([...escolhidos, ...[...certos].filter(k => ataques[k].t >= 1.5 && ataques[k].t <= dur - .6)])].sort((a, c) => a - c);
+  let todos = [...new Set([...escolhidos, ...[...certos].filter(k => ataques[k].t >= 1.5 && ataques[k].t <= dur - .6)])].sort((a, c) => a - c);
+
+  // segurar: onde uma nota começa e continua soando (o botão só fica preso enquanto ela dura)
+  const segura = new Map();
+  if (comSegurar && seguir !== 'bumbo') {
+    const banda = BANDA_SUSTENTA[seguir] || [60, 4000];
+    const pontos = [...ataques.map(c => c.t), ...ataquesDe(y, L, q, rms, fps, Math.max(banda[0], 100), banda[1])];
+    const feitos = [];
+    for (const [t, d] of sustentadas(y, pontos, batida, dur, ouros, banda).sort((a, c) => c[1] - a[1])) {
+      if (feitos.some(([ini, fim]) => t < fim + PAUSA_HOLD && ini < t + d + PAUSA_HOLD)) continue;
+      feitos.push([t, t + d]);
+      let ja = -1;   // já havia botão ali: ele vira o de segurar, terminando no mesmo instante
+      for (const k of todos) if (!certos.has(k) && Math.abs(ataques[k].t - t) < .06 && (ja < 0 || Math.abs(ataques[k].t - t) < Math.abs(ataques[ja].t - t))) ja = k;
+      if (ja >= 0) { segura.set(ja, r3(t + d - ataques[ja].t)); continue; }
+      const i = Math.min(q - 1, Math.floor(t * fps));
+      todos = todos.filter(k => certos.has(k) || Math.abs(ataques[k].t - t) >= folga);
+      ataques.push({ i, t, s: total[i], g: grave[i], a: agudo[i], nota: 1 });
+      segura.set(ataques.length - 1, r3(d));
+      todos.push(ataques.length - 1);
+    }
+    todos.sort((a, c) => ataques[a].t - ataques[c].t);
+  }
 
   // Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
   // Nas frases "som", a metade mais grave vai para a esquerda e a mais aguda para a direita.
@@ -570,23 +695,16 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     }
   });
 
-  const notas = [], livre = [0, 0], pulados = new Set(); let ultHold = -9, lado = 0, rep = 0;
-  todos.forEach((k, n) => {
-    if (pulados.has(k)) return;
+  const notas = [], livre = [0, 0]; let lado = 0, rep = 0;
+  todos.forEach(k => {
     const c = ataques[k], t = c.t;
     if (certos.has(k)) { for (const p of [0, 1]) { notas.push({ t: r3(t), p, d: 0, dupla: true }); livre[p] = t + .2; } return; }
     let novo = lados.get(k);
     rep = novo === lado ? rep + 1 : 0;
     if (rep >= 3) { novo = 1 - novo; rep = 0; }                 // no máximo 3 seguidos do mesmo lado
     lado = novo;
-    // segurar: nota marcante, o som continua e o que vem logo depois é fraco
-    let hold = 0; const d = batida * 1.5;
-    if (seguir !== 'bumbo' && t - ultHold > 6 && t + d < dur - .4 && c.s > .3 && energia[c.i] > .35) {
-      const dentro = todos.slice(n + 1).filter(j => ataques[j].t < t + d + .2);
-      const fraco = dentro.every(j => !certos.has(j) && ataques[j].s < Math.min(.55, c.s * .8));
-      if (fraco && energia[Math.min(q - 1, Math.floor((t + d) * fps))] > energia[c.i] * .7) { hold = r3(d); ultHold = t; if (!livres) dentro.forEach(j => pulados.add(j)); }
-    }
     if (t < livre[lado]) { lado = 1 - lado; if (t < livre[lado]) return; }
+    const hold = segura.get(k) || 0;   // o outro lado segue tocando
     notas.push({ t: r3(t), p: lado, d: hold, dupla: false, ...(livres ? { g: r3(c.g / (c.a + .05)), f: r3(c.s) } : {}) });
     livre[lado] = t + hold + nivel.lado;
   });

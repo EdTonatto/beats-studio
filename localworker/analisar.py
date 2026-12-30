@@ -263,15 +263,89 @@ SETA_DA_FAIXA = (1, 2, 0, 3)                      # nas setas: baixo, cima, esqu
 DEDAO_DA_FAIXA = (0, 2, 1, 3)                     # nas 4 faixas: bumbo e baixo no dedão esquerdo, caixa e melodia no direito
 FOLGA_DEDAO = dict(normal=.22, medio=.16, dificil=.11)   # a mesma do faixas.js (NIVEL_F)
 
-def segurar(y, t, limite):
-    """Por quantos segundos a faixa separada continua soando depois do ataque em t (até o limite)."""
-    fps, i = SR / HOP, int(round(t * SR / HOP))
-    fim = min(len(y) // HOP, i + int(limite * fps) + 1)
-    rms = [float(np.sqrt(np.mean(y[j*HOP:j*HOP+N] ** 2))) for j in range(i, fim)]
-    if len(rms) < 8: return 0.0
-    ref, k = max(rms[:8]), 8
-    while k < len(rms) and rms[k] > .45 * ref: k += 1
-    return min(limite, k / fps)
+BANDA_SUSTENTA = dict(baixo=(40, 300), guitarra=(250, 4000))   # onde procurar a nota que se sustenta
+PAUSA_HOLD = 1.0                                              # respiro entre uma nota de segurar e a próxima
+
+def sustentacao(y, t, limite, banda=(60, 4000)):
+    """Por quantos segundos a nota que começa em t continua soando (até o limite). Segue os harmônicos da
+    própria nota, não o volume geral: outra nota, outro instrumento ou uma pancada não a esticam. A conta
+    fica de propósito um pouco abaixo do real, para o botão nunca ser segurado depois que o som acabou."""
+    n = 4096 if banda[1] <= 400 else 2048
+    passo, ini, antes, ref0, ref1 = 256, int(round(t * SR)), 9, 6, 15      # quadros de 11,6 ms; 9 = 0,1 s
+    q = int(limite * SR / passo) + 8
+    if limite <= .2: return 0.0
+    pad = np.pad(y, (n, n + q * passo))
+    idx = n + ini - n // 2 + passo * np.arange(-antes, q)[:, None] + np.arange(n)
+    lo, hi = int(np.ceil(banda[0] * n / SR)), min(int(banda[1] * n / SR), n // 2 - 30)
+    R = np.abs(np.fft.rfft(pad[idx] * np.hanning(n), axis=1))[:, :int(hi * 1.1) + 32]   # o som como é: decide quando a nota parou
+    M = np.median(np.lib.stride_tricks.sliding_window_view(np.pad(R, ((4, 4), (0, 0)), 'edge'), 9, axis=0), axis=-1)   # sem a pancada da bateria: acha a nota
+    ref = np.median(M[antes + ref0:antes + ref1], axis=0)
+    topo = ref[lo:hi].max()
+    if topo < 1e-3 * n / 1024: return 0.0
+    picos = [k for k in range(max(lo, 3), hi) if ref[k] > .12 * topo and ref[k] == ref[k-3:k+4].max()
+             and ref[k] > 4 * np.median(ref[max(0, k - 25):k + 26])]
+    picos = sorted(picos, key=lambda k: -ref[k])[:6]
+    if not picos: return 0.0                                   # só pancada ou chiado: nada a segurar
+    cobre = np.zeros(len(ref), bool)
+    for k in picos: cobre[max(0, k - 2):k + 3] = True
+    if (ref[lo:hi][cobre[lo:hi]] ** 2).sum() < .25 * (ref[lo:hi] ** 2).sum(): return 0.0   # a nota mal aparece no som
+    forte = np.array([ref[k] for k in picos])
+    perto = [max(2, int(round(k * .045))) for k in picos]        # folga para vibrato
+    le = lambda j, E=M: np.array([E[j, k - w:k + w + 1].max() for k, w in zip(picos, perto)])
+    if le(antes - 6).sum() > .7 * forte.sum(): return 0.0      # já vinha soando: não é uma nota que começa aqui
+    def onde(j):   # posição exata do harmônico principal neste quadro (em bins)
+        k, w = picos[0], perto[0]
+        m = k - w + int(M[j, k - w:k + w + 1].argmax())
+        e, c, d = np.log(M[j, m-1:m+2] + 1e-9)
+        return m + float(np.clip(.5 * (e - d) / (e - 2 * c + d - 1e-12), -.5, .5))
+    ultimo, menor, desvios = 0, None, []
+    for j in range(ref0, q):
+        a = le(antes + j); r = le(antes + j, R) / forte
+        tom = any(a[i] > 2.5 * np.median(M[antes + j, max(0, k - 25):k + 26]) for i, k in enumerate(picos[:2]))
+        if tom and r[0] >= .4 and (forte * np.minimum(r, 1)).sum() >= .55 * forte.sum():
+            soma = a.sum()
+            if menor is not None and soma > 1.5 * menor and soma > 1.1 * forte.sum(): break   # tocou de novo
+            menor = soma if menor is None else min(menor, soma)
+            desvios.append((j, onde(antes + j)))
+            # mudou de nota: a altura, na média de um ciclo de vibrato, saiu mais de 3% da do começo
+            if len(desvios) > 24:
+                base = np.mean([x for _, x in desvios[:16]])
+                if abs(np.mean([x for _, x in desvios[-12:]]) / base - 1) > .032:
+                    fora = len(desvios) - 1
+                    while fora > 16 and abs(desvios[fora - 1][1] / base - 1) > .025: fora -= 1
+                    ultimo = desvios[fora - 1][0]
+                    break
+            ultimo = j
+        elif j - ultimo > 2: break                              # parou de soar
+    return float(max(0.0, min(limite, ultimo * passo / SR - .04)))
+
+def ataques_de(y, baixa=80, alta=5000):
+    """(segundo, força) de cada nota que começa na faixa de um instrumento."""
+    S = espectro_de(y); f = np.fft.rfftfreq(N, 1 / SR)
+    L = np.log1p(10 * S[:, (f >= baixa) & (f < alta)])
+    ant = np.vstack([L[:1], L[:1], L[:-2]]); viz = ant.copy()   # vizinhas: vibrato e nota esticada não contam
+    viz[:, 1:] = np.maximum(viz[:, 1:], ant[:, :-1]); viz[:, :-1] = np.maximum(viz[:, :-1], ant[:, 1:])
+    e = np.maximum(0, L - viz).sum(1)
+    k = int(SR / HOP * .5) | 1
+    e = np.maximum(0, e - np.convolve(e, np.ones(k) / k, "same"))
+    e /= np.percentile(e, 98) + 1e-9
+    vivo, saida, ult = soando(y, len(S)), [], -9
+    for i in range(4, len(S) - 4):
+        if e[i] > .18 and vivo[i] and e[i] == e[i-3:i+4].max() and i - ult >= 5:
+            saida.append((max(0.0, tempo_fino(y, i)), float(min(1.0, e[i])))); ult = i
+    return saida
+
+def sustentadas(y, pontos, batida, dur, ouros, banda=(60, 4000)):
+    """(começo, duração) de cada ponto em que uma nota começa e continua soando, longe dos dourados."""
+    saida, ult = [], -9.0
+    for t in sorted(pontos):
+        if t - ult < .05 or t < 1.5 or any(-.25 < t - o < .5 for o in ouros): continue
+        ult = t
+        limite = min([batida * 4, dur - .4 - t] + [o - t - .25 for o in ouros if o > t])
+        if limite < .4: continue
+        d = sustentacao(y, t, limite, banda)
+        if d >= max(.4, batida * .75): saida.append((float(t), d))
+    return saida
 
 def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, dificuldade, dedoes=False):
     """Botões a partir das faixas separadas. vias=2 (botões): bumbo à esquerda, caixa à direita.
@@ -325,20 +399,24 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
                 deitados.append(t)
         escolhidos.append(a)
 
-    if fixas:   # segurar: baixo e voz que continuam soando, sem tirar nenhum golpe de bateria do mesmo dedão
-        lado = lambda a: DEDAO_DA_FAIXA[a["k"]] // 2
-        ult = -9.0
-        for a in sorted(escolhidos, key=lambda a: a["t"]):
-            t = a["t"]
-            if a["k"] < 2 or a not in escolhidos or t - ult < 3: continue
-            if any(b is not a and lado(b) == lado(a) and abs(b["t"] - t) < .001 for b in escolhidos): continue
-            y = (faixas["bass"] if a["k"] == 2 else faixas["vocals"] + faixas["other"]).astype(np.float32)
-            param = [u for u, _ in trilhas[a["k"]] if u > t + .15] + [b["t"] for b in escolhidos if lado(b) == lado(a) and b["k"] < 2 and b["t"] > t] + list(escolhidos_ouro)
-            limite = min([batida * 4, dur - .4 - t] + [u - t - FOLGA_DEDAO[dificuldade] for u in param if u > t])
-            d = segurar(y, t, limite) if limite > 0 else 0
-            if d < max(.35, batida * .75): continue
-            a["d"], ult = d, t
-            escolhidos = [b for b in escolhidos if b is a or lado(b) != lado(a) or not t < b["t"] < t + d + FOLGA_DEDAO[dificuldade]]
+    if seguir != "bumbo":   # segurar: baixo e voz enquanto a nota continua soando; o resto segue tocando
+        mao = lambda k: DEDAO_DA_FAIXA[k] // 2 if dedoes else k % 2 if vias == 2 else SETA_DA_FAIXA[k]
+        folga_mao = FOLGA_DEDAO[dificuldade] if dedoes else max(folga, nivel["lado"])
+        cands = []
+        for k, nome, banda in ((2, ("bass",), (40, 300)), (3, ("vocals", "other"), (100, 4000))):
+            y = sum(faixas[n] for n in nome).astype(np.float32)
+            pontos = [t for t, _ in ataques_de(y, *banda)]
+            cands += [(t, d, k) for t, d in sustentadas(y, pontos, batida, dur, escolhidos_ouro, banda)]
+        feitos = []   # (começo, fim)
+        for t, d, k in sorted(cands, key=lambda c: -c[1]):
+            h = mao(k)
+            bumbos_depois = [b["t"] for b in escolhidos if b["k"] == 0 and mao(0) == h and b["t"] > t - folga_mao]
+            d = min([d] + [u - t - folga_mao for u in bumbos_depois])   # o bumbo nunca sai
+            if d < max(.4, batida * .75) or any(t < fim + PAUSA_HOLD and ini < t + d + PAUSA_HOLD for ini, fim in feitos): continue
+            feitos.append((t, t + d))
+            # o que cairia no mesmo botão enquanto ele está preso sai
+            escolhidos = [b for b in escolhidos if mao(b["k"]) != h or not t - folga_mao < b["t"] < t + d + folga_mao]
+            escolhidos.append(dict(t=t, v=1.0, k=k, d=d))
 
     notas = [dict(t=round(float(o), 3), p=p, d=0, dupla=True) for o in escolhidos_ouro if 1.5 <= o <= dur - .6 for p in (0, 1)]
     for a in escolhidos:
@@ -351,7 +429,8 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
     notas.sort(key=lambda n: (n["t"], n["p"]))
     if dedoes and not fixas:                      # toques iguais: alterna o lado
         for i, n in enumerate(n for n in notas if not n["dupla"]): n["p"] = i % 2
-    contagem = {nome: sum(1 for a in escolhidos if a["k"] == k) for k, nome in enumerate(("bumbo", "caixa", "baixo", "voz e melodia")) if k in trilhas}
+    contagem = {nome: sum(1 for a in escolhidos if a["k"] == k) for k, nome in enumerate(("bumbo", "caixa", "baixo", "voz e melodia"))}
+    contagem = {nome: n for k, (nome, n) in enumerate(contagem.items()) if n or k in trilhas}
     return notas, sorted(o for o in escolhidos_ouro if 1.5 <= o <= dur - .6), contagem
 
 def tipos_de_som(S, f, fps, notas):
@@ -432,7 +511,7 @@ NIVEIS = dict(
     medio=dict(limiar=.1, viz=2, colados=lambda batida: min(max(.14, batida * .25), .2), por_segundo=4, lado=.13),
     dificil=dict(limiar=.06, viz=2, colados=lambda batida: min(max(.1, batida * .18), .13), por_segundo=6, lado=.11))
 
-def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal", faixas=None, vias=2, livres=False):
+def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal", faixas=None, vias=2, livres=False, com_segurar=True):
     nivel = NIVEIS[dificuldade]
     fps = SR / HOP
     pad = np.pad(y, (N // 2, N))
@@ -523,7 +602,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
                     tons=[tom_de(y, o) for o in ouros], **mais)
     if faixas is not None and seguir in ("guitarra", "otimizado"):
         from melodia import notas_melodia
-        notas, ouros, contagem = notas_melodia(y, faixas, batidas_finas(beats, fps), ouros, batida, dur, seguir, dificuldade, livres)
+        notas, ouros, contagem = notas_melodia(y, faixas, batidas_finas(beats, fps), ouros, batida, dur, seguir, dificuldade, livres, setas=vias == 4 and not livres)
         return fechar(notas, ouros, faixas=contagem)
     if faixas is not None:   # --separar: os botões vêm das faixas separadas
         notas, ouros, contagem = notas_separadas(faixas, batidas_finas(beats, fps), ouros, batida, bpm, dur, seguir, vias, dificuldade, dedoes=livres)
@@ -631,6 +710,27 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     escolhidos = escolhidos[:int(dur * teto)]                       # limite para continuar jogável
     todos = sorted(set(escolhidos) | {k for k in certos if 1.5 <= at[k] <= dur - .6})
 
+    # segurar: onde uma nota começa e continua soando (o botão só fica preso enquanto ela dura)
+    segura = {}
+    if com_segurar and seguir != "bumbo":
+        banda = BANDA_SUSTENTA.get(seguir, (60, 4000))
+        pontos = [c["t"] for c in ataques] + [t for t, _ in ataques_de(y, max(banda[0], 100), banda[1])]
+        feitos = []
+        for t, d in sorted(sustentadas(y, pontos, batida, dur, ouros, banda), key=lambda c: -c[1]):
+            if any(t < fim + PAUSA_HOLD and ini < t + d + PAUSA_HOLD for ini, fim in feitos): continue
+            feitos.append((t, t + d))
+            perto = [k for k in todos if k not in certos and abs(ataques[k]["t"] - t) < .06]
+            if perto:   # já havia botão ali: ele vira o de segurar, terminando no mesmo instante
+                k = min(perto, key=lambda k: abs(ataques[k]["t"] - t))
+                segura[k] = round(float(t + d - ataques[k]["t"]), 3)
+                continue
+            i = min(q - 1, int(t * fps))
+            todos = [k for k in todos if k in certos or abs(ataques[k]["t"] - t) >= folga]
+            ataques.append(dict(i=i, t=t, s=float(total[i]), g=float(grave[i]), a=float(agudo[i]), nota=1.0))
+            segura[len(ataques) - 1] = round(float(d), 3)
+            todos.append(len(ataques) - 1)
+        todos.sort(key=lambda k: ataques[k]["t"])
+
     # Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
     # Nas frases "som", a metade mais grave vai para a esquerda e a mais aguda para a direita.
     DESENHOS = dict(alternado=[0, 1], pares=[0, 0, 1, 1], espelho=[0, 1, 1, 0], trio=[0, 0, 1, 0, 1, 1])
@@ -652,10 +752,8 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
             vira = n_frase // 3 % 2
             for i, k in enumerate(ks): lados[k] = DESENHOS[tipo][i % len(DESENHOS[tipo])] ^ vira
 
-    notas, livre, ult_hold, lado, rep = [], [0, 0], -9, 0, 0
-    pulados = set()
+    notas, livre, lado, rep = [], [0, 0], 0, 0
     for n, k in enumerate(todos):
-        if k in pulados: continue
         c = ataques[k]; t = c["t"]
         if k in certos:
             for p in (0, 1):
@@ -666,18 +764,10 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         rep = rep + 1 if novo == lado else 0
         if rep >= 3: novo, rep = 1 - novo, 0                  # no máximo 3 seguidos do mesmo lado
         lado = novo
-        # segurar: nota marcante, o som continua e o que vem logo depois é fraco
-        hold = 0
-        d = batida * 1.5
-        if seguir != "bumbo" and t - ult_hold > 6 and t + d < dur - .4 and c["s"] > .3 and energia[c["i"]] > .35:
-            dentro = [j for j in todos[n+1:] if ataques[j]["t"] < t + d + .2]
-            fraco = all(j not in certos and ataques[j]["s"] < min(.55, c["s"] * .8) for j in dentro)
-            if fraco and energia[min(q - 1, int((t + d) * fps))] > energia[c["i"]] * .7:
-                hold, ult_hold = round(float(d), 3), t
-                if not livres: pulados.update(dentro)
         if t < livre[lado]:
             lado = 1 - lado
             if t < livre[lado]: continue
+        hold = segura.get(k, 0)   # o outro lado segue tocando
         nota = dict(t=round(float(t), 3), p=lado, d=hold, dupla=False)
         if livres: nota.update(g=round(float(c["g"] / (c["a"] + .05)), 3), f=round(float(c["s"]), 3))
         notas.append(nota)

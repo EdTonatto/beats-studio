@@ -48,9 +48,9 @@ def gerar(o):
     y = carregar(o.musica, o.inicio, o.duracao)
     faixas = None
     if o.separar:
-        from separar import separar
-        faixas = separar(o.musica, o.inicio, o.duracao, o.saida)
-    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, faixas=faixas, vias=4)
+        from separar import separar, modelo_para
+        faixas = separar(o.musica, o.inicio, o.duracao, o.saida, nome=modelo_para(o.seguir))
+    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas=faixas, vias=4)
     if faixas is not None: print("setas por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     nome = o.nome or os.path.splitext(os.path.basename(o.musica))[0]
     with sync_playwright() as p:

@@ -196,7 +196,7 @@ $('montar').onclick = async () => {
     const modo = $('trecho').value;
     if (modo === 'auto') {
       diz('Procurando o melhor trecho…'); await new Promise(r => setTimeout(r, 30));
-      const s = sugerirTrecho(inteira, analisar(inteira, { bpmFixo }), ...(aneis() ? [35, 50] : []));
+      const s = sugerirTrecho(inteira, analisar(inteira, { bpmFixo, comSegurar: false }), ...(aneis() ? [35, 50] : []));
       ({ inicio, motivo } = s); dur = Math.min(s.duracao, total - inicio);
     } else if (modo === 'manual') {
       inicio = Math.max(0, Number($('inicio').value) || 0); dur = Math.min(Number($('duracao').value) || 60, total - inicio); motivo = 'escolhido por você';
@@ -205,7 +205,7 @@ $('montar').onclick = async () => {
     $('inicio').value = +inicio.toFixed(2); $('duracao').value = +dur.toFixed(1);
     diz('Analisando a batida…'); await new Promise(r => setTimeout(r, 30));
     const y = inteira.subarray(Math.round(inicio * SR), Math.round((inicio + dur) * SR));
-    const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas() });
+    const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
 
     const meu = $('arquivo-tema').files[0];
     if (aneis()) {

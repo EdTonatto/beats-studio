@@ -57,7 +57,7 @@ def gerar(o, sugestao=None):
     tema = "neon" if o.tema == "auto" else o.tema
     if tema not in temas(): raise SystemExit(f"Tema de anéis '{tema}' não existe. Temas: {', '.join(temas())}")
     y = carregar(o.musica, o.inicio, o.duracao)
-    mapa = analisar(y, bpm_fixo=o.bpm)
+    mapa = analisar(y, bpm_fixo=o.bpm, com_segurar=False)
     mapa["importancia"] = importancia(y, mapa["batidas"])
     abrir = [float(v) for v in o.abrir.split(",")] if o.abrir else []
     nome = o.nome or os.path.splitext(os.path.basename(o.musica))[0]

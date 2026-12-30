@@ -219,11 +219,16 @@ function bloco(u,z,t,c,alt,p){const s=esc(z),zl=z+.036,zp=z-.036,sobe=alt*s,ouro
     for(let i=0;i<5;i++){const f=mod(t*1.6+rnd(i+u),1),a=rnd(i*3+u);g.globalAlpha=1-f;brilho(mix(q[3][0],q[2][0],a),mix(q[0][1],q[3][1],rnd(i+40))-f*46*s,(4+7*Math.sin(f*3.14))*s,'#fff6b8');g.globalAlpha=1}
     const x0=X(u,z,t),y0=Y(z)-sobe,hh=170*s;soma(.55,()=>{const l=g.createLinearGradient(0,y0-hh,0,y0);l.addColorStop(0,'rgba(255,200,40,0)');l.addColorStop(1,'rgba(255,200,40,.5)');poli([[x0-70*s,y0],[x0-88*s,y0-hh],[x0+88*s,y0-hh],[x0+70*s,y0]],l)})}}
 function fita(n,t,c){const a=Math.max(0,(n.t-t)/ANTES),b=Math.min(2.2,(n.t+n.d-t)/ANTES);if(b<=a)return;const u=PISTA[n.p],y1=Math.ceil(Y(b)),y2=Math.round(Y(a)),im=FITA[c],ativo=t>=n.t;
+  // segurando: a fita ondula (presa no botão), engorda na batida e a energia desce por ela
+  const bat=pulso(t).v,larg=ativo?1+.3*bat:1,onda=y=>ativo?Math.sin(y*.06+t*18)*(6+7*bat)*clamp((y2-y)/70):0,pos=y=>{const s=(y-HOR)/(HIT-HOR);return {s,z:(1/s-1)/ZK}};
   g.imageSmoothingEnabled=true;
-  for(let y=y1;y<y2;y++){const s=(y+.5-HOR)/(HIT-HOR),z=(1/s-1)/ZK,w=(t+z*ANTES-n.t)*300,x=X(u-46,z,t);
-    g.drawImage(im,0,mod(127-Math.floor(w+(ativo?t*160:0)),128),64,1,x,y,92*s,1)}
+  for(let y=y1;y<y2;y++){const {s,z}=pos(y+.5),w=(t+z*ANTES-n.t)*300,x=X(u-46*larg,z,t)+onda(y);
+    g.drawImage(im,0,mod(127-Math.floor(w+(ativo?t*160:0)),128),64,1,x,y,92*s*larg,1)}
   g.imageSmoothingEnabled=false;
-  soma(ativo?.55:.22,()=>{const q=quad(u,b,a,ativo?62:52,0,t);poli(q,CORES[c][0])})}
+  if(!ativo){soma(.22,()=>{const q=quad(u,b,a,52,0,t);poli(q,CORES[c][0])});return}
+  const lados=[[],[]];for(let y=y1;;y=Math.min(y2,y+8)){const {s,z}=pos(y),x=X(u,z,t)+onda(y),m=62*larg*s;lados[0].push([x-m,y]);lados[1].push([x+m,y]);if(y>=y2)break}
+  soma(.45+.3*bat,()=>poli(lados[0].concat(lados[1].reverse()),CORES[c][0]));
+  soma(.9,()=>{for(let i=0;i<4;i++){const y=y1+mod(t*1.7+i/4,1)*(y2-y1),{s,z}=pos(y),x=X(u,z,t)+onda(y);elipse(x,y,30*s*larg,9*s,'#fff')}})}
 
 const NOT=M.notas.map((n,i)=>({...n,i,c:n.dupla?2:n.p}));
 function notas(t,p){for(const c of [0,1])deita(BASE[c],PISTA[c],.04,-.052,MEIA+8,0,t);
@@ -264,7 +269,10 @@ function impactoAlto(t,E){for(const n of NOT){const d=t-n.t;if(d<0||d>n.d+.9)con
       const q=Math.floor(t*20);soma(.95,()=>{for(let k=0;k<3;k++){const pts=[];for(let i=0;i<=6;i++)pts.push([x+(rnd(q*7+k*31+i)-.5)*(70-i*5)+(k-1)*34*(1-i/6),HIT-i*24]);linha(pts,c[0],6);linha(pts,'#fff',2)}});
       g.globalAlpha=.8;const r=88+Math.sin(t*26)*6;elipse(x,HIT+6,r,r*.4,null,c[2],0,4);g.globalAlpha=1;
       const lx=clamp(X(PISTA[n.p],.085,t),70,W-70),ly=HIT-196;texto('HOLD',lx,ly,4,'#ffffff');ret(lx-54,ly+40,108,14,'#07030a');ret(lx-50,ly+44,100,6,'#3a3344');ret(lx-50,ly+44,100*clamp(d/n.d),6,c[0]);ret(lx-50,ly+44,100*clamp(d/n.d),2,c[2])}
-    else if(fim<.45){const k=fim/.45;g.globalAlpha=1-k;for(let i=0;i<14;i++){const a=i/14*TAU,r=60+k*110;linha([[x+Math.cos(a)*r,HIT+Math.sin(a)*r*.45],[x+Math.cos(a)*(r+24),HIT+Math.sin(a)*(r+24)*.45]],i%2?'#fff':c[0],6*(1-k)+1)}g.globalAlpha=1}}}}
+    else if(fim<.45){const k=fim/.45;   // soltou: clarão, anel e faíscas para cima
+      luz(x,HIT-6,170,130,c[2],(1-k)*.85);soma((1-k)*.9,()=>elipse(x,HIT+4,60+k*170,(60+k*170)*.4,null,'#fff',0,9*(1-k)+1));
+      g.globalAlpha=1-k;for(let i=0;i<20;i++){const a=-TAU*(.08+.34*rnd(i*13+n.i)),v=110+150*rnd(i*29+n.i),m=9*(1-k)+2;ret(x+Math.cos(a)*v*k-m/2,HIT+Math.sin(a)*v*k+150*k*k,m,m,i%3?c[0]:'#fff')}
+      g.globalAlpha=1-k;for(let i=0;i<14;i++){const a=i/14*TAU,r=60+k*110;linha([[x+Math.cos(a)*r,HIT+Math.sin(a)*r*.45],[x+Math.cos(a)*(r+24),HIT+Math.sin(a)*(r+24)*.45]],i%2?'#fff':c[0],6*(1-k)+1)}g.globalAlpha=1}}}}
 
 /* ---------- quem aperta ---------- */
 const APERTA=[0,1].map(p=>[0,1].map(a=>T.apertador(T.cores[p],a)));

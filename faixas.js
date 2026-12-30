@@ -241,11 +241,17 @@ function motorFaixas(canvas, D, fabrica) {
         for (const c of L) {
           const som = q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia', cor = m.cor[q.ouro ? 4 : c];
           if (q.d > 0) {
-            const z2 = Math.max(ZMIN, -(q.t + q.d - t) * VEL);
-            if (z - z2 > .05) {   // rastro de segurar: a onda do som correndo por dentro
-              poe(bloco, mul(T(XL(c), .07, (z + z2) / 2), S(.52, .1, z - z2)), m.rastro[c]); for (const x of [-.27, .27]) poe(bloco, mul(T(XL(c) + x, .1, (z + z2) / 2), S(.05, .12, z - z2)), cor.luz);
+            const z2 = Math.max(ZMIN, -(q.t + q.d - t) * VEL), comp = z - z2;
+            if (comp > .05 && t < q.t) {   // rastro de segurar: a onda do som correndo por dentro
+              poe(bloco, mul(T(XL(c), .07, (z + z2) / 2), S(.52, .1, comp)), m.rastro[c]); for (const x of [-.27, .27]) poe(bloco, mul(T(XL(c) + x, .1, (z + z2) / 2), S(.05, .12, comp)), cor.luz);
               for (let a = z; a > z2 + .02; a -= 1.1) { const b = Math.max(z2, a - 1.1); poe(plano, mul(T(XL(c), .135, (a + b) / 2), RX(-Math.PI / 2), S(.5, a - b, 1)), m.onda[base(som)][c], { alfa: 1.3, desl: [0, -(t * 1.8) % 1] }); }
               poe(aro, mul(T(XL(c), .14, z2), RX(Math.PI / 2), S(.24)), cor.nota);
+            } else if (comp > .05) {   // segurando: o rastro ondula (preso no botão), engorda na batida e solta anéis de energia
+              const gomos = Math.max(4, Math.ceil(comp / .08)), passo = comp / gomos, gordo = 1 + .3 * bat;
+              const xo = zz => XL(c) + Math.sin(zz * 3.2 + t * 16) * (.05 + .05 * bat) * Math.min(1, (z - zz) / .8);
+              for (let n = 0; n < gomos; n++) { const zm = z - (n + .5) * passo, x0 = xo(zm); poe(bloco, mul(T(x0, .07, zm), S(.46 * gordo, .1, passo * 1.6)), m.rastro[c]); for (const x of [-.24, .24]) poe(bloco, mul(T(x0 + x * gordo, .1, zm), S(.05, .12, passo * 1.6)), cor.luz); }
+              for (let n = 0; n < 3; n++) { const zz = z - ((t * 1.7 + n / 3) % 1) * comp; poe(aro, mul(T(xo(zz), .16, zz), RX(Math.PI / 2), S(.19 * gordo)), cor.luz); }
+              poe(aro, mul(T(xo(z2), .14, z2), RX(Math.PI / 2), S(.24)), cor.nota);
             }
           }
           const s = .46 * nasce, M = mul(T(XL(c), .03, z), S(s, s * .92, s));
@@ -300,7 +306,15 @@ function motorFaixas(canvas, D, fabrica) {
       }
     }
     for (let c = 0; c < 4; c++) {   // segurando: chama no botão
-      const s = estado(c, t); if (!s.segura) continue; const [x, y] = naTela([XL(c), .25, 0]);
+      const s = estado(c, t), solto = s.u?.d > 0 ? s.e - s.u.d : -1;
+      if (solto >= 0 && solto < .45) {   // soltou: clarão, anel e faíscas para cima
+        const [sx, sy] = naTela([XL(c), .25, 0]), k = solto / .45;
+        clarao(sx, sy, 90 + 60 * k, Th.cores[c], .9 * (1 - k));
+        g.globalAlpha = 1 - k; g.strokeStyle = '#fff'; g.lineWidth = 7 * (1 - k) + 1; g.beginPath(); g.ellipse(sx, sy, 40 + 95 * k, (40 + 95 * k) * .45, 0, 0, FTAU); g.stroke();
+        for (let n = 0; n < 18; n++) { const a = -FTAU * (.08 + .34 * hash(n, c)), v = 80 + 120 * hash(n, c + 3); g.fillStyle = n % 3 ? Th.cores[c] : '#fff'; g.beginPath(); g.arc(sx + Math.cos(a) * v * k, sy + Math.sin(a) * v * k + 120 * k * k, 5 * (1 - k) + 1, 0, FTAU); g.fill(); }
+        g.globalAlpha = 1;
+      }
+      if (!s.segura) continue; const [x, y] = naTela([XL(c), .25, 0]);
       clarao(x, y, 62 + 8 * Math.sin(t * 38), Th.cores[c], .85);
       for (let n = 0; n < 16; n++) { const p = (t * 2.6 + hash(n, c)) % 1, px = x + (hash(n, c + 9) - .5) * 70, py = y - 130 * p; g.globalAlpha = 1 - p; g.fillStyle = n % 3 ? Th.cores[c] : '#fff'; if (base(s.u.som) === 'melodia' && n % 3 === 0) notinha(px, py, 5, .2); else { g.beginPath(); g.arc(px, py, 3.5 * (1 - p) + 1, 0, FTAU); g.fill(); } }
       g.globalAlpha = 1;

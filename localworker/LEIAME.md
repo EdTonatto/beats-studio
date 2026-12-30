@@ -14,7 +14,7 @@ Opções:
 - --info                 mostra BPM, energia e momentos dourados, sem gerar vídeo
 - --bpm 92               força o andamento, se a detecção errar
 - --dourados 12.5,40,71   escolhe os momentos dourados à mão (o padrão é automático)
-- --dificuldade normal|medio|dificil   no modo botões: até 2,5, 4 ou 6 botões por segundo
+- --dificuldade normal|medio|dificil   quantidade de toques (no modo botões: até 2,5, 4 ou 6 por segundo)
 - --seguir tudo|bateria|baixo|guitarra|bumbo|marcantes   qual som os botões acompanham (padrão: tudo)
                           bumbo: um botão por bumbo (kick) e nada mais; marcantes: só os sons que se destacam
 - --som musica|efeitos|picos   musica (padrão): vídeo com a música; efeitos: sem música, só o som dos dourados (para somar a música no Instagram); picos: só um estalo em cada dourado, para alinhar
@@ -46,14 +46,18 @@ Sem `--separar` tudo funciona como antes. Com ele, o Demucs separa bateria, baix
     python gerar.py musica.mp3 --modo faixas --separar   # 4 faixas (dois dedões): bumbo e baixo no esquerdo, caixa e melodia no direito
     python gerar.py musica.mp3 --modo setas --separar    # setas: bumbo (baixo), caixa (cima), baixo (esquerda), voz e melodia (direita)
     python gerar.py musica.mp3 --separar --seguir bumbo  # só o bumbo, tirado da faixa de bateria
-    python gerar.py musica.mp3 --separar --seguir guitarra   # só a guitarra: riffs e solos (botoes ou faixas)
+    python gerar.py musica.mp3 --separar --seguir guitarra   # só a guitarra: riffs e solos (botoes, setas ou faixas)
     python gerar.py musica.mp3 --seguir otimizado            # a IA escolhe o que destacar (já separa sozinho)
 
 - Precisa de Python 3.10 ou mais novo. A instalação é grande (traz o PyTorch) e o modelo é baixado no primeiro uso.
 - Sem placa de vídeo a separação demora mais. As faixas ficam guardadas em `saida/`, e repetir o mesmo trecho não separa de novo.
 - No modo 4 faixas cada instrumento tem a sua faixa, e baixo e voz que continuam soando viram nota de segurar.
-- **Otimizado** (botoes ou faixas): a mão esquerda segue os graves (bumbo e baixo) e a direita segue quem se destaca a cada 2 compassos (guitarra, voz ou teclado), ou a caixa quando ninguém se destaca. O gerador mostra a escolha de cada parte.
+- **Otimizado** (botoes, setas ou faixas): a mão esquerda segue os graves (bumbo e baixo) e a direita segue quem se destaca a cada 2 compassos (guitarra, voz ou teclado), ou a caixa quando ninguém se destaca. O gerador mostra a escolha de cada parte.
+- Nas **setas**, `otimizado` e `guitarra` também valem (no otimizado, a seta da direita segue quem se destaca), e `--dificuldade` muda a quantidade de toques.
 - `otimizado` e `guitarra` usam outro modelo, o `htdemucs_6s` (baixado no primeiro uso). O Demucs o chama de experimental: a guitarra sai razoável, o piano mal.
-- Nota que continua soando vira nota de segurar.
 - Não vale para o modo anéis. A página ainda não separa faixas.
+
+## Notas de segurar
+
+O botão só fica preso enquanto a nota continua soando: o detector segue os harmônicos daquela nota e solta um pouco antes de ela acabar, mudar ou ser tocada de novo. Enquanto um lado segura, o outro continua tocando. Vale com e sem `--separar` (menos em `--seguir bumbo` e `batida`, porque pancada não se sustenta). Sem separar, em música cheia, ele acha menos notas longas.
 
