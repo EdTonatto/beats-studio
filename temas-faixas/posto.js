@@ -1,114 +1,145 @@
-// Racha noturno em 3D: avenida de reggaeton com bombas de combustível dançando, lowriders pulando, palmeiras, caixas de som,
-// um semáforo de largada sobre a pista, um tanque gigante que enche com a música e dois dedões de luvas de piloto.
-TEMAS_FAIXAS.posto = (K, { D }) => {
-  const { mat, poe, mul, T, S, RX, RY, RZ, G, caixa, rosca, torno, osso } = K;
-  const bloco = caixa(1, 1, 1, .1), mole = caixa(1, 1, 1, .26), aro = rosca(1, .05, 48, 8), aroG = rosca(1, .22, 36, 10), cone = torno([[0, .5], [.5, -.5], [0, -.5]], 20);
-  const cores = ['#ff3b30', '#ffa114', '#17d99a', '#2b97ff'];
-  const luz = cores.map(c => mat(c, { brilho: 1.3, sombra: false })), lata = ['#b3261e', '#c96a0e', '#0f8a6a', '#1c5fb8', '#8a1f66'].map(c => mat(c, { metal: .45, ro: .24, borda: .65 }));
-  const cromo = mat('#9aa0ae', { metal: .85, ro: .25, borda: .4 }), preto = mat('#14121a', { ro: .45, borda: .35 }), vidro = mat('#10182a', { ro: .08, borda: .6 }), ouro = mat('#c98f12', { metal: .8, ro: .25, borda: .5 });
-  const farol = mat('#ffe9a8', { brilho: 1.3, sombra: false }), lanterna = mat('#ff2a20', { brilho: 1.2, sombra: false }), branco = mat('#c9ccd6', { ro: .4 }), olho = mat('#f4f4ff', { brilho: .5 });
-  const tronco = mat('#6b4526', { ro: .8 }), folha = ['#14603a', '#1d7a42'].map(c => mat(c, { ro: .7, borda: .6 }));
-  const couro = mat('#231d24', { metal: .25, ro: .42, borda: .55 }), pele = mat('#8a4f30', { ro: .55, borda: .3 }), unha = mat('#d99a86', { ro: .15, borda: .4 });
-  const sol = mat('#ff7a1a', { brilho: 1, sombra: false }), corte = mat('#2a0c10', { ro: 1, borda: 0, sombra: false }), cidade = mat('#1a1428', { ro: .7, borda: .5 }), janela = mat('#ffc45a', { brilho: .9, sombra: false });
+// Posto da Madrugada: racha de reggaeton numa avenida à beira-mar. Asfalto rachado com faixas gastas, bombas de combustível com carinha,
+// lowriders pulando, passistas, mecânicos e pilotos, DJ com parede de som, cachorro de rua, letreiros, tanque gigante que enche com a música.
+TEMAS_FAIXAS.posto = K => {
+  const { mat, m, luz, esc, poe, mul, T, S, RX, RY, RZ, G, X, osso, palito, gente, criatura, bicho, dedao, P, rnd, rosca, caixa, extrusao, cantos, PRETO, BRANCO, CROMO, OURO, textura } = K;
+  const { sin, cos, abs, floor, PI } = Math;
+  const cores = ['#ff3b30', '#ffa114', '#17d99a', '#2b97ff'], lz = cores.map(c => luz(c)), aro = X.aro, bloco = X.bloco, mole = X.mole;
   const atos = [
-    { ceu: '#1d6f7a', topo: '#063a52', nevoa: '#061a26', chao: '#0c1116', luz: '#ff9a2e' },
-    { ceu: '#a04a18', topo: '#701c0c', nevoa: '#2a0c06', chao: '#1a0c06', luz: '#ffb43c' },
-    { ceu: '#8a1826', topo: '#4a0614', nevoa: '#22040a', chao: '#160408', luz: '#ff4038' },
-    { ceu: '#3d7a22', topo: '#124214', nevoa: '#08200a', chao: '#081406', luz: '#b6ff3c' },
-    { ceu: '#1c3f9a', topo: '#0a1660', nevoa: '#060a2a', chao: '#06081a', luz: '#3cc8ff' }];
-  const vai = e => Math.sin(e.fase * Math.PI), festa = e => e.go < 1.2;
+    { ceu: '#1d7f8a', topo: '#0a3a5a', nevoa: '#0a2630', chao: '#141a20', luz: '#ff9a2e' },
+    { ceu: '#d0601c', topo: '#5a1430', nevoa: '#3a140c', chao: '#20100a', luz: '#ffb43c' },
+    { ceu: '#b02a44', topo: '#300a3a', nevoa: '#2c0818', chao: '#1a060c', luz: '#ff4038' },
+    { ceu: '#4a9a3a', topo: '#0c3a30', nevoa: '#0c2a16', chao: '#0c180a', luz: '#b6ff3c' },
+    { ceu: '#2a54c0', topo: '#100a50', nevoa: '#0a1036', chao: '#080a1e', luz: '#3cc8ff' }];
+  // lataria: tinta com desgaste e ferrugem; borracha, couro, vidro, palha
+  const lata = ['#c22a20', '#d97810', '#149470', '#2468c4', '#96267a', '#d8b020'].map(c => mat(c, { metal: .4, ro: .26, borda: .6, grao: 'ferrugem', cor2: '#4a2412', esc: 2.4, forca: .75 }));
+  const pintura = ['#a81f3a', '#e08a12', '#0e8a86', '#5a2fb0', '#2f9a44'].map(c => mat(c, { metal: .55, ro: .16, borda: .9, grao: 'purpurina', cor2: '#ffffff', esc: 16, forca: .55 }));
+  const borracha = mat('#1b1a1f', { ro: .75, borda: .35, grao: 'couro' }), vidro = mat('#0f1a2c', { ro: .06, borda: .8 }), concreto = mat('#7c7468', { ro: .9, grao: 'pedra', cor2: '#38322c' });
+  const tronco = mat('#7a5230', { ro: .8, grao: 'escama', esc: 5, cor2: '#3a2412' }), folha = ['#1c7a42', '#2c9448'].map(c => mat(c, { ro: .6, borda: .7, grao: 'pena', esc: 1.2 })), corda = mat('#2a2630', { ro: .7, grao: 'escovado' });
+  const farol = luz('#ffe9a8', 1.2), lanterna = luz('#ff2a20', 1.1), janela = luz('#ffc45a', .9), pelo = ['#b8783c', '#5a4636', '#c9b8a0'].map(c => mat(c, { ro: .8, borda: .5, grao: 'pelo', cor2: esc(c, .4) }));
+  const roupas = [m('#e0342c', { grao: 'tecido' }), m('#f2b01c', { grao: 'listras', cor2: '#b0341a' }), m('#1496a0', { grao: 'manchas', cor2: '#f4e08a' }), m('#f0ece4', { grao: 'bolinhas', cor2: '#e0342c' }), m('#7a2fb0', { grao: 'purpurina', cor2: '#ff9af0', ro: .3 }), m('#ef6a3a', { grao: 'manchas', cor2: '#2a9a5a', esc: 6 })];
+  const calcas = [m('#2c4a86', { grao: 'tecido', cor2: '#1a2c54' }), m('#1c1a22', { grao: 'couro', ro: .35 }), m('#b8a888', { grao: 'manchas', cor2: '#5a6a3a' }), m('#d83a7a', { grao: 'tecido' })];
+  const macacao = [m('#2f5a9a', { grao: 'tecido', cor2: '#1c3660' }), m('#c2521c', { grao: 'tecido' })], corrida = [m('#d8dce6', { grao: 'xadrez', cor2: '#16151c', esc: 5 }), m('#e02c2c', { grao: 'listras', cor2: '#ffffff', esc: 4 })];
+  const zebra = ['#d8d4cc', '#c22a20'].map(c => mat(c, { ro: .5, grao: 'ferrugem', cor2: '#3a2a20', esc: 4 })), parede = mat('#8a4a38', { ro: .85, grao: 'tijolo', cor2: '#4a3a34', esc: 3 }), sol = mat('#ff8a2a', { brilho: .9, sombra: false }), corte = mat('#3a1018', { ro: 1, borda: 0, sombra: false });
+  const pele = mat('#9a5c38', { ro: .46, pele: .5, borda: .35, grao: 'pele', cor2: '#6a3420' }), unhas = ['#e02a30', '#2a86f0'].map(c => mat(c, { ro: .08, borda: .9, grao: 'purpurina', cor2: '#ffffff', esc: 30, forca: .5 })), luva = mat('#2c2228', { ro: .42, borda: .6, grao: 'couro', cor2: '#0e0a0c' });
+  const vai = e => sin(e.fase * PI), festa = e => e.go < 1.3;
 
-  function bomba(M, v, l, e) {   // bomba de combustível com carinha, dançando
-    const c = lata[v % 4], B = mul(M, T(0, Math.abs(vai(e)) * .14, 0), RY(-l * .5), RZ(.14 * vai(e) * (v % 2 ? 1 : -1)));
-    poe(bloco, mul(B, T(0, .06, 0), S(.66, .12, .46)), preto); poe(mole, mul(B, T(0, .72, 0), S(.56, 1.2, .38)), c);
-    poe(bloco, mul(B, T(0, 1.42, 0), S(.64, .2, .44)), cromo); poe(G.bola, mul(B, T(0, 1.62, 0), S(.19)), luz[v % 4]);
-    poe(mole, mul(B, T(0, .98, .19), S(.42, .42, .05)), vidro);
-    for (const s of [-1, 1]) { poe(G.bolinha, mul(B, T(s * .1, 1.04, .225), S(.055, .065 + .02 * e.bat, .03)), olho); poe(G.bolinha, mul(B, T(s * .1, 1.04, .255), S(.024)), preto); }
-    poe(G.bola, mul(B, T(0, .9, .22), S(.1, festa(e) ? .07 : .022 + .03 * e.bat, .025)), lanterna);
-    for (let k = 0; k < 3; k++) poe(bloco, mul(B, T(0, .55 - k * .13, .2), S(.34, .055, .03)), k === Math.floor(e.fase) % 3 ? janela : preto);
-    for (let k = 0; k <= 9; k++) { const u = k / 9; poe(G.bolinha, mul(B, T(l * (.3 + .3 * Math.sin(u * Math.PI)), .5 + .55 * u - .3 * Math.sin(u * Math.PI), .06), S(.05)), preto); }   // mangueira
-    poe(bloco, mul(B, T(l * .34, 1.12, .06), RZ(-l * (.5 + .3 * vai(e))), S(.12, .28, .1)), cromo);
+  function pneu(M, r = 1, mt = CROMO) { poe(X.pneu, mul(M, S(r * .74)), borracha); poe(G.cilindro, mul(M, RX(PI / 2), S(r * .52, r * .3, r * .52)), mt); for (let k = 0; k < 5; k++) poe(bloco, mul(M, RZ(k * PI * .4), T(0, r * .27, r * .16), S(r * .13, r * .42, r * .08)), PRETO); poe(G.bolinha, mul(M, T(0, 0, r * .18), S(r * .12)), OURO); }
+  function bomba(M, v, l, e) {
+    const c = lata[v % 6], f = vai(e), B = mul(M, T(0, abs(f) * .16, 0), RY(-l * .5), RZ(.13 * f * (v % 2 ? 1 : -1)), S(1.05 + .2 * K.rnd(v, 1)));
+    poe(mole, mul(B, T(0, .07, 0), S(.74, .14, .52)), concreto); poe(mole, mul(B, T(0, .72, 0), S(.6, 1.2, .42)), c); poe(mole, mul(B, T(0, 1.4, 0), S(.72, .2, .5)), CROMO);
+    if (v % 2) { poe(G.bola, mul(B, T(0, 1.68, 0), S(.23, .23, .14)), BRANCO); poe(X.gota, mul(B, T(0, 1.66, .13), S(.1, .12, .05)), lz[v % 4]); poe(aro, mul(B, T(0, 1.68, 0), S(.235)), OURO); } else { poe(mole, mul(B, T(0, 1.62, 0), S(.62, .24, .16)), lz[v % 4]); }
+    poe(mole, mul(B, T(0, 1.06, .2), S(.48, .42, .06)), vidro); poe(aro, mul(B, T(0, .44, .21), S(.13)), CROMO); poe(bloco, mul(B, T(0, .44, .225), RZ(-1 + 2 * e.energia + .3 * f), T(0, .05, 0), S(.02, .11, .02)), lanterna);
+    for (const s of [-1, 1]) { poe(G.bola, mul(B, T(s * .115, 1.12, .235), S(.075, .085 + .02 * e.bat, .035)), BRANCO); poe(G.bolinha, mul(B, T(s * .115 + .015 * f, 1.12, .268), S(.034)), PRETO); poe(bloco, mul(B, T(s * .115, 1.225 + .02 * e.bat, .25), RZ(-s * .2), S(.13, .022, .03)), PRETO); }
+    poe(G.bola, mul(B, T(0, .95, .235), S(.12, festa(e) ? .075 : .02 + .04 * e.bat, .025)), lanterna);
+    for (let k = 0; k < 4; k++) poe(bloco, mul(B, T(-.17 + k * .113, .68, .215), S(.09, .12, .03)), (floor(e.fase * 2) + k) % 4 === 0 ? farol : PRETO);
+    const n = e.perto ? 14 : 7; for (let k = 0; k <= n; k++) { const u = k / n; poe(G.bolinha, mul(B, T(l * (.32 + .34 * sin(u * PI)), .45 + .7 * u - .35 * sin(u * PI), .05), S(.05)), borracha); }
+    const H = mul(B, T(l * .38, 1.2, .08), RZ(-l * (.6 + .5 * f))); poe(mole, mul(H, S(.12, .3, .1)), lz[(v + 1) % 4]); palito(H, [0, .14, 0], [l * .16, .3, 0], .028, CROMO); poe(aro, mul(H, T(l * .08, -.04, 0), S(.075, .1, .3)), PRETO);
   }
-  function carro(M, v, l, e) {   // lowrider de frente para a pista, pulando na batida
-    const c = lata[v % 5], pula = Math.abs(vai(e)) * (festa(e) ? .34 : .16), B = mul(M, T(0, .12, 0), RY(l * -.35), T(0, pula, 0), RX(-.16 * e.bat * (v % 2 ? 1 : -1)));
-    poe(mole, mul(B, T(0, .34, 0), S(.95, .3, 1.7)), c); poe(mole, mul(B, T(0, .6, -.12), S(.8, .3, .85)), c);
-    poe(mole, mul(B, T(0, .62, .26), S(.68, .2, .12)), vidro); poe(bloco, mul(B, T(0, .26, .86), S(.8, .09, .07)), cromo);
+  function carro(M, v, l, e) {   // lowrider com suspensão pulando
+    const c = pintura[v % 5], f = vai(e), pula = abs(f) * (festa(e) ? .42 : .2), Z = mul(M, S(1.12), RY(l * -.42)), B = mul(Z, T(0, .16 + pula, 0), RX(-.2 * e.bat * (v % 2 ? 1 : -1)), RZ(.05 * f));
+    poe(mole, mul(B, T(0, .3, 0), S(.98, .3, 1.8)), c); poe(mole, mul(B, T(0, .6, -.2), S(.8, .34, .9)), c); poe(mole, mul(B, T(0, .62, .25), RX(-.35), S(.7, .26, .06)), vidro); poe(mole, mul(B, T(0, .47, .62), S(.7, .06, .5)), c);
+    for (let k = 0; k < 7; k++) poe(bloco, mul(B, T(-.27 + k * .09, .3, .9), S(.05, .15, .04)), CROMO); poe(mole, mul(B, T(0, .17, .93), S(1.02, .1, .1)), CROMO); poe(mole, mul(B, T(0, .19, .99), S(.3, .09, .02)), BRANCO); poe(G.estrela, mul(B, T(0, .56, .82), RY(e.t), S(.08)), OURO);
     for (const s of [-1, 1]) {
-      poe(G.bola, mul(B, T(s * .31, .38, .85), S(.11, .085, .05)), farol); poe(bloco, mul(B, T(s * .49, .36, 0), S(.03, .05, 1.5)), ouro);
-      for (const z of [-.55, .55]) { const R = mul(M, T(0, .12, 0), RY(l * -.35), T(s * .48, .08, z), RZ(Math.PI / 2)); poe(G.cilindro, mul(R, S(.21, .17, .21)), preto); poe(G.cilindro, mul(R, S(.1, .2, .1)), cromo); }
-      poe(G.bola, mul(B, T(s * .3, .12, .3), S(.14, .02, .5)), luz[(v + 2) % 4]);
+      poe(aro, mul(B, T(s * .37, .33, .9), S(.115)), CROMO); poe(G.bola, mul(B, T(s * .37, .33, .88), S(.105, .105, .06)), farol); poe(bloco, mul(B, T(s * .5, .32, 0), S(.02, .035, 1.6)), CROMO); poe(X.raio, mul(B, T(s * .505, .4, -.1), RY(PI / 2), RZ(PI / 2 * s), S(.13, .6, .05)), OURO);
+      for (const z of [-.56, .58]) pneu(mul(Z, T(s * .47, .23, z), RY(PI / 2 * s), RZ(e.t * 3)), .27);
+      if (e.perto) palito(Z, [s * .38, .2, .58], [s * .3, .4 + pula, .5], .04, OURO, false);
+      for (let k = 0; k < 2; k++) poe(G.bolinha, mul(B, T(s * .06, .72 - .1 * k + .03 * f, .2), S(.05)), k ? lz[1] : BRANCO);
     }
+    poe(plano, mul(Z, T(0, .02, 0), RX(-PI / 2), S(1.5, 2.3, 1)), neonChao[v % 4], { alfa: .7 + .7 * e.bat });
   }
-  function som(M, v, e) {   // parede de caixas de som
-    for (let k = 0; k < 2; k++) {
-      const B = mul(M, T(0, .42 + k * .82, 0));
-      poe(mole, mul(B, S(.8, .78, .5)), preto);
-      poe(aro, mul(B, T(0, -.08, .27), S(.25 + .03 * e.bat)), cromo); poe(G.bola, mul(B, T(0, -.08, .25), S(.16 + .05 * e.bat, .16 + .05 * e.bat, .08)), lata[(v + k) % 4]);
-      poe(G.bola, mul(B, T(0, .27, .26), S(.08 + .02 * e.bat)), luz[(v + k) % 4]);
-    }
+  const plano = G.plano, tHalo = textura(128, 128, (x, w) => { const d = x.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, '#ffffffff'); d.addColorStop(.5, '#ffffff66'); d.addColorStop(1, '#ffffff00'); x.fillStyle = d; x.fillRect(0, 0, w, w); }), neonChao = cores.map(c => mat(c, { soma: true, corte: true, sombra: false, tex: tHalo }));
+  function som(M, v, l, e) {   // parede de som com DJ
+    const A = mul(M, RY(-l * .4));
+    for (const [x, y, s] of [[-.4, .4, .78], [.4, .4, .78], [0, 1.1, .62]]) { const B = mul(A, T(x, y, 0)); poe(mole, mul(B, S(s, s, .52)), borracha); poe(aro, mul(B, T(0, -.04, .27), S(s * .34 + .03 * e.bat)), CROMO); poe(G.bola, mul(B, T(0, -.04, .24), S(s * (.24 + .06 * e.bat), s * (.24 + .06 * e.bat), .1)), pintura[(v + y * 5 | 0) % 5]); for (const k of [-1, 1]) for (const j of [-1, 1]) poe(G.bolinha, mul(B, T(k * s * .42, j * s * .42, .26), S(.03)), OURO); for (let k = 0; k < 5; k++) poe(bloco, mul(B, T((k - 2) * s * .13, s * .4, .27), S(.05, .02 + .1 * abs(sin(e.fase * 2 + k * 1.3 + v)), .02)), lz[k % 4]); }
+    if (e.perto) gente(mul(A, T(0, .55, -.45), S(.9)), v, l, e, { roupas, calcas, extras: ['fone'], saia: 0 });
+  }
+  const dancarina = (M, v, l, e) => gente(M, v, l, e, { roupas, calcas, extras: ['oculos', 'corrente', 'bastao', 'celular', 'chapeu', 'bandana', 'fone'] });
+  const mecanico = (M, v, l, e) => gente(M, v + 40, l, e, { roupas: macacao, calcas: macacao, estilos: [5, 4, 2], saia: 0, extras: ['bandana', 'oculos'], enfeite: (J, _, v) => { if (!J.perto) return; const Q = J.maos[1], W = mul(J.tronco, T(Q[0], Q[1], Q[2]), RZ(.5 * J.s)); poe(bloco, mul(W, T(0, .17, 0), S(.06, .4, .035)), CROMO); poe(aro, mul(W, T(0, .4, 0), S(.075)), CROMO); poe(G.bolinha, mul(J.cabeca, T(.08, .13, .17), S(.035, .02, .01)), PRETO); } });
+  const piloto = (M, v, l, e) => gente(M, v + 80, l, e, { roupas: corrida, calcas: corrida, saia: 0, extras: ['capacete'], casco: pintura[v % 5], enfeite: (J, _, v, e) => { const Q = J.maos[1], W = mul(J.tronco, T(Q[0], Q[1], Q[2]), RZ(-.4 * J.s)); palito(W, [0, -.1, 0], [0, .55, 0], .02, CROMO, false); poe(mole, mul(W, T(.2, .42, 0), RY(.3 * sin(e.t * 6)), S(.38, .27, .03)), corrida[0]); } });
+  function vira(M, v, l, e) {   // vira-lata de óculos
+    const f = vai(e); bicho(mul(M, S(1.05)), { pelo: pelo[v % 3], barriga: BRANCO, dentro: m('#e08a90', { ro: .6 }), orelha: ['gato', 'urso'][v % 2], nariz: PRETO, cauda: true, roupa: roupas[v % 6], luva: pelo[v % 3] }, { salto: abs(f) * (festa(e) ? .4 : .18), gira: -l * .5, bracos: festa(e) ? 1 : .5 + .4 * f, inclina: .12 * f, canto: e.bat, orelha: e.bat, fase: e.fase * 3 });
+    for (let k = 0; k < 2; k++) poe(mole, mul(M, S(1.05), T(0, abs(f) * (festa(e) ? .4 : .18), 0), RY(-l * .5), RZ(.12 * f), T((k ? 1 : -1) * .155, 1.05, .36), S(.24, .13, .05)), vidro);
+  }
+  function tambor(M, v, l, e) {   // tambores de óleo com fogo e pilha de pneus
+    const B = mul(M, RY(v)); poe(G.cilindro, mul(B, T(0, .5, 0), S(.4, 1, .4)), lata[v % 6]); for (const y of [.18, .5, .82]) poe(aro, mul(B, T(0, y, 0), RX(PI / 2), S(.4)), lata[v % 6]);
+    for (let k = 0; k < 6; k++) { const u = (e.t * 1.6 + k / 6) % 1; poe(X.gota, mul(B, T(.16 * sin(k * 2 + e.t * 5) * (1 - u), 1 + .75 * u, .16 * cos(k * 3)), S(.24 * (1 - u) + .02)), k % 2 ? lz[1] : lanterna); }
+    for (let k = 0; k < 3; k++) pneu(mul(M, T(-l * .02 + .1 * sin(k * 3 + v), .14 + k * .24, .72), RX(PI / 2)), .42);
   }
   return {
-    cores, atos, pista: '#101015', titulo: 'TWO THUMBS', sub: 'KICK LEFT, SNARE RIGHT', elogios: ['FAST', 'TURBO', 'NITRO', 'ON FIRE'], ouroTxt: 'FULL TANK!', fimTxt: 'FINISH LINE!',
-    lateral(M, v, l, e) { if (v % 5 < 2) bomba(M, v, l, e); else if (v % 5 < 4) carro(M, v, l, e); else som(M, v, e); },
-    marco(M, v, l, e) {
-      if (v % 3 < 2) {   // palmeira
-        const h = 2.6 + (v % 4) * .45; let x = 0, y = 0;
-        for (let k = 0; k < 7; k++) { const nx = x - l * .03 * k, ny = y + h / 7; poe(G.cilindro, mul(M, osso([nx, ny, 0], [x, y, 0]), T(0, -h / 14, 0), S(.15 - .01 * k, h / 7, .15 - .01 * k)), tronco); x = nx; y = ny; }
-        for (let k = 0; k < 7; k++) { const F = mul(M, T(x, y, 0), RY(k * .9 + v), RZ(-.3 - .12 * vai(e))); poe(G.bola, mul(F, T(.55, 0, 0), S(.62, .05, .2)), folha[k % 2]); poe(G.bola, mul(F, T(1.2, -.2, 0), RZ(-.5), S(.34, .04, .12)), folha[k % 2]); }
-        for (let k = 0; k < 3; k++) poe(G.bola, mul(M, T(x + Math.cos(k * 2.1) * .16, y - .14, Math.sin(k * 2.1) * .16), S(.13)), ouro);
-      } else {   // totem de posto
-        const h = 3.6 + (v % 3) * .4;
-        poe(bloco, mul(M, T(0, h * .3, 0), S(.22, h * .6, .22)), cromo); poe(mole, mul(M, T(0, h * .78, 0), S(1.3, h * .4, .3)), lata[v % 4]);
-        for (let k = 0; k < 3; k++) poe(bloco, mul(M, T(0, h * (.67 + .11 * k), .17), S(1, .13, .03)), k === Math.floor(e.fase + v) % 3 ? janela : branco);
-        poe(G.estrela, mul(M, T(0, h + .35, 0), RY(e.t * 1.5 + v), S(.34 + .08 * e.bat)), luz[1]);
-      }
+    cores, atos, titulo: 'TWO THUMBS', sub: 'KICK LEFT, SNARE RIGHT', elogios: ['FAST', 'TURBO', 'NITRO', 'ON FIRE'], ouroTxt: 'FULL TANK!', fimTxt: 'FINISH LINE!', ar: { tipo: 'brasa', cor: ['#ffb43c', '#ff6a2a', '#ffe08a'], n: 44 },
+    pintaPista(x, w, h) {   // asfalto remendado, marcas de pneu, manchas de óleo e setas gastas
+      P.base(x, w, h, '#23222a'); P.manchas(x, w, h, ['#3a3844', '#100f14', '#2c2a38'], 40, .2, .5); P.graos(x, w, h, ['#8a8894', '#000000', '#5a5866'], 16000, 3.4, .5);
+      P.manchas(x, w, h, ['#08070c'], 7, .1, .8, 7); P.rachaduras(x, w, h, '#050408', 12, 5); P.rachaduras(x, w, h, '#4a4854', 5, 2, 44);
+      for (const [a, b] of [[.09, .02], [.16, -.02], [.6, .015], [.67, .015]]) { x.strokeStyle = '#0a090e'; x.globalAlpha = .55; x.lineWidth = 26; x.setLineDash([16, 7]); x.beginPath(); for (let i = 0; i <= 40; i++) x.lineTo((a + b * sin(i / 40 * PI * 2)) * w, i / 40 * h); x.stroke(); } x.setLineDash([]); x.globalAlpha = 1;
+      for (let c = 0; c < 4; c++) { x.save(); x.translate((c + .5) * w / 4, h * (c % 2 ? .3 : .78)); x.globalAlpha = .2; x.fillStyle = '#f4eed8'; x.beginPath(); x.moveTo(0, 90); x.lineTo(62, 10); x.lineTo(20, 10); x.lineTo(20, -90); x.lineTo(-20, -90); x.lineTo(-20, 10); x.lineTo(-62, 10); x.fill(); x.restore(); }
+      P.graos(x, w, h, ['#1c1b22'], 5000, 6, .8, 70);
     },
-    portal(M, e) {   // pórtico de largada com semáforo
-      for (const s of [-1, 1]) {
-        poe(bloco, mul(M, T(s * 2.5, 1.5, 0), S(.2, 3, .2)), cromo);
-        for (let k = 0; k < 3; k++) poe(aroG, mul(M, T(s * 2.55, .18 + k * .3, .2), RX(Math.PI / 2), S(.34)), preto);
-      }
-      poe(mole, mul(M, T(0, 3.05, 0), S(5.2, .26, .18)), preto);
-      for (let k = 0; k < 18; k++) for (let j = 0; j < 2; j++) if ((k + j) % 2) poe(bloco, mul(M, T(-2.2 + k * .26, 3.23 + j * .07, 0), S(.26, .07, .06)), cromo);
-      const n = Math.floor(e.fase) % 4;
-      for (let k = 0; k < 4; k++) poe(G.bola, mul(M, T((k - 1.5) * .6, 3.04, .12), S(.1, .1, .06)), k <= n ? luz[n === 3 ? 2 : 0] : vidro);
+    pintaChao(x, w, h) {   // calçada de pedras com areia e tampas de bueiro
+      P.pedras(x, w, h, ['#453e3a', '#51473e', '#3b3738', '#584a3c'], 7, 7, 60, 9); P.graos(x, w, h, ['#c8a870', '#000000', '#e8d0a0'], 9000, 3, .4); P.manchas(x, w, h, ['#c09a5a', '#1a1614'], 22, .18, .4, 5); P.rachaduras(x, w, h, '#1a1410', 9, 3);
+      for (const [a, b] of [[.25, .3], [.75, .8]]) { x.fillStyle = '#26262c'; x.beginPath(); x.arc(a * w, b * h, 70, 0, 7); x.fill(); x.strokeStyle = '#6a6a78'; x.lineWidth = 6; for (const r of [64, 40, 18]) { x.beginPath(); x.arc(a * w, b * h, r, 0, 7); x.stroke(); } for (let k = 0; k < 12; k++) { x.beginPath(); x.moveTo(a * w + 22 * cos(k * PI / 6), b * h + 22 * sin(k * PI / 6)); x.lineTo(a * w + 60 * cos(k * PI / 6), b * h + 60 * sin(k * PI / 6)); x.stroke(); } }
     },
-    voador(M, n, e) {
-      const gira = mul(M, RY(e.t * (1 + n % 3) + n), RZ(.3 * Math.sin(e.t * 2 + n)));
-      if (n % 3 === 0) {   // gota de combustível
-        poe(G.bola, mul(M, S(.19)), luz[1]); poe(cone, mul(M, T(0, .25, 0), S(.31, .34, .31)), luz[1]);
-      } else if (n % 3 === 1) {   // bandeira quadriculada
-        poe(G.cilindro, mul(M, T(-.36, -.1, 0), S(.025, .75, .025)), cromo);
-        for (let a = 0; a < 5; a++) for (let b = 0; b < 4; b++) poe(bloco, mul(M, T(-.27 + a * .13, -.14 + b * .11, Math.sin(e.t * 7 + a) * .07), S(.13, .11, .03)), (a + b) % 2 ? branco : preto);
-      } else { poe(aroG, mul(gira, S(.27)), preto); poe(aro, mul(gira, S(.16)), cromo); poe(G.bolinha, mul(gira, S(.07)), ouro); }   // roda
+    pintaCeu(x, w, h, a, i) {   // pôr do sol na praia, com morro, prédios e fogos
+      P.degrade(x, w, h, [[0, a.topo], [.55, a.ceu], [.82, a.luz], [1, a.nevoa]]); P.estrelas(x, w, h * .5, 170, '#fff4d8', 100 + i); P.raios(x, w / 2, h * .82, a.luz, 26, w, .16);
+      P.nuvens(x, w, h * .85, [esc(a.ceu, 1.25), esc(a.luz, .85), a.topo], 15, .2, .85, 120 + i * 9, .55); P.montanhas(x, w, h, esc(a.topo, .8), .84, .26, 140 + i); P.predios(x, w, h, esc(a.nevoa, 1.15), ['#ffd98a', '#ffb04a', '#9fe8ff', a.luz], .62, 44, 160 + i);
+      for (let k = 0; k < 5; k++) { const X0 = w * (.1 + .8 * rnd(k, i + 60)), Y0 = h * (.12 + .26 * rnd(k, i + 70)), R = 40 + 60 * rnd(k, i + 80); x.strokeStyle = [...cores, '#ffffff'][k]; x.lineWidth = 2.6; for (let q = 0; q < 26; q++) { const g = q * .2417; x.globalAlpha = .7; x.beginPath(); x.moveTo(X0 + R * .4 * cos(g), Y0 + R * .4 * sin(g)); x.lineTo(X0 + R * cos(g), Y0 + R * sin(g) + 6); x.stroke(); } } x.globalAlpha = 1;
     },
+    notas: {
+      bumbo(M, c, e) { poe(X.pneu, mul(M, T(0, .3, 0), RX(PI / 2), S(.76, .76, 1.05)), borracha); for (let k = 0; k < 14; k++) poe(bloco, mul(M, RY(k * PI / 7), T(0, .32, .99), S(.16, .34, .09)), borracha); poe(G.cilindro, mul(M, T(0, .4, 0), S(.56, .36, .56)), c.nota); for (let k = 0; k < 5; k++) poe(mole, mul(M, RY(k * PI * .4 + e.giro), T(0, .6, .27), S(.15, .08, .46)), CROMO); poe(G.bola, mul(M, T(0, .64, 0), S(.2, .13, .2)), c.luz); },   // pneu
+      baixo(M, c, e) { poe(mole, mul(M, T(0, .24, 0), S(1.75, .46, 1.75)), c.fosco); poe(aro, mul(M, T(0, .5, 0), RX(PI / 2), S(.7, .7, 1.5)), CROMO); poe(aro, mul(M, T(0, .5 + .1 * e.bat, 0), RX(PI / 2), S(.46)), c.nota); poe(G.bola, mul(M, T(0, .5 + .12 * e.bat, 0), S(.3, .2, .3)), c.luz); for (const a of [-1, 1]) for (const b of [-1, 1]) poe(G.bolinha, mul(M, T(a * .72, .5, b * .72), S(.09)), OURO); },   // alto-falante de porta-malas
+      caixa(M, c, e) { poe(G.cilindro, mul(M, T(0, .22, 0), S(.98, .4, .98)), CROMO); poe(G.cilindro, mul(M, T(0, .42, 0), S(.84, .05, .84)), PRETO); poe(aro, mul(M, T(0, .42, 0), RX(PI / 2), S(.9)), c.nota); for (let k = 0; k < 9; k++) poe(bloco, mul(M, RY(-2.2 + k * .55), T(0, .47, -.66), S(.06, .03, k % 2 ? .12 : .22)), k > 6 ? lanterna : BRANCO); poe(bloco, mul(M, RY(-1.6 + 3.2 * e.bat), T(0, .52, -.28), S(.09, .05, .66)), c.luz); poe(G.bola, mul(M, T(0, .52, 0), S(.17, .12, .17)), c.nota); },   // conta-giros
+      prato(M, c, e) { poe(X.prato, mul(M, T(0, .36, 0), S(1, 1.6, 1)), CROMO); for (let k = 0; k < 8; k++) poe(X.gota, mul(M, RY(k * PI / 4 + e.giro * 1.5), T(0, .42, .55), RX(PI / 2), S(.15, .24, .08)), c.nota); poe(G.estrela, mul(M, T(0, .66, 0), RX(-PI / 2), RZ(e.giro), S(.3)), c.luz); poe(aro, mul(M, T(0, .3, 0), RX(PI / 2), S(.98)), OURO); },   // calota
+      melodia(M, c, e) { poe(G.cilindro, mul(M, T(0, .1, 0), S(.9, .18, .9)), c.fosco); poe(aro, mul(M, T(0, .2, 0), RX(PI / 2), S(.78)), CROMO); poe(X.gota, mul(M, T(0, .85, 0), RY(e.giro), S(.72, .74, .72)), c.nota); poe(X.gota, mul(M, T(.14, .8, .3), S(.34, .42, .34)), c.luz); for (let k = 0; k < 4; k++) poe(G.bolinha, mul(M, RY(e.giro * 2 + k * PI / 2), T(0, .34, .72), S(.1)), c.luz); },   // gota de gasolina
+      ouro(M, c, e) { poe(mole, mul(M, T(0, .3, 0), S(1.5, .56, 1.5)), OURO); poe(G.cilindro, mul(M, T(0, .66, 0), S(.5, .2, .5)), c.nota); poe(X.raio, mul(M, T(0, .72, .1), RX(-PI / 2 + .3), S(.62, .8, .6)), c.luz); for (const a of [-1, 1]) poe(mole, mul(M, T(a * .78, .3, 0), S(.12, .4, 1)), c.luz); },   // galão de nitro
+    },
+    borda(M, l, k, e) {   // guard-rail: zebra, pneus e cones
+      poe(bloco, mul(M, T(0, .03, 0), S(.36, .1, .78)), k % 2 ? zebra[0] : zebra[1]);
+      if (k % 4 === 0) { poe(X.dente, mul(M, T(l * .02, .06, 0), S(.13, .42, .13)), lz[1]); poe(G.cilindro, mul(M, T(l * .02, .22, 0), S(.1, .07, .1)), BRANCO); } else if (k % 4 === 2) pneu(mul(M, T(0, .18, 0), RX(PI / 2)), .2);
+      else { poe(G.cilindro, mul(M, T(0, .16, 0), S(.035, .3, .035)), CROMO); poe(G.bola, mul(M, T(0, .36, 0), S(.075 + .02 * e.bat)), (k + floor(e.fase)) % 3 === 0 ? lz[l < 0 ? 0 : 3] : farol); }
+    },
+    elenco: [bomba, dancarina, carro, mecanico, som, vira, piloto, dancarina, tambor],
+    multidao: (M, v, l, e) => gente(M, v, l, e, { roupas, calcas, extras: ['bastao', 'chapeu', 'bastao', 'placa'] }),
+    marcos: [
+      (M, v, l, e) => {   // coqueiro
+        const h = 3 + (v % 4) * .5; let p = [0, 0, 0]; for (let k = 0; k < 7; k++) { const q = [p[0] - l * .045 * k, p[1] + h / 7, 0]; poe(X.membroLonge, mul(M, osso(q, p), S(.17 - .012 * k, h / 34, .17 - .012 * k)), tronco); p = q; }
+        for (let k = 0; k < 8; k++) { const F = mul(M, T(...p), RY(k * .79 + v), RZ(-.1 - .14 * vai(e))); for (let j = 0; j < 4; j++) poe(G.bola, mul(F, T(.3 + j * .36, -.09 * j * j, 0), RZ(-.25 * j), S(.27, .035, .2 - .035 * j)), folha[(k + j) % 2]); }
+        for (let k = 0; k < 4; k++) poe(G.bola, mul(M, T(p[0] + cos(k * 1.6) * .17, p[1] - .16, sin(k * 1.6) * .17), S(.13)), tronco);
+        for (let k = 0; k < 9; k++) poe(G.bolinha, mul(M, T(p[0] * k / 9 + .19 * cos(k * 1.2), .4 + k * h / 10, .19 * sin(k * 1.2)), S(.05)), lz[(k + floor(e.fase)) % 4]);
+      },
+      (M, v, l, e) => {   // letreiro de preços com lâmpadas
+        const h = 4 + (v % 3) * .5; for (const s of [-1, 1]) poe(bloco, mul(M, T(s * .5, h * .3, 0), S(.14, h * .6, .14)), CROMO); poe(mole, mul(M, T(0, h * .76, 0), S(1.7, h * .46, .3)), lata[v % 6]); poe(mole, mul(M, T(0, h * .76, .1), S(1.5, h * .41, .16)), PRETO);
+        for (let k = 0; k < 4; k++) { poe(bloco, mul(M, T(-.4, h * (.61 + .1 * k), .2), S(.44, .2, .03)), lz[k]); for (let j = 0; j < 3; j++) poe(bloco, mul(M, T(.12 + j * .22, h * (.61 + .1 * k), .2), S(.15, .24, .03)), (k + j + floor(e.fase)) % 5 ? janela : BRANCO); }
+        for (let k = 0; k < 10; k++) poe(G.bolinha, mul(M, T(-.81 + k * .18, h * .995, .16), S(.055)), (k + floor(e.fase * 2)) % 2 ? farol : lz[v % 4]); poe(G.estrela, mul(M, T(0, h + .42, 0), RY(e.t * 1.5 + v), S(.4 + .1 * e.bat)), lz[1]);
+      },
+      (M, v, l, e) => {   // loja de conveniência com toldo
+        poe(bloco, mul(M, T(0, 1, 0), S(2.2, 2, 1.6)), parede); poe(mole, mul(M, T(0, 2.1, .05), S(2.5, .3, 1.9)), lata[v % 6]); poe(bloco, mul(M, T(-.3, .85, .82), S(1.2, .9, .03)), janela); for (let k = 0; k < 5; k++) for (let j = 0; j < 2; j++) poe(G.cilindro, mul(M, T(-.75 + k * .22, .6 + j * .42, .87), S(.055, .24, .055)), lz[(k + j) % 4]); poe(bloco, mul(M, T(.72, .75, .82), S(.5, 1.45, .04)), vidro);
+        for (let k = 0; k < 7; k++) poe(mole, mul(M, T(-1.05 + k * .35, 1.72, 1.05), RX(.6), S(.34, .06, .6)), k % 2 ? BRANCO : lz[0]); poe(X.gota, mul(M, T(0, 2.9 + .1 * e.bat, 0), RY(e.t), S(.42)), lz[(v + 1) % 4]); for (let k = 0; k < 6; k++) poe(bloco, mul(M, T(-.6 + k * .24, 2.12, 1.01), S(.14, .16 + .06 * ((k * 7) % 3), .04)), farol);
+      },
+      (M, v, l, e) => {   // outdoor de alto-falantes
+        const h = 3.4; for (const s of [-1, 1]) poe(G.cilindro, mul(M, T(s * .7, h / 2, 0), S(.09, h, .09)), CROMO); for (let k = 0; k < 6; k++) palito(M, [-.7, k * .55, 0], [.7, k * .55 + .5, 0], .04, CROMO, false);
+        for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) { const B = mul(M, T((k - 1) * .72, h + .3 + j * .72, 0)); poe(mole, mul(B, S(.7, .7, .5)), borracha); poe(G.bola, mul(B, T(0, 0, .24), S(.2 + .06 * e.bat, .2 + .06 * e.bat, .1)), lz[(k + j + floor(e.fase)) % 4]); poe(aro, mul(B, T(0, 0, .26), S(.27)), CROMO); }
+      }],
+    portal(M, e) {   // pórtico de largada com semáforo, treliça e bandeirinhas
+      for (const s of [-1, 1]) { for (const x of [-.13, .13]) poe(G.cilindro, mul(M, T(s * 2.62 + x, 1.6, 0), S(.05, 3.2, .05)), CROMO); for (let k = 0; k < 7; k++) palito(M, [s * 2.62 - .13, k * .45, 0], [s * 2.62 + .13, k * .45 + .4, 0], .028, CROMO, false); for (let k = 0; k < 3; k++) pneu(mul(M, T(s * 2.66, .15 + k * .27, .2), RX(PI / 2)), .45, lata[0]); }
+      poe(mole, mul(M, T(0, 3.2, 0), S(5.6, .3, .2)), PRETO); for (let k = 0; k < 20; k++) for (let j = 0; j < 2; j++) poe(bloco, mul(M, T(-2.47 + k * .26, 3.4 + j * .08, 0), S(.26, .08, .08)), (k + j) % 2 ? BRANCO : PRETO);
+      const n = floor(e.fase) % 4; for (let k = 0; k < 4; k++) { poe(G.cilindro, mul(M, T((k - 1.5) * .6, 3.19, .12), RX(PI / 2), S(.14, .08, .14)), CROMO); poe(G.bola, mul(M, T((k - 1.5) * .6, 3.19, .16), S(.11, .11, .06)), k <= n ? lz[n === 3 ? 2 : 0] : vidro); }
+    },
+    voadores: [
+      (M, n, e) => { poe(X.gota, mul(M, RZ(.2 * sin(e.t * 3 + n)), S(.24 + .03 * e.bat)), lz[1]); poe(G.bolinha, mul(M, T(.05, 0, .16), S(.06)), BRANCO); },
+      (M, n, e) => { for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) poe(bloco, mul(M, T(-.3 + a * .12, -.14 + b * .11, sin(e.t * 7 + a) * .07), S(.12, .11, .025)), (a + b) % 2 ? BRANCO : PRETO); poe(G.cilindro, mul(M, T(-.38, -.12, 0), S(.022, .8, .022)), CROMO); },
+      (M, n, e) => pneu(mul(M, RY(e.t * 2 + n), RX(.4)), .32, lata[n % 6]),
+      (M, n, e) => { const a = .6 * sin(e.t * 9 + n); poe(G.bola, mul(M, S(.09, .08, .24)), BRANCO); for (const s of [-1, 1]) poe(X.asa, mul(M, RY(s > 0 ? 0 : PI), RZ(a), RX(PI / 2), S(.3, .3, .5)), BRANCO); poe(X.dente, mul(M, T(0, 0, .22), RX(PI / 2), S(.03, .1, .03)), lz[1]); }],   // gaivota
     horizonte(M, e) {
-      poe(G.bola, mul(M, T(0, 2.4, -3), S(5 + .18 * e.bat, 5 + .18 * e.bat, .5)), sol);
-      for (let k = 0; k < 5; k++) poe(bloco, mul(M, T(0, 1.2 + k * .75, -2.3), S(11, .2 - .03 * k, .2)), corte);
-      for (let k = -9; k <= 9; k++) if (Math.abs(k) > 2) { const h = .8 + ((k * k * 5) % 9) / 3.4; poe(bloco, mul(M, T(k * .9, h / 2, .4), S(.72, h, .5)), cidade); for (let j = 1; j < h / .45; j++) if ((j + k + 20) % 3) poe(bloco, mul(M, T(k * .9, j * .45, .66), S(.4, .1, .03)), janela); }
-      // tanque gigante no fim da avenida: enche conforme a música avança
-      const nivel = Math.min(1, e.t / D.dur), B = mul(M, T(0, 0, 2));
-      poe(mole, mul(B, T(0, 1.75, 0), S(2.5, 3.5, .7)), lata[0]); poe(mole, mul(B, T(0, 3.65, 0), S(2.8, .4, .8)), cromo);
-      poe(mole, mul(B, T(0, 1.8, .36), S(1.5, 2.6, .08)), preto);
-      for (let k = 0; k < 10; k++) if (k < 1 + nivel * 9) poe(bloco, mul(B, T(0, .7 + k * .245, .43), S(1.2, .18, .04)), luz[k < 4 ? 0 : k < 7 ? 1 : 2]);
-      poe(G.estrela, mul(B, T(0, 4.3 + .15 * e.bat, 0), RY(e.t), S(.45 + .3 * e.ouroK)), luz[1]);
-      for (const s of [-1, 1]) { for (let k = 0; k <= 12; k++) { const u = k / 12; poe(G.bolinha, mul(B, T(s * (1.3 + .8 * Math.sin(u * Math.PI)), .8 + 2 * u - .9 * Math.sin(u * Math.PI), .2), S(.13)), preto); }
-        poe(bloco, mul(B, T(s * 1.45, 2.85, .2), RZ(-s * .6), S(.3, .75, .25)), cromo); }
+      poe(G.bola, mul(M, T(0, 3, -6), S(4.6 + .2 * e.bat, 4.6 + .2 * e.bat, .4)), sol); for (let k = 0; k < 6; k++) poe(bloco, mul(M, T(0, 1.2 + k * .72, -5.4), S(10, .24 - .035 * k, .1)), corte);
+      const nivel = Math.min(1, e.t / e.dur), B = mul(M, T(0, 0, 2), S(1.12));   // tanque gigante que enche conforme a música avança
+      poe(mole, mul(B, T(0, .2, 0), S(3.4, .5, 1.3)), concreto); poe(mole, mul(B, T(0, 1.85, 0), S(2.5, 3.5, .8)), lata[0]); poe(mole, mul(B, T(0, 3.7, 0), S(2.9, .42, .95)), CROMO); poe(mole, mul(B, T(0, 1.9, .4), S(1.6, 2.7, .08)), PRETO); poe(mole, mul(B, T(0, 4.15, 0), S(1.9, .5, .4)), lz[1]);
+      for (let k = 0; k < 11; k++) if (k < 1 + nivel * 10) poe(bloco, mul(B, T(0, .75 + k * .235, .47), S(1.3, .17, .04)), lz[k < 4 ? 0 : k < 8 ? 1 : 2]);
+      poe(G.estrela, mul(B, T(0, 4.9 + .15 * e.bat, 0), RY(e.t), S(.45 + .3 * e.ouroK)), lz[1]); for (let k = 0; k < 12; k++) poe(G.bolinha, mul(B, T(-1.32 + k * .24, 3.72, .5), S(.07)), (k + floor(e.fase * 2)) % 2 ? farol : lz[0]);
+      for (const s of [-1, 1]) { for (let k = 0; k <= 16; k++) { const u = k / 16; poe(G.bolinha, mul(B, T(s * (1.35 + .85 * sin(u * PI)), .8 + 2 * u - .9 * sin(u * PI), .2), S(.13)), borracha); } poe(mole, mul(B, T(s * 1.5, 2.95, .2), RZ(-s * (.6 + .2 * vai(e))), S(.32, .8, .28)), CROMO); }
+      for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const h = 2.4 + ((k * 7) % 3); poe(bloco, mul(M, T(s * (3.4 + k * 1.7), h / 2, 0), S(1.5, h, 1)), parede); for (let j = 0; j < 4; j++) for (let q = 0; q < 3; q++) if ((j * 3 + q + k) % 4) poe(bloco, mul(M, T(s * (3.4 + k * 1.7) + (q - 1) * .42, .5 + j * h / 5, .52), S(.24, .28, .03)), janela); }
     },
-    // dedão com luva de piloto sem ponta: couro preto, listra colorida, anel e corrente de ouro
-    mao({ lado, base, junta: j, ponta, largo, desce, P }) {
-      const seg = (A, B, malha, L, mt, gr = 1) => poe(malha, mul(osso(A, B), S(gr, Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) / L, gr)), mt);
-      const cor = lado < 0 ? 0 : 3, meio = j.map((v, i) => v + (ponta[i] - v) * .42);
-      poe(G.bola, mul(T(base[0] + lado * .3, base[1] - .12, base[2] + .3), RY(lado * .65), S(.66, .46, .9)), couro);
-      for (let k = 0; k < 3; k++) { const Q = mul(T(base[0] + lado * (.62 - .03 * k), base[1] - .3 - .1 * k, base[2] - .1 + .42 * k), RY(lado * .4)); poe(G.bola, mul(Q, S(.42, .2, .2)), couro); poe(G.bola, mul(Q, T(-lado * .36, 0, 0), S(.14, .15, .16)), pele); }
-      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; poe(G.bolinha, mul(T(base[0] + lado * .42, base[1] - .14, base[2] + .62), RY(lado * .65), T(Math.cos(a) * .6, Math.sin(a) * .45, 0), S(.085)), ouro); }
-      seg(base, j, P.osso1, 1.35, couro); seg(base.map((v, i) => v + [0, .13, 0][i]), j.map((v, i) => v + [0, .2, 0][i]), P.osso2, 1, luz[cor], .28);
-      poe(G.bola, mul(T(...j), S(.37)), couro); poe(G.bola, mul(T(j[0], j[1] + .3, j[2]), S(.12, .08, .12)), cromo);
-      seg(j, meio, P.osso2, 1, couro, 1.04); seg(meio, ponta, P.osso2, 1, pele, .92);
-      poe(aro, mul(T(...meio), osso(j, ponta), RX(Math.PI / 2), S(.31)), ouro);
-      const M = mul(T(ponta[0], ponta[1] - .03, ponta[2]), RY(lado * .55 * (1 - .7 * largo)));
-      poe(G.bola, mul(M, S(.28 + .46 * largo, .23 - .03 * desce, .34)), pele);
-      poe(G.bola, mul(M, T(0, .17, -.06), S(.17 + .3 * largo, .07, .2)), unha);
-    },
+    mao: a => dedao('humano', a, {   // mão de piloto: pele de verdade, unha pintada, luva de couro cortada, anel e corrente de ouro
+      pele: pele, unha: a.lado < 0 ? unhas[0] : unhas[1], manga: luva, punho: OURO, mangaAte: .43, anel: OURO, pedraAnel: lz[a.lado < 0 ? 0 : 3],
+      enfeite: (t, l) => { for (let k = 0; k < 22; k++) poe(G.bolinha, mul(t.pele(.26, k * .2856, 1.24), S(.075, .05, .075)), OURO); for (let k = 0; k < 5; k++) poe(G.bolinha, mul(t.pele(.31 + k * .022, .55 * (k % 2 ? 1 : -1), 1.27), S(.035)), CROMO); },
+    }),
   };
 };

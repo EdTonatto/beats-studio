@@ -32,7 +32,14 @@ else:
 sem_comentario = re.sub(r"//[^\n]*|/\*.*?\*/", "", codigo, flags=re.S)
 tem = lambda k: re.search(rf"\b{k}\s*[:(=,}}]", sem_comentario)
 if "TEMAS_FAIXAS" in codigo:
-    falta = [k for k in ("atos", "lateral", "marco", "portal", "voador", "horizonte", "mao") if not tem(k)]
+    falta = [k for k in ("atos", "elenco", "marcos", "portal", "voadores", "horizonte", "mao", "borda", "notas", "pintaPista", "pintaChao", "pintaCeu") if not tem(k)]
+    if not falta:   # abre o tema de verdade e conta as peças, os botões por som e as superfícies com textura
+        sys.path.insert(0, str(raiz / "localworker"))
+        try:
+            from faixas import conferir
+            falta = conferir(nome, codigo)
+        except ImportError:
+            print("Aviso: sem o Playwright instalado, conferi só os nomes das peças.")
 elif "TEMAS_ANEIS" in codigo:
     falta = [k for k in ("cenario", "moldura") if not tem(k)]
 elif "TEMAS_SETAS" in codigo:

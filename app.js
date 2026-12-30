@@ -29,10 +29,10 @@ const faixas = () => $('modo').value === 'faixas';
 
 // Modo 4 faixas (dois dedões): mesmo faixas.js e mesmos temas do gerador em Python.
 async function criarFaixas(tema, codigoTema, mapa, opcoes) {
-  const [motor, palco] = await Promise.all([texto('faixas.js'), texto('palco3d.js')]);
+  const [motor, palco, kit] = await Promise.all([texto('faixas.js'), texto('palco3d.js'), texto('kitfaixas.js')]);
   const canvas = document.createElement('canvas');
   const n = JSON.stringify(tema);
-  return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_FAIXAS={};\n${palco}\n${codigoTema}\n${motor}\n
+  return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_FAIXAS={};\n${palco}\n${kit}\n${codigoTema}\n${motor}\n
     if(!TEMAS_FAIXAS[${n}])throw new Error('Esse arquivo não define o tema de 4 faixas '+${n});
     const D=planejarFaixas(mapa,opcoes), m=motorFaixas(canvas,D,TEMAS_FAIXAS[${n}]);
     return {canvas,D,desenhar:m.desenhar,capa:m.capa};`)(mapa, opcoes, canvas);

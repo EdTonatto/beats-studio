@@ -1,67 +1,85 @@
-// Cidade neon em 3D: prédios de luz, robôs torcendo, arcos sobre a pista, um sol digital no horizonte e duas mãos de robô.
+// Cidade Neon: avenida molhada numa metrópole de androides. Pista de circuitos, piso de placas metálicas, androides, gente ciborgue,
+// drones-aranha, alienígenas, cabeças de TV, fliperamas, trem suspenso, hologramas e duas mãos mecânicas.
 TEMAS_FAIXAS.neon = K => {
-  const { mat, poe, mul, T, S, RX, RY, RZ, G, caixa, rosca, torno, barra, osso, ap } = K;
-  const bloco = caixa(1, 1, 1, .1), aro = rosca(1, .045, 64, 8);
-  const cores = ['#ff3d8a', '#ffb02e', '#2ee6a6', '#2fa8ff'];
-  const luz = cores.map(c => mat(c, { brilho: 1.5, sombra: false })), corpo = ['#2a2456', '#3a1d52', '#14385c'].map(c => mat(c, { metal: .5, ro: .3, borda: .8 }));
-  const casca = mat('#e8ecf8', { metal: .55, ro: .22, borda: .7 }), pele = mat('#7d88ad', { metal: .65, ro: .36, borda: .45 }), junta = mat('#23202f', { metal: .7, ro: .35, borda: .5 }), visor = mat('#0b0b18', { ro: .08 }), olho = mat('#7ff6ff', { brilho: 1.8 }), solM = mat('#ff5fa8', { brilho: 1.15, sombra: false }), faixaSol = mat('#1a0530', { ro: 1, borda: 0, sombra: false });
+  const { mat, m, luz, esc, poe, mul, T, S, RX, RY, RZ, G, X, osso, palito, gente, criatura, dedao, P, rnd, textura, PRETO, BRANCO, CROMO } = K;
+  const { sin, cos, abs, floor, PI } = Math, vai = e => sin(e.fase * PI), festa = e => e.go < 1.3;
+  const cores = ['#ff3d8a', '#ffb02e', '#2ee6a6', '#2fa8ff'], lz = cores.map(c => luz(c)), { bloco, mole, aro, aroFino } = X, plano = G.plano;
   const atos = [
-    { ceu: '#5a3a9a', topo: '#3a1470', nevoa: '#180a36', chao: '#140a24', luz: '#ff5fd0' },
-    { ceu: '#1f7a9a', topo: '#06506a', nevoa: '#04202e', chao: '#04161a', luz: '#3ff0ff' },
-    { ceu: '#a0402a', topo: '#7a1c10', nevoa: '#2e0a08', chao: '#200806', luz: '#ff9a3c' },
-    { ceu: '#2a8a4a', topo: '#0a5a2a', nevoa: '#04230f', chao: '#041608', luz: '#7dff8a' },
-    { ceu: '#8a2a8a', topo: '#66105a', nevoa: '#2a0428', chao: '#1a041a', luz: '#ff4fa0' }];
-  function robo(M, v, l, e) {
-    const pula = Math.abs(Math.sin(e.fase * Math.PI)) * .18, B = mul(M, T(0, pula, 0), RY(-l * .45), RZ(.08 * Math.sin(e.fase * Math.PI + v))), c = corpo[v % 3];
-    for (const s of [-1, 1]) { poe(G.cilindro, mul(B, T(s * .14, .2, 0), S(.09, .4, .09)), junta); poe(bloco, mul(B, T(s * .14, .03, .05), S(.2, .1, .3)), casca); }
-    poe(bloco, mul(B, T(0, .68, 0), S(.58, .6, .38)), c); poe(G.bola, mul(B, T(0, .72, .19), S(.09, .09, .05)), luz[v % 4]);
-    poe(bloco, mul(B, T(0, 1.22, 0), S(.6, .42, .42)), casca); poe(bloco, mul(B, T(0, 1.23, .2), S(.48, .24, .06)), visor);
-    for (const s of [-1, 1]) { poe(G.bolinha, mul(B, T(s * .11, 1.24, .235), S(.05, .05 + .02 * e.bat, .025)), olho);
-      const a = s * (e.go < 1 || (v % 2 && Math.floor(e.fase) % 2) ? 2.6 : .7 + .4 * Math.sin(e.fase * Math.PI)), O = [s * .36, .92, 0], Q = [s * .36 + Math.sin(a) * .42, .92 - Math.cos(a) * .42, .08];
-      poe(G.cilindro, mul(B, osso(O, Q), T(0, -.21, 0), S(.065, .42, .065)), junta); poe(G.bola, mul(B, T(...Q), S(.11)), casca); }
-    poe(G.cilindro, mul(B, T(0, 1.52, 0), S(.018, .2, .018)), junta); poe(G.bolinha, mul(B, T(0, 1.66, 0), S(.07)), luz[(v + 1) % 4]);
+    { ceu: '#6a3ac0', topo: '#1c0a5a', nevoa: '#1a0c3a', chao: '#161028', luz: '#ff5fd0' },
+    { ceu: '#1f8ab0', topo: '#04304e', nevoa: '#06283a', chao: '#081a24', luz: '#3ff0ff' },
+    { ceu: '#c0502a', topo: '#4a0c2a', nevoa: '#340e14', chao: '#240a0c', luz: '#ff9a3c' },
+    { ceu: '#2a9a5a', topo: '#04402c', nevoa: '#062a1a', chao: '#081c10', luz: '#7dff8a' },
+    { ceu: '#a02a90', topo: '#3a0a5a', nevoa: '#2c0830', chao: '#1c081e', luz: '#ff4fa0' }];
+  const casca = ['#cfd6e8', '#5b4bd0', '#d0457a', '#2a9ab8', '#d89a2a'].map((c, i) => mat(c, { metal: .5, ro: .28, borda: .7, grao: 'painel', esc: 6, cor2: cores[i % 4] })), junta = mat('#2a2636', { metal: .75, ro: .35, borda: .6, grao: 'escovado' }), visor = mat('#080a16', { ro: .05, borda: .8 });
+  const torre = ['#2a2456', '#3a1d52', '#14385c', '#1f2c3c'].map((c, i) => mat(c, { metal: .4, ro: .4, borda: .5, grao: 'painel', esc: 2.2, cor2: cores[(i * 3) % 4] })), sucata = mat('#5a4a48', { metal: .6, ro: .5, grao: 'ferrugem', cor2: '#b0501c' }), cabo = mat('#15131c', { ro: .6, grao: 'couro' });
+  const roupas = [m('#2c2a3e', { grao: 'couro', ro: .3 }), m('#e83d8a', { grao: 'purpurina', cor2: '#ffd0f0' }), m('#1a2a4a', { grao: 'painel', esc: 12, cor2: '#2fd8ff' }), m('#d8dcf0', { grao: 'listras', cor2: '#5b3ad0' }), m('#20b890', { grao: 'escama', esc: 14, cor2: '#0a4a4a' })], calcas = [m('#17151f', { grao: 'couro', ro: .3 }), m('#38405e', { grao: 'tecido' }), m('#5b2a8a', { grao: 'xadrez', cor2: '#17151f', esc: 8 })];
+  const gosma = ['#6ad04a', '#b04ae0', '#ff7a3a'].map(c => mat(c, { ro: .25, pele: .5, borda: .7, grao: 'manchas', cor2: esc(c, .4), esc: 5 })), holo = cores.map(c => mat(c, { brilho: .9, alfa: .45, sombra: false, borda: 1 }));
+
+  const disco = mat('#20183a', { metal: .7, ro: .12, borda: 1, grao: 'purpurina', cor2: '#9fe8ff' }), nucleo = mat('#ff5fa8', { brilho: .45, sombra: false, grao: 'lava', esc: 1.6, cor2: '#ffd23c' }), braco = ['#8a4a78', '#3f6a9c'].map((c, i) => mat(c, { metal: .6, ro: .32, borda: .55, grao: 'painel', esc: 3.6, cor2: cores[i * 3], forca: .7 }));
+  function androide(M, v, l, e) {
+    const f = vai(e), b = abs(f), B = mul(M, T(0, b * (festa(e) ? .34 : .16), 0), RY(-l * .45), RZ(.08 * f), S(.98)), c = casca[v % 5], tipo = v % 3;
+    for (const s of [-1, 1]) { const q = [s * .17, .62, 0], j = [s * .2, .36, .08 * b], p = [s * .19, .08, 0]; palito(B, q, j, .07, junta); palito(B, j, p, .1, c); poe(G.bolinha, mul(B, T(...j), S(.1)), CROMO); poe(mole, mul(B, T(p[0], .05, .06), S(.2, .11, .34)), c); poe(bloco, mul(B, T(p[0], .03, .06), S(.21, .03, .35)), lz[v % 4]); }
+    poe(mole, mul(B, T(0, .92, 0), S(.62, .56, .4)), c); poe(G.cilindro, mul(B, T(0, .62, 0), S(.17, .16, .15)), junta); poe(G.cilindro, mul(B, T(0, .95, .19), RX(PI / 2), S(.13, .06, .13)), CROMO); poe(G.bola, mul(B, T(0, .95, .215), S(.09 + .02 * e.bat, .09 + .02 * e.bat, .04)), lz[v % 4]); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) poe(bloco, mul(B, T(s * .21, .8 + k * .09, .2), S(.12, .03, .02)), k <= floor(e.bat * 3) ? lz[(v + 1) % 4] : junta);
+    const H = mul(B, T(0, 1.42, 0), RY(.25 * sin(e.fase * PI / 2)), RZ(-.12 * f)); poe(G.cilindro, mul(B, T(0, 1.22, 0), S(.09, .12, .09)), junta);
+    if (tipo === 0) { poe(mole, mul(H, S(.56, .4, .42)), c); poe(mole, mul(H, T(0, .01, .18), S(.46, .24, .1)), visor); for (const s of [-1, 1]) poe(X.cristal, mul(H, T(s * .11, .01, .24), S(.06, .05 + .03 * e.bat, .02)), lz[2]); }
+    else if (tipo === 1) { poe(G.bola, mul(H, S(.29, .27, .27)), c); poe(G.bola, mul(H, T(0, .02, .16), S(.17)), CROMO); poe(G.bola, mul(H, T(.02 * f, .02, .26), S(.09)), lz[0]); poe(G.bolinha, mul(H, T(.02 * f, .02, .34), S(.035)), PRETO); }
+    else { poe(mole, mul(H, S(.62, .46, .36)), sucata); poe(bloco, mul(H, T(-.05, .01, .18), S(.42, .32, .03)), telas[floor(e.fase / 2 + v) % 3]); for (let k = 0; k < 3; k++) poe(G.bolinha, mul(H, T(.24, .1 - k * .09, .19), S(.025)), lz[k]); }
+    for (const s of [-1, 1]) { palito(H, [s * .12, .18, 0], [s * (.2 + .04 * f), .42, 0], .018, CROMO, false); poe(G.bolinha, mul(H, T(s * (.2 + .04 * f), .44, 0), S(.05 + .02 * e.bat)), lz[(v + 2) % 4]); poe(G.cilindro, mul(H, T(s * .3, 0, 0), RZ(PI / 2), S(.09, .08, .09)), junta);
+      const a = festa(e) ? 2.7 : [1.1 + .8 * f * s, 2.2 + .4 * f, .7 + 1.4 * b][v % 3], O = [s * .4, 1.1, 0], C = [O[0] + s * sin(a) * .28, O[1] - cos(a) * .28, .08], Q = [C[0] + s * sin(a + .6) * .27, C[1] - cos(a + .6) * .27, .16]; poe(G.bola, mul(B, T(...O), S(.14)), c); palito(B, O, C, .06, junta); poe(G.bolinha, mul(B, T(...C), S(.085)), CROMO); palito(B, C, Q, .09, c); for (const d of [-1, 0, 1]) palito(B, Q, [Q[0] + d * .05 + s * sin(a + .6) * .12, Q[1] - cos(a + .6) * .13, Q[2] + .03], .025, junta, false); }
+  }
+  const telas = ['^ ^', '♥', 'O O'].map((s, i) => mat('#ffffff', { ro: .2, brilho: .25, tex: textura(128, 96, (x, w, h) => { P.base(x, w, h, ['#06323a', '#3a0630', '#2a2a06'][i]); for (let y = 0; y < h; y += 5) { x.fillStyle = '#00000055'; x.fillRect(0, y, w, 2); } P.escrever(x, s, w / 2, h / 2, 62, ['#7ff6ff', '#ff7ac0', '#ffe27a'][i]); }) }));
+  const ciborgue = (M, v, l, e) => gente(M, v, l, e, { roupas, calcas, cabelos: ['#ff3d8a', '#2fd8ff', '#b06aff', '#e8e8ff', '#17151f', '#8aff5a'], estilos: [0, 1, 2, 3, 6], extras: ['oculos', 'fone', 'bastao', 'celular'], lente: lz[v % 4], enfeite: (J, _, v, e) => { if (!J.perto) return; if (v % 2) poe(bloco, mul(J.cabeca, T(.12, .2, .165), RY(.5), S(.08, .1, .03)), CROMO); poe(G.bolinha, mul(J.cabeca, T(-.09, .1, .17), S(.018)), lz[0]); for (const s of [-1, 1]) poe(bloco, mul(J.tronco, T(s * .16, .42, .12), S(.025, .36, .02)), lz[(v + (s > 0)) % 4]); } });
+  function aranha(M, v, l, e) {   // drone-aranha
+    const f = vai(e), y = .75 + .14 * abs(f), B = mul(M, T(0, y, 0), RY(-l * .5 + .2 * f)); poe(G.bola, mul(B, S(.42, .3, .42)), casca[v % 5]); poe(aro, mul(B, RX(PI / 2), S(.43)), lz[v % 4]); poe(G.bola, mul(B, T(0, .03, .3), S(.2)), visor); poe(G.bola, mul(B, T(.03 * f, .03, .44), S(.09 + .02 * e.bat)), lz[(v + 1) % 4]); for (const s of [-1, 1]) for (let k = 0; k < 2; k++) poe(G.bolinha, mul(B, T(s * (.17 + k * .07), .14 - k * .05, .33 - k * .06), S(.045)), lz[(v + 2) % 4]);
+    for (let k = 0; k < 6; k++) { const a = (k + .5) * PI / 3, u = .07 * sin(e.fase * PI * 2 + k * 2), A = [sin(a) * .36, y, cos(a) * .36], J = [sin(a) * .72, y + .32 + u, cos(a) * .72], Q = [sin(a) * .95, .03 + Math.max(0, u), cos(a) * .95]; palito(M, A, J, .055, junta, e.perto); poe(G.bolinha, mul(M, T(...J), S(.075)), CROMO); palito(M, J, Q, .045, casca[v % 5], e.perto); }
+  }
+  const alien = (M, v, l, e) => criatura(M, v, l, e, { pele: gosma[v % 3], barriga: gosma[(v + 1) % 3], olho: lz[v % 4], chifres: 'antena', bracos: v % 2 ? 'tentaculo' : 'braco', olhos: 1 + v % 3 });
+  function fliperama(M, v, l, e) {   // máquina de fliperama com jogador
+    const B = mul(M, RY(-l * .55)), c = casca[v % 5]; poe(mole, mul(B, T(0, .75, -.1), S(.74, 1.5, .6)), torre[v % 4]); poe(mole, mul(B, T(0, 1.55, .02), S(.8, .24, .5)), lz[v % 4]); poe(bloco, mul(B, T(0, 1.13, .2), RX(-.25), S(.6, .52, .04)), telas[floor(e.fase / 2) % 3]); poe(mole, mul(B, T(0, .78, .3), RX(.3), S(.74, .1, .42)), c);
+    poe(G.cilindro, mul(B, T(-.18, .88, .34), RZ(.3 * vai(e)), S(.02, .14, .02)), CROMO); poe(G.bolinha, mul(B, T(-.18 - .03 * vai(e), .97, .34), S(.055)), lz[0]); for (let k = 0; k < 4; k++) poe(G.cilindro, mul(B, T(.06 + .09 * (k % 2), .85, .28 + .1 * (k >> 1)), S(.035, .04, .035)), lz[k]); for (const s of [-1, 1]) poe(bloco, mul(B, T(s * .39, .8, -.05), S(.02, 1.3, .05)), lz[(v + 1) % 4]); poe(mole, mul(B, T(0, .35, .22), S(.4, .3, .03)), visor); poe(bloco, mul(B, T(.05, .4, .24), S(.03, .12, .02)), lz[1]);
+  }
+  function caixaSom(M, v, l, e) { const B = mul(M, RY(-l * .4)); for (let k = 0; k < 3; k++) { const y = .33 + k * .6, r = .36 - k * .05; poe(X.octo, mul(B, T(0, y, 0), RX(PI / 2), S(r * 1.35, .5, r * 1.35)), torre[(v + k) % 4]); poe(aro, mul(B, T(0, y, .26), S(r + .03 * e.bat)), lz[(v + k) % 4]); poe(G.bola, mul(B, T(0, y, .2 + .06 * e.bat), S(r * .75, r * .75, .12)), junta); poe(G.bola, mul(B, T(0, y, .32 + .06 * e.bat), S(r * .3, r * .3, .06)), lz[(v + k + 1) % 4]); } poe(X.raio, mul(B, T(0, 2.05 + .1 * e.bat, 0), RY(e.t * 2), S(.24, .3, .4)), lz[1]); }
+  function holograma(M, v, l, e) {   // dançarina de luz sobre um projetor
+    poe(X.octo, mul(M, T(0, .12, 0), S(.5, .24, .5)), junta); poe(aro, mul(M, T(0, .25, 0), RX(PI / 2), S(.38)), lz[v % 4]); for (let k = 0; k < 3; k++) poe(aroFino, mul(M, T(0, .3 + ((e.t * .8 + k / 3) % 1) * 1.6, 0), RX(PI / 2), S(.42)), lz[v % 4]); const h = holo[v % 4]; gente(mul(M, T(0, .28, 0)), v, l, { ...e, perto: false }, { roupas: [h], calcas: [h], saia: 1 });
   }
   return {
-    cores, atos, pista: '#0d0a1e', titulo: 'TWO THUMBS', sub: '4 LANES CHALLENGE',
-    lateral(M, v, l, e) {
-      if (v % 4 === 3) { poe(G.cilindro, mul(M, T(0, .5, 0), S(.3, 1, .3)), corpo[v % 3]); for (let k = 0; k < 3; k++) poe(aro, mul(M, T(0, .3 + k * .3 + .06 * e.bat, 0), RX(Math.PI / 2), S(.34)), luz[(v + k) % 4]); poe(G.bola, mul(M, T(0, 1.2 + .15 * e.bat, 0), S(.2)), luz[v % 4]); }
-      else robo(M, v, l, e);
+    cores, atos, titulo: 'TWO THUMBS', sub: '4 LANES CHALLENGE', elogios: ['PERFECT', 'OVERCLOCK', 'SYNCED', 'ONLINE'], ouroTxt: 'FULL POWER!', tampa: { grao: 'painel', esc: 7 }, ar: { tipo: 'chuva', cor: ['#9fd8ff', '#ff9ad8', '#c8b8ff'], n: 60 },
+    pintaPista(x, w, h) { P.base(x, w, h, '#100e20'); P.manchas(x, w, h, ['#2a2250', '#0a2a3a', '#050410'], 30, .22, .6); P.graos(x, w, h, ['#6a60a0', '#000000'], 9000, 2.4, .35); P.grade(x, w, h, '#322c5a', 8, 8, 3); P.grade(x, w, h, '#06050c', 4, 4, 9);
+      for (let c = 0; c < 4; c++) { x.save(); x.beginPath(); x.rect(c * w / 4 + 14, 0, w / 4 - 28, h); x.clip(); P.circuito(x, w, h, cores[c] + '90', 22, 80 + c * 10); x.restore(); } for (let j = 0; j < 4; j++) for (let c = 0; c < 4; c++) { const X0 = (c + .5) * w / 4, Y0 = (j + .5) * h / 4; if ((j + c) % 2) { x.fillStyle = '#07060e'; x.fillRect(X0 - 46, Y0 - 34, 92, 68); x.strokeStyle = '#4a4480'; x.lineWidth = 3; x.strokeRect(X0 - 46, Y0 - 34, 92, 68); x.fillStyle = '#8a84b8'; for (let k = 0; k < 6; k++) { x.fillRect(X0 - 40 + k * 15, Y0 - 44, 6, 10); x.fillRect(X0 - 40 + k * 15, Y0 + 34, 6, 10); } } } },
+    pintaChao(x, w, h) { P.pedras(x, w, h, ['#26233c', '#1e2036', '#2e2844', '#1a2438'], 4, 4, 60, 10); P.graos(x, w, h, ['#8a80c0', '#000000'], 9000, 2.6, .35); P.manchas(x, w, h, ['#ff3d8a', '#2fa8ff', '#2ee6a6'], 18, .16, .28, 5);   // reflexos do neon no piso molhado
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) for (const [a, b] of [[24, 24], [w / 4 - 24, 24], [24, h / 4 - 24], [w / 4 - 24, h / 4 - 24]]) { x.fillStyle = '#6a648c'; x.beginPath(); x.arc((i + (j % 2) / 2) * w / 4 % w + a, j * h / 4 + b, 6, 0, 7); x.fill(); } P.circuito(x, w, h, '#3ff0ff70', 14, 130); P.rachaduras(x, w, h, '#06050c', 6, 3); },
+    pintaCeu(x, w, h, a, i) { P.degrade(x, w, h, [[0, a.topo], [.6, a.ceu], [.85, a.luz], [1, a.nevoa]]); P.estrelas(x, w, h * .6, 260, '#ffffff', 100 + i); P.nuvens(x, w, h * .8, [a.topo, esc(a.ceu, 1.15), esc(a.luz, .7)], 12, .15, .8, 120 + i * 7, .45); P.astro(x, w * (.24 + .1 * (i % 3)), h * .26, 62, [esc(a.luz, 1.5), a.ceu], a.luz); x.strokeStyle = a.luz; x.lineWidth = 5; x.globalAlpha = .8; x.beginPath(); x.ellipse(w * (.24 + .1 * (i % 3)), h * .26, 112, 24, -.3, 0, 7); x.stroke(); x.globalAlpha = 1;
+      P.predios(x, w, h, esc(a.ceu, .42), ['#ffffff', a.luz, ...cores], .42, 30, 160 + i); P.predios(x, w, h, esc(a.nevoa, .9), [a.luz, ...cores], .62, 48, 190 + i); for (let k = 0; k < 9; k++) { x.strokeStyle = cores[k % 4]; x.lineWidth = 3; x.globalAlpha = .55; x.beginPath(); x.moveTo(w * rnd(k, 61), h * (.35 + .3 * rnd(k, 62))); x.lineTo(w * rnd(k, 61) + 120 + 160 * rnd(k, 63), h * (.35 + .3 * rnd(k, 62)) - 14); x.stroke(); } x.globalAlpha = 1; },
+    notas: {
+      bumbo(M, c, e) { poe(X.octo, mul(M, T(0, .3, 0), S(1, .6, 1)), junta); for (let k = 0; k < 8; k++) poe(mole, mul(M, RY(k * PI / 4), T(0, .32, .9), S(.3, .4, .12)), k % 2 ? c.nota : CROMO); poe(aro, mul(M, T(0, .62, 0), RX(PI / 2), S(.7)), c.nota); poe(aro, mul(M, T(0, .66, 0), RX(PI / 2), S(.45 + .08 * e.bat)), CROMO); poe(G.bola, mul(M, T(0, .62, 0), S(.34 + .06 * e.bat, .28, .34 + .06 * e.bat)), c.luz); },   // reator
+      baixo(M, c, e) { for (let k = 0; k < 4; k++) poe(aro, mul(M, T(0, .12 + k * .17, 0), RX(PI / 2), S(.95 - k * .17 + .05 * sin(e.t * 12 - k), .95 - k * .17 + .05 * sin(e.t * 12 - k), 1.6)), k % 2 ? c.luz : c.nota); poe(G.cilindro, mul(M, T(0, .3, 0), S(.4, .6, .4)), junta); poe(G.bola, mul(M, T(0, .72, 0), S(.24)), c.luz); },   // bobina
+      caixa(M, c, e) { poe(mole, mul(M, T(0, .26, 0), RY(PI / 4), S(1.42, .4, 1.42)), PRETO); for (let q = 0; q < 4; q++) for (let k = -1; k < 2; k++) poe(bloco, mul(M, RY(PI / 4 + q * PI / 2), T(k * .4, .18, .82), S(.14, .1, .34)), CROMO); poe(mole, mul(M, T(0, .5, 0), RY(PI / 4), S(.86, .14, .86)), c.nota); poe(X.raio, mul(M, T(0, .6, 0), RX(-PI / 2), S(.34, .44, .3)), c.luz); },   // chip
+      prato(M, c, e) { poe(G.cilindro, mul(M, T(0, .16, 0), S(.4, .3, .4)), junta); poe(G.cilindro, mul(M, T(0, .36, 0), RX(.14 * sin(e.t * 9)), RZ(.14 * cos(e.t * 9)), S(1, .06, 1)), disco); for (const r of [.4, .65, .9]) poe(aroFino, mul(M, T(0, .4, 0), RX(.14 * sin(e.t * 9)), RZ(.14 * cos(e.t * 9)), RX(PI / 2), S(r)), c.luz); poe(G.cilindro, mul(M, T(0, .42, 0), S(.22, .1, .22)), c.nota); },   // disco holográfico
+      melodia(M, c, e) { poe(X.octo, mul(M, T(0, .12, 0), S(.9, .22, .9)), c.fosco); for (let k = 0; k < 7; k++) { const h = .25 + .75 * abs(sin(e.t * 7 + k * 1.1 + e.i)); poe(mole, mul(M, T((k - 3) * .21, .2 + h / 2, 0), S(.15, h, .3)), k % 2 ? c.luz : c.nota); } poe(aro, mul(M, T(0, .22, 0), RX(PI / 2), S(.86)), CROMO); },   // equalizador
+      ouro(M, c, e) { poe(X.engrenagem, mul(M, T(0, .2, 0), RX(-PI / 2), RZ(e.giro), S(1.1, 1.1, 1.1)), c.nota); poe(G.cilindro, mul(M, T(0, .42, 0), S(.66, .2, .66)), junta); poe(X.cristal, mul(M, T(0, .95, 0), RY(e.giro * 2), S(.5, .52, .5)), c.luz); },
     },
-    marco(M, v, l, e) {
-      const h = 2.2 + (v % 5) * .8, c = corpo[v % 3];
-      poe(bloco, mul(M, T(0, h / 2, 0), S(1.3, h, 1.3)), c);
-      for (let k = 1; k < h / .55; k++) if ((k + v) % 3) poe(bloco, mul(M, T(0, k * .55, .66), S(1, .14, .04)), luz[(v + (k % 2)) % 4]);
-      if (v % 2) { poe(G.cilindro, mul(M, T(0, h + .4, 0), S(.04, .8, .04)), junta); poe(G.bola, mul(M, T(0, h + .85, 0), S(.14 + .08 * e.bat)), luz[v % 4]); }
-      else poe(aro, mul(M, T(0, h + .3, 0), RX(Math.PI / 2), RZ(e.t), S(.7)), luz[(v + 2) % 4]);
-    },
-    portal(M, e) {
-      for (const s of [-1, 1]) { poe(bloco, mul(M, T(s * 2.45, 1.4, 0), S(.22, 2.8, .22)), corpo[0]); poe(bloco, mul(M, T(s * 2.45, 1.4, .12), S(.06, 2.7, .03)), luz[s < 0 ? 0 : 3]); poe(G.bola, mul(M, T(s * 2.45, 2.95, 0), S(.22 + .06 * e.bat)), luz[1]); }
-      poe(bloco, mul(M, T(0, 2.85, 0), S(5.1, .18, .2)), corpo[0]); poe(bloco, mul(M, T(0, 2.85, .11), S(4.6, .05, .03)), luz[2]);
-    },
-    voador(M, n, e) {
-      const gira = mul(M, RY(e.t * (1 + n % 3) + n), RX(e.t * .7 + n));
-      if (n % 3 === 0) poe(G.cubo, mul(gira, S(.34)), luz[n % 4]);
-      else if (n % 3 === 1) { poe(aro, mul(gira, S(.3)), luz[n % 4]); poe(G.bola, mul(M, S(.1)), casca); }
-      else { poe(G.bola, mul(M, S(.34, .14, .34)), casca); poe(G.bola, mul(M, T(0, .1, 0), S(.17)), luz[n % 4]); poe(aro, mul(M, RX(Math.PI / 2), S(.36)), luz[(n + 1) % 4]); }
-    },
+    borda(M, l, k, e) { poe(mole, mul(M, T(0, .05, 0), S(.34, .14, 1.4)), torre[abs(k) % 4]); poe(bloco, mul(M, T(-l * .1, .13, 0), S(.05, .03, 1.2)), (k + floor(e.fase * 2)) % 3 === 0 ? BRANCO : lz[l < 0 ? 0 : 3]);
+      if (k % 3 === 0) { poe(G.cilindro, mul(M, T(l * .04, .25, 0), S(.06, .4, .06)), CROMO); poe(X.cristal, mul(M, T(l * .04, .56, 0), RY(e.t * 2 + k), S(.12, .14 + .03 * e.bat, .12)), lz[abs(k) % 4]); } else if (k % 3 === 1) for (let j = 0; j < 4; j++) poe(bloco, mul(M, T(l * .06, .14 + j * .05, -.3 + j * .2), S(.1, .03, .1)), lz[1]); else palito(M, [l * .08, .12, -.6], [l * .08, .12, .6], .04, cabo, false); },
+    elenco: [androide, ciborgue, aranha, alien, fliperama, androide, ciborgue, caixaSom, holograma],
+    multidao: (M, v, l, e) => v % 3 ? gente(M, v, l, e, { roupas, calcas, cabelos: ['#ff3d8a', '#2fd8ff', '#e8e8ff'], extras: ['bastao', 'oculos'], lente: lz[v % 4] }) : alien(M, v, l, e),
+    marcos: [
+      (M, v, l, e) => { const h = 3.4 + (v % 5) * .7, c = torre[v % 4]; poe(bloco, mul(M, T(0, h / 2, 0), S(1.6, h, 1.4)), c); poe(bloco, mul(M, T(l * -.3, h * .62, .3), S(.9, h * .5, 1.2)), torre[(v + 1) % 4]); for (let k = 0; k < 4; k++) poe(bloco, mul(M, T(-l * .3, h * .42 + k * h * .13, .92), S(.7, .06, .03)), lz[(v + k) % 4]); poe(bloco, mul(M, T(l * .55, h * .6, .73), S(.24, h * .55, .05)), lz[v % 4]); poe(G.cilindro, mul(M, T(0, h + .45, 0), S(.04, .9, .04)), CROMO); poe(G.bola, mul(M, T(0, h + .95, 0), S(.12 + .08 * e.bat)), lz[0]); },
+      (M, v, l, e) => { const h = 2.6; poe(G.cilindro, mul(M, T(0, h / 2, 0), S(.16, h, .16)), sucata); poe(mole, mul(M, T(-l * .3, h + .6, 0), RY(-l * .35), S(1.9, 1.3, .2)), junta); poe(bloco, mul(M, T(-l * .3, h + .6, 0), RY(-l * .35), T(0, 0, .11), S(1.7, 1.1, .03)), telas[floor(e.fase / 4 + v) % 3]); for (let k = 0; k < 9; k++) poe(G.bolinha, mul(M, T(-l * .3, h + .6, 0), RY(-l * .35), T(-.85 + k * .21, .72, .06), S(.055)), lz[(k + floor(e.fase * 2)) % 4]); },
+      (M, v, l, e) => { const h = 2.4; poe(X.octo, mul(M, T(0, h / 2, 0), S(.8, h, .8)), torre[v % 4]); for (let k = 0; k < 5; k++) poe(aro, mul(M, T(0, .4 + k * .5, 0), RX(PI / 2), S(.84 + .05 * sin(e.t * 4 + k))), lz[(k + v) % 4]); poe(G.bola, mul(M, T(0, h + .55, 0), S(.75, .65, .75)), visor); poe(G.bola, mul(M, T(0, h + .5, 0), S(.4 + .08 * e.bat)), lz[v % 4]); poe(aroFino, mul(M, T(0, h + .55, 0), RX(PI / 2 + .4 * sin(e.t)), S(1.05)), lz[(v + 1) % 4]); },
+      (M, v, l, e) => { for (const z of [-1, 1]) poe(bloco, mul(M, T(0, 1.6, z), S(.3, 3.2, .3)), sucata); poe(mole, mul(M, T(0, 3.25, 0), S(.6, .18, 6)), torre[1]); const z = ((e.t * 2 + v) % 7) - 3.5; poe(mole, mul(M, T(0, 3.7, z), S(.75, .7, 2.6)), casca[v % 5]); for (let k = 0; k < 5; k++) poe(bloco, mul(M, T(-l * .38, 3.78, z - 1 + k * .5), S(.03, .28, .36)), lz[1]); }],   // trem suspenso
+    portal(M, e) { for (const s of [-1, 1]) { poe(mole, mul(M, T(s * 2.62, 1.6, 0), S(.42, 3.2, .4)), torre[0]); for (let k = 0; k < 6; k++) poe(bloco, mul(M, T(s * 2.62, .4 + k * .48, .21), S(.26, .1, .03)), lz[(k + floor(e.fase * 2)) % 4]); palito(M, [s * 2.4, 2.6, 0], [s * 1.9, 3.35, 0], .07, CROMO, false); poe(X.octo, mul(M, T(s * 2.62, 3.35, 0), RY(e.t), S(.3, .3, .3)), lz[s < 0 ? 0 : 3]); }
+      poe(mole, mul(M, T(0, 3.5, 0), S(5, .3, .26)), torre[2]); for (let k = 0; k < 13; k++) poe(bloco, mul(M, T(-2.1 + k * .35, 3.5, .14), S(.24, .1 + .1 * abs(sin(e.t * 6 + k)), .02)), lz[k % 4]); for (let k = 0; k < 5; k++) { poe(G.cilindro, mul(M, T(-1.8 + k * .9, 3.25, 0), S(.015, .3, .015)), cabo); poe(X.cristal, mul(M, T(-1.8 + k * .9, 3.05, 0), RY(e.t * 2), S(.09)), lz[k % 4]); } },
+    voadores: [
+      (M, n, e) => { const R = mul(M, RY(e.t + n)); poe(G.bola, mul(R, S(.4, .13, .4)), casca[n % 5]); poe(G.bola, mul(R, T(0, .1, 0), S(.2)), visor); poe(aroFino, mul(R, RX(PI / 2), S(.42)), lz[n % 4]); for (let k = 0; k < 6; k++) poe(G.bolinha, mul(R, RY(k * PI / 3), T(0, -.07, .3), S(.045)), lz[(n + k) % 4]); },
+      (M, n, e) => { poe(mole, mul(M, RY(.3), S(.34, .16, .74)), casca[(n + 1) % 5]); poe(mole, mul(M, RY(.3), T(0, .11, -.05), S(.26, .13, .34)), visor); for (const s of [-1, 1]) { poe(G.bolinha, mul(M, RY(.3), T(s * .11, 0, .37), S(.045)), luz('#ffffff', 1.3)); poe(bloco, mul(M, RY(.3), T(s * .17, -.05, 0), S(.03, .03, .7)), lz[n % 4]); } },   // carro voador
+      (M, n, e) => { const R = mul(M, RY(e.t * 2 + n), RX(e.t + n)); poe(X.cristal, mul(R, S(.22, .24, .22)), lz[n % 4]); poe(aroFino, mul(R, S(.36)), CROMO); }],
     horizonte(M, e) {
-      poe(G.bola, mul(M, T(0, 2.6, -3), S(5.2 + .2 * e.bat, 5.2 + .2 * e.bat, .5)), solM);
-      for (let k = 0; k < 5; k++) poe(bloco, mul(M, T(0, 1 + k * 1.05 - (e.t * .25 % 1.05), -2.3), S(11, .12 + .06 * (4 - k), .2)), faixaSol);
-      for (let k = 0; k < 2; k++) poe(aro, mul(M, T(0, 2.6, -2), S(6 + k * 1.1 + .5 * e.ouroK)), luz[k * 3]);
-      for (let k = -7; k <= 7; k++) if (Math.abs(k) > 1) { const h = .7 + ((k * k * 7) % 11) / 4 + .5 * e.bat * ((k + 8) % 2); poe(bloco, mul(M, T(k * 1.05, h / 2, 1), S(.8, h, .5)), corpo[(k + 9) % 3]); poe(bloco, mul(M, T(k * 1.05, h, 1.27), S(.8, .08, .04)), luz[(k + 8) % 4]); }
+      for (let k = 0; k < 3; k++) poe(aro, mul(M, T(0, 4, -4 + k * .1), RZ(e.t * (k % 2 ? .2 : -.2)), S(4.3 + k * .8 + .4 * e.ouroK)), lz[[0, 1, 3][k]]); poe(G.bola, mul(M, T(0, 4, -5), S(3.6 + .2 * e.bat, 3.6 + .2 * e.bat, .4)), nucleo); for (let k = 0; k < 16; k++) poe(mole, mul(M, T(0, 4, -4), RZ(k * PI / 8 + e.t * .15), T(0, 5.4, 0), S(.3, .7 + .5 * e.bat * (k % 2), .3)), torre[k % 4]);
+      const B = mul(M, T(0, 0, 2));   // robô gigante que abre os braços nos dourados
+      poe(mole, mul(B, T(0, 1.2, 0), S(2.4, 2.4, 1.2)), casca[1]); poe(mole, mul(B, T(0, 3.1 + .1 * e.bat, 0), S(1.7, 1.2, 1.1)), casca[0]); poe(mole, mul(B, T(0, 3.15 + .1 * e.bat, .5), S(1.35, .62, .2)), visor); for (const s of [-1, 1]) { poe(X.cristal, mul(B, T(s * .34, 3.15 + .1 * e.bat, .64), S(.17, .15 + .06 * e.bat, .05)), lz[e.ouroK > 0 ? 1 : 2]); poe(G.cilindro, mul(B, T(s * .95, 3.1, 0), RZ(PI / 2), S(.3, .25, .3)), lz[0]); const a = 1 + .3 * vai(e) * s + 1.4 * e.ouroK, Q = [s * (1.3 + sin(a) * 1.5), 2 - cos(a) * 1.5, .2]; poe(G.bola, mul(B, T(s * 1.4, 2, 0), S(.5)), casca[0]); palito(B, [s * 1.4, 2, 0], Q, .28, junta); poe(G.bola, mul(B, T(...Q), S(.42)), casca[2]); }
+      poe(G.cilindro, mul(B, T(0, 1.3, .6), RX(PI / 2), S(.55, .16, .55)), CROMO); poe(G.bola, mul(B, T(0, 1.3, .66), S(.4 + .1 * e.bat, .4 + .1 * e.bat, .14)), lz[1]);
+      for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const h = 2.2 + ((k * 5 + 2) % 4) * .9; poe(bloco, mul(M, T(s * (3.4 + k * 1.5), h / 2, .4 * (k % 2)), S(1.3, h, 1)), torre[k % 4]); poe(bloco, mul(M, T(s * (3.4 + k * 1.5), h * .6, .95), S(.14, h * .5, .05)), lz[(k + (s > 0)) % 4]); }
     },
-    // mão de robô: blocos de carcaça clara, juntas escuras, ponta emborrachada acesa
-    mao({ lado, base, junta: j, ponta, largo, desce, P }) {
-      const seg = (A, B, malha, L, mt) => poe(malha, mul(osso(A, B), S(1, Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) / L, 1)), mt);
-      poe(G.bola, mul(T(base[0] + lado * .3, base[1] - .12, base[2] + .3), RY(lado * .65), S(.66, .46, .9)), pele);
-      poe(aro, mul(T(base[0] + lado * .22, base[1] + .3, base[2] + .22), RY(lado * .65), RX(Math.PI / 2), S(.3, .3, .5)), luz[lado < 0 ? 0 : 3]);
-      for (let k = 0; k < 3; k++) poe(G.bola, mul(T(base[0] + lado * (.62 - .03 * k), base[1] - .3 - .1 * k, base[2] - .1 + .42 * k), RY(lado * .4), S(.42, .2, .2)), pele);
-      poe(G.cilindro, mul(T(base[0] + lado * .72, base[1] - .4, base[2] + 1), RY(lado * .65), RX(Math.PI / 2), S(.6, 1, .5)), junta);
-      seg(base, j, P.osso1, 1.35, pele); poe(G.bola, mul(T(...j), S(.38)), junta); poe(aro, mul(T(...j), osso(base, j), RX(Math.PI / 2), S(.4)), luz[lado < 0 ? 0 : 3]);
-      seg(j, ponta, P.osso2, 1, pele);
-      const M = mul(T(ponta[0], ponta[1] - .03, ponta[2]), RY(lado * .55 * (1 - .7 * largo)));
-      poe(G.bola, mul(M, S(.31 + .46 * largo, .24 - .03 * desce, .36)), junta);
-      poe(G.bola, mul(M, T(0, .19, .02), S(.18 + .34 * largo, .08, .25)), luz[lado < 0 ? 0 : 3]);
-    },
+    mao: a => dedao('robo', a, { pele: braco[a.lado < 0 ? 0 : 1], unha: lz[a.lado < 0 ? 0 : 3], enfeite: (t, l) => { for (let k = 0; k < 3; k++) palito(T(0), [a.base[0] + l * .1 + k * .12 - .12, a.base[1] + .42, a.base[2] + .2], [a.junta[0] + k * .1 - .1, a.junta[1] + .3, a.junta[2] + .15], .035, k === 1 ? lz[1] : cabo, false); } }),
   };
 };

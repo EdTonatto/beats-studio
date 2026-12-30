@@ -8,18 +8,30 @@ FPS = 30
 def temas():
     return sorted(f[:-3] for f in os.listdir(os.path.join(RAIZ, "temas-faixas")) if f.endswith(".js"))
 
-def pagina(p, tema, mapa, semente, dificuldade):
+def pagina(p, tema, mapa, semente, dificuldade, codigo=None):
     from gerar import abrir as navegador
     br = navegador(p); pg = br.new_page(viewport=dict(width=540, height=960)); erros = []
     pg.on("pageerror", lambda e: erros.append(str(e)))
     pg.set_content('<meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas></body>')
     ler = lambda *n: open(os.path.join(RAIZ, *n), encoding="utf-8").read()
-    pg.add_script_tag(content="const TEMAS_FAIXAS={};\n" + ler("palco3d.js") + "\n" + ler("temas-faixas", tema + ".js") + "\n" + ler("faixas.js"))
+    pg.add_script_tag(content="const TEMAS_FAIXAS={};\n" + ler("palco3d.js") + "\n" + ler("kitfaixas.js") + "\n" + (codigo or ler("temas-faixas", tema + ".js")) + "\n" + ler("faixas.js"))
     D = pg.evaluate("""([mapa, opc, tema]) => { window.D = planejarFaixas(mapa, opc);
         window.M = motorFaixas(document.getElementById('c'), D, TEMAS_FAIXAS[tema]); return {toques: D.toques, notas: D.notas.length, dourados: D.dourados}; }""",
         [mapa, dict(semente=semente, dificuldade=dificuldade), tema])
     if erros: raise RuntimeError("Erro no motor: " + erros[0])
     return br, pg, D
+
+def conferir(tema, codigo):
+    """O que falta para o tema ficar no padrão cheio do modo 4 faixas; também desenha alguns quadros, para pegar erro no código."""
+    from playwright.sync_api import sync_playwright
+    sons = ("bumbo", "baixo", "caixa", "prato", "melodia")
+    notas = [dict(t=2 + i * .5, p=i % 2, d=1.0 if i % 9 == 4 else 0, dupla=False, g=i % 3, f=.5, som=sons[i % 5]) for i in range(24)]
+    mapa = dict(duracao=16, bpm=120, batidas=[i * .5 for i in range(33)], notas=notas, dourados=[5.25, 10.25])
+    with sync_playwright() as p:
+        br, pg, _ = pagina(p, tema, mapa, 7, "medio", codigo)
+        falta = pg.evaluate("() => { for (const t of [1, 3.3, 5.3, 8.6, 10.4, 15.5]) M.desenhar(t); return M.falta; }")
+        br.close()
+    return falta
 
 def quadro(pg, t):
     return base64.b64decode(pg.evaluate("t => (M.desenhar(t), document.getElementById('c').toDataURL('image/jpeg', .93).split(',')[1])", t))

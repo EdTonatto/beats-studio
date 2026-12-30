@@ -50,6 +50,8 @@ O motor é o `faixas.js` e cada visual é um arquivo em `temas-faixas/`. Como é
 
 Para separar graves e agudos, use `--seguir batida` (na página: "Bumbo e caixa"): o dedão esquerdo toca só o bumbo e o direito só a caixa, na grade da música.
 
+Cada botão tem a aparência do som que está tocando (bumbo, baixo, caixa, prato ou melodia; detecção aproximada). As peças prontas dos temas estão em `kitfaixas.js`, e o mínimo exigido de cada tema, em `PADRAO.md`.
+
 ## Capa (thumbnail)
 Na página, depois de montar a prévia: seção **4. CAPA** e botão **GERAR CAPA**. No Python:
 

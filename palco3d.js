@@ -21,13 +21,42 @@ const criarPalco3D = (() => {
 
   const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv;
-uniform mat4 M,VP,LP; out vec3 wp,wn; out vec2 vt; out vec4 sp;
-void main(){ vec4 w=M*vec4(p,1.); wp=w.xyz; wn=transpose(inverse(mat3(M)))*n; vt=uv; sp=LP*w; gl_Position=VP*w; }`;
+uniform mat4 M,VP,LP; uniform vec2 guv; out vec3 wp,wn,op; out vec2 vt; out vec4 sp;
+void main(){ vec4 w=M*vec4(p,1.); op=guv.x>0.?vec3(sin(uv.x*6.2832)*guv.x,uv.y*guv.y,cos(uv.x*6.2832)*guv.x):p*vec3(length(M[0].xyz),length(M[1].xyz),length(M[2].xyz)); wp=w.xyz; wn=transpose(inverse(mat3(M)))*n; vt=uv; sp=LP*w; gl_Position=VP*w; }`;
   const FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
-in vec3 wp,wn; in vec2 vt; in vec4 sp; out vec4 cor;
+in vec3 wp,wn,op; in vec2 vt; in vec4 sp; out vec4 cor;
 uniform vec3 olho,base,emi,nev,ceu,chao,sheen; uniform vec4 mat; uniform vec4 luzP[5]; uniform vec3 luzC[5]; uniform vec3 solD,solC;
 uniform sampler2D tex; uniform sampler2DShadow som; uniform vec4 opt; uniform vec2 desl; uniform float ortoCam,nevD;
+uniform vec4 gr; uniform vec3 cor2;   // gr: tipo de superfície, escala, relevo, força da cor
+float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ return vn(p)*.55+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.15; }
+vec2 vor(vec3 p){ vec3 b=floor(p-.5); vec2 m=vec2(9.); for(int i=0;i<8;i++){ vec3 c=b+vec3(i&1,(i>>1)&1,(i>>2)&1); vec3 r=c+.2+.6*vec3(h31(c),h31(c+17.3),h31(c+41.7))-p; float d=length(r); if(d<m.x) m=vec2(d,m.x); else if(d<m.y) m.y=d; } return m; }
+// superfícies: h = relevo (0 a 1), k = quanto entra da segunda cor, l = claro e escuro, r = aspereza a mais, e = brilho próprio na segunda cor
+void grao(vec3 q,int t,vec3 V,out float h,out float k,out float l,out float r,out float e){
+  h=0.; k=0.; l=1.; r=0.; e=0.; vec2 d=vec2(q.x+q.z*.83,q.y+q.z*.31);
+  if(t==1){ vec2 v=vor(q); h=smoothstep(0.,.35,v.y-v.x); l=.62+.45*h; k=1.-h; r=.1*(1.-h); }                                  // couro
+  else if(t==2){ float n=vn(q*vec3(1.,.13,1.)); h=.5+.5*sin(n*34.+vn(q*vec3(5.,.5,5.))*3.); k=.75*(1.-h); l=.78+.3*vn(q*vec3(9.,.7,9.)); }  // madeira
+  else if(t==3){ float n=fbm(q*1.6); vec2 v=vor(q*.55); float c=smoothstep(0.,.07,v.y-v.x); h=n*.55+c*.45; l=.55+.75*n; k=1.-c; r=.1; }   // pedra
+  else if(t==4){ float y=d.y*1.15,w=floor(y); vec2 c=vec2(fract(d.x+.5*mod(w,2.))-.5,fract(y)); float z=length(c*vec2(1.,.8)-vec2(0.,.55)); h=1.-smoothstep(.1,.62,z); l=.5+.7*h; k=smoothstep(.45,.62,z); }   // escama
+  else if(t==5){ float n=vn(q*vec3(1.2,26.,1.2)); h=n; l=.8+.3*n; r=.22*(n-.35); }                                              // metal escovado
+  else if(t==6){ float n=fbm(q*1.3); k=smoothstep(.47,.6,n); h=.5-.4*k+.3*vn(q*9.)*k; r=.4*k; l=.82+.3*vn(q*5.); }             // ferrugem, tinta gasta
+  else if(t==7){ float n=vn(q*vec3(7.,1.3,7.))*.6+vn(q*vec3(15.,2.4,15.))*.4; h=n; l=.45+1.05*n; k=.6*smoothstep(.55,.25,n); r=.2; }   // pelo
+  else if(t==8){ vec2 a=sin(d*6.2832); h=.5+.5*a.x*a.y; l=.72+.36*h; r=.15; }                                                   // tecido
+  else if(t==9){ float n=vn(q*vec3(3.,2.,3.)),p=vn(q*6.),c=abs(vn(q*vec3(1.1,2.6,1.1)+4.)-.5)*2.; h=.35*n+.25*p+.4*smoothstep(0.,.22,c); k=.6*smoothstep(.42,.78,fbm(q*.35)); l=.84+.14*n+.08*smoothstep(0.,.2,c); }   // pele
+  else if(t==10){ float n=vn(q*vec3(4.,.7,4.)); vec2 v=vor(q*2.2); float p=smoothstep(.06,.22,v.x); h=.5*n+.5*p; k=(1.-p)*.55+.35*smoothstep(.62,.8,n); l=.8+.3*n; }   // osso
+  else if(t==11){ vec3 c=floor(q),f=abs(fract(q)-.5); vec3 a=step(.455,f); float b=max(a.x,max(a.y,a.z)),z=h31(c); h=1.-b; l=.65+.6*z-.35*b; e=step(.84,z)*(1.-b)*step(max(f.x,max(f.y,f.z)),.42); }   // painéis
+  else if(t==12){ vec3 c=floor(q*3.); float z=h31(c); l=.75+.5*z; e=pow(fract(z*7.+dot(V,vec3(3.,5.,4.))),14.)*1.6; h=z; }     // purpurina
+  else if(t==13){ vec2 v=vor(q); float c=v.y-v.x; h=smoothstep(0.,.2,c); l=.5+.6*fbm(q*2.); e=1.6*smoothstep(.13,.0,c)*(.6+.6*vn(q*.7)); r=.2; }   // lava, rachadura acesa
+  else if(t==14){ float w=floor(d.y*2.); vec2 c=vec2(fract(d.x+.5*mod(w,2.)),fract(d.y*2.)); float a=smoothstep(0.,.05,min(c.x,1.-c.x))*smoothstep(0.,.1,min(c.y,1.-c.y)); h=a; k=1.-a; l=.7+.5*h31(vec3(floor(d.x+.5*mod(w,2.)),w,3.))+.15*vn(q*9.); r=.15; }   // tijolo
+  else if(t==15){ float n=.5+.5*sin(q.y*30.+abs(q.x)*38.); h=n; l=.72+.35*n; k=.4*(1.-n); r=.15; }                             // pena
+  else if(t==16){ k=smoothstep(.46,.54,abs(fract(d.y)-.5)*2.); h=.5+.5*sin(d.x*50.)*sin(d.y*50.); }                            // listras
+  else if(t==17){ vec2 c=vec2(fract(d.x+.5*mod(floor(d.y),2.)),fract(d.y))-.5; k=1.-smoothstep(.24,.3,length(c)); h=.5+.5*sin(d.x*40.)*sin(d.y*40.); }   // bolinhas
+  else if(t==18){ vec2 c=step(.5,fract(d)); k=abs(c.x-c.y); h=.5+.5*sin(d.x*40.)*sin(d.y*40.); }                               // xadrez
+  else if(t==19){ float n=fbm(q*1.1); k=smoothstep(.42,.5,n)*(1.-smoothstep(.56,.64,n)); h=n; l=.85+.25*vn(q*8.); }            // manchas, camuflado
+}
 vec3 env(vec3 r,float ro){
   vec3 c=mix(chao,ceu,smoothstep(-.5,.7,r.y));
   c+=vec3(2.6,2.4,2.2)*smoothstep(.80-ro*.55,.90+ro*.25,dot(r,normalize(vec3(-.5,.62,.6))))*(1.-ro*.8);
@@ -39,8 +68,17 @@ float ggx(vec3 N,vec3 V,vec3 L,float a){ vec3 H=normalize(V+L); float nh=max(dot
 void main(){
   vec3 V=ortoCam>.5?vec3(0.,0.,1.):normalize(olho-wp), N=normalize(wn); if(dot(N,V)<0.)N=-N;
   vec3 b=base; float al=opt.y;
-  if(opt.x>.5){ vec4 q=texture(tex,vt+desl); vec3 qc=pow(q.rgb,vec3(2.2)); if(opt.x>1.5){ b=qc; al*=q.a; } else b=mix(b,qc,q.a); }
-  float metal=mat.x, ro=mat.y, a=max(.03,ro*ro);
+  if(opt.x>.5){ vec4 q=texture(tex,vt+desl); vec3 qc=pow(q.rgb,vec3(2.2)); if(opt.x>1.5){ b=qc; al*=q.a; } else b=mix(b,qc,q.a);
+    if(opt.w>.5){ vec3 z=opt.w>1.5?base*q.rgb:q.rgb; if(opt.w>1.5) al*=q.a; cor=vec4(z*al,opt.w>1.5?0.:al); return; } }
+  float metal=mat.x, ro=mat.y; vec3 brl=vec3(0.);
+  if(gr.x>.5||gr.z>0.){
+    float gh,gk,gl,gre,ge; vec3 q=op*gr.y; if(gr.x>.5) grao(q,int(gr.x+.5),V,gh,gk,gl,gre,ge); else { gh=dot(b,vec3(.4,.5,.1)); gh=sqrt(gh); gk=0.; gl=1.; gre=0.; ge=0.; }
+    float lj=1.-smoothstep(.3,1.3,length(fwidth(gr.x>.5?q:vec3((vt)*40.,0.))));   // longe some, para não cintilar
+    vec3 sx=dFdx(wp),sy=dFdy(wp),r1=cross(sy,N),r2=cross(N,sx); float det=dot(sx,r1);
+    N=normalize(abs(det)*N-gr.z*lj*sign(det)*(dFdx(gh)*r1+dFdy(gh)*r2)+N*1e-9);
+    b=mix(b,mix(b,cor2,gk)*gl,gr.w); ro=clamp(ro+gre*gr.w,.05,1.); brl=cor2*ge*gr.w;
+  }
+  float a=max(.03,ro*ro);
   float s=1.;
   if(opt.z>.5&&wp.z>-4.2){ vec3 c=sp.xyz/sp.w*.5+.5; if(all(greaterThan(c,vec3(0.)))&&all(lessThan(c,vec3(1.)))){ s=0.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(som,vec3(c.xy+vec2(i,j)*.0011,c.z-.0022)); s/=9.; } }
   vec3 F0=mix(vec3(.045),b,metal); float nv=max(dot(N,V),0.); vec3 F=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.);
@@ -53,7 +91,7 @@ void main(){
   float oc=.72+.28*N.y;
   c+=dif*mix(chao,ceu,N.y*.5+.5)*1.15*oc; c+=env(reflect(-V,N),ro)*F*(1.-ro*.45);
   float fr=pow(1.-nv,3.); c+=sheen*fr; c+=fr*mat.z*vec3(1.,.93,.85)*smoothstep(-.3,.8,N.y+.35*abs(N.x));
-  c+=emi;
+  c+=emi+brl;
   if(nevD>0.) c=mix(c,nev,(1.-exp(-max(0.,length(olho-wp)-10.)*nevD)));
   c*=.74; c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.); c=pow(c,vec3(1./2.2));
   cor=vec4(c*al,al);
@@ -148,6 +186,37 @@ precision mediump float; void main(){}`;
     const CONT = { coracao, seta: cantos([[0, .5], [.5, .02], [.22, .02], [.22, -.46], [-.22, -.46], [-.22, .02], [-.5, .02]], .09), ouros: cantos([[0, 1], [.72, 0], [0, -1], [-.72, 0]], .16, 6), pe: cantos([[-.07, .1], [.07, .1], [.12, -.5], [.4, -.95], [-.4, -.95], [-.12, -.5]], .1),
       estrela: cantos(Array.from({ length: 10 }, (_, i) => { const a = i * PI / 5 + PI / 2, r = i % 2 ? .48 : 1; return [cos(a) * r, sin(a) * r]; }), .14) };
 
+    // Tubo que muda de forma a cada quadro (dedos, tentáculos, caudas). eixo(v) -> ponto; raio(v, a) -> raio, com a = 0 em cima.
+    // faixa: { v: [ini, fim], ang: (u, v) => ângulo } desenha só um pedaço da superfície (unha, listra, placa).
+    const tubos = new Map();
+    function tubo(id, eixo, raio, { nu = 22, nv = 40, cima = [0, 1, 0], v: [va, vb] = [0, 1], ang } = {}) {
+      const quadro = v => { const e = .004, c = eixo(v), t = uni(sub(eixo(min(1, v + e)), eixo(max(0, v - e)))), b = uni(cruz(t, cima)), n = cruz(b, t); return { c, t, b, n }; };
+      let q = tubos.get(id);
+      if (!q) {
+        const uv = [], idx = [];
+        for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) uv.push(i / nu, va + (vb - va) * j / nv);
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+        const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [0, 1].map(k => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 0, 0); return b; });
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW); gl.bindVertexArray(null);
+        const n = (nu + 1) * (nv + 1) * 3; q = { m: { vao, n: idx.length }, bufs, P: new Float32Array(n), N: new Float32Array(n) }; tubos.set(id, q);
+      }
+      const { P, N } = q, L = nu + 1;
+      for (let j = 0; j <= nv; j++) {
+        const v = va + (vb - va) * j / nv, { c, b, n } = quadro(v);
+        for (let i = 0; i <= nu; i++) { const a = ang ? ang(i / nu * 2 - 1, j / nv) : i / nu * TAU, r = raio(v, a), x = r * sin(a), y = r * cos(a), k = (j * L + i) * 3; for (let d = 0; d < 3; d++) P[k + d] = c[d] + b[d] * x + n[d] * y; }
+      }
+      const at = (i, j) => { const k = (j * L + i) * 3; return [P[k], P[k + 1], P[k + 2]]; };
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const i0 = i ? i - 1 : ang ? 0 : nu - 1, i1 = i < nu ? i + 1 : ang ? nu : 1, f = uni(cruz(sub(at(i, min(nv, j + 1)), at(i, max(0, j - 1))), sub(at(i1, j), at(i0, j)))); N.set(f, (j * L + i) * 3);
+      }
+      gl.bindVertexArray(null); [P, N].forEach((d, k) => { gl.bindBuffer(gl.ARRAY_BUFFER, q.bufs[k]); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); });
+      // onde prender anéis, espinhos e enfeites: x = lado, y = para cima, z = para a ponta
+      q.m.quadro = v => { const { c, t, b, n } = quadro(v); return new Float32Array([...b, 0, ...n, 0, ...t, 0, ...c, 1]); };
+      q.m.pele = (v, a, k = 1) => { const { c, t, b, n } = quadro(v), r = raio(v, a) * k, o = add([b[0] * sin(a), b[1] * sin(a), b[2] * sin(a)], n, cos(a)), x = uni(cruz(o, t)); return new Float32Array([...x, 0, ...o, 0, ...cruz(x, o), 0, ...add(c, o, r), 1]); };
+      return q.m;
+    }
+
     // ---------- texturas ----------
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     function textura(w, h, pinta, repete = false) {
@@ -165,11 +234,15 @@ precision mediump float; void main(){}`;
     let fila = [];
     const poe = (m, M, a, extra) => { fila.push(extra ? { m, M, a: { ...a, ...extra } } : { m, M, a }); };
     const cena = { olho: [0, 3.5, 11], alvo: [0, 3.28, 0], fov: .7, inclina: 0, ceu: [.3, .2, .34], chao: [.06, .1, .07], nevoa: [.03, .01, .04], nevD: .03, sol: [-.42, .78, .55], solCor: [1.75, 1.6, 1.45], luzes: [] };
-    const v0 = [0, 0, 0];
+    const v0 = [0, 0, 0], v00 = [0, 0];
+    // superfícies procedurais: mat(cor, { grao: 'couro', esc (escala), rel (relevo), cor2, forca }). Número, escala padrão, relevo padrão
+    const GRAO = { couro: [1, 13, .01], madeira: [2, 3, .015], pedra: [3, 3, .06], escama: [4, 8, .035], escovado: [5, 3, .004], ferrugem: [6, 3, .02], pelo: [7, 6, .035], tecido: [8, 16, .008], pele: [9, 7, .009], osso: [10, 4, .02],
+      painel: [11, 4, .02], purpurina: [12, 10, .004], lava: [13, 4, .05], tijolo: [14, 3, .03], pena: [15, 1.4, .012], listras: [16, 5, .003], bolinhas: [17, 6, .003], xadrez: [18, 4, .003], manchas: [19, 4, .006] };
     function usa(p) {
       const u = P1.u, a = p.a; gl.uniformMatrix4fv(u.M, false, p.M); gl.uniform3fv(u.base, a.cor); gl.uniform4f(u.mat, a.metal, a.ro, a.borda, a.pele);
       const e = a.emi ? rgb(a.emi) : a.cor, k = a.brilho; gl.uniform3f(u.emi, e[0] * k, e[1] * k, e[2] * k); gl.uniform3fv(u.sheen, a.veludo ? rgb(a.veludo) : v0);
-      gl.uniform4f(u.opt, a.tex ? (a.corte ? 2 : 1) : 0, a.alfa, cena.sombra ? 1 : 0, 0); gl.uniform2fv(u.desl, a.desl || [0, 0]);
+      gl.uniform4f(u.opt, a.tex ? (a.corte ? 2 : 1) : 0, a.alfa, cena.sombra ? 1 : 0, a.soma ? 2 : a.chapado ? 1 : 0);
+      const gt = a.grao ? GRAO[a.grao] : null; gl.uniform4f(u.gr, gt ? gt[0] : 0, a.esc ?? (gt ? gt[1] : 1), a.rel ?? (gt ? gt[2] : 0), a.forca ?? 1); if (gt) gl.uniform3fv(u.cor2, a.cor2 ? rgb(a.cor2) : a.cor.map(v => v * .35)); gl.uniform2fv(u.guv, a.guv || v00); gl.uniform2fv(u.desl, a.desl || [0, 0]);
       if (a.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, a.tex.t); }
       gl.bindVertexArray(p.m.vao); gl.drawElements(gl.TRIANGLES, p.m.n, gl.UNSIGNED_INT, 0);
     }
@@ -184,11 +257,12 @@ precision mediump float; void main(){}`;
     // ponto do mundo -> tela (em 540 x 960)
     const naTela = p => { const m = VPcam, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15], q = ap(m, p); return [(q[0] / w * .5 + .5) * 540, (.5 - q[1] / w * .5) * 960]; };
     function render() {   // sombra, reflexo no palco, cena
-      const pecas = fila; fila = []; const VP = camera(), LP = mul(orto(-3.6, 3.6, -3.4, 4.6, 1, 22), olhar(add([0, 0, 0], uni(cena.sol), 11), [0, 0, 0]));
+      const pecas = fila; fila = []; if (cena.lod) for (const p of pecas) if (hypot(p.M[0], p.M[1], p.M[2]) < 1.3) while (p.m.lod && p.M[14] < p.m.lodZ) p.m = p.m.lod;   // longe, malha mais simples
+      const VP = camera(), LP = mul(orto(-3.6, 3.6, -3.4, 4.6, 1, 22), olhar(add([0, 0, 0], uni(cena.sol), 11), [0, 0, 0]));
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbS); gl.viewport(0, 0, NS, NS); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(P2.p); gl.uniformMatrix4fv(P2.u.LP, false, LP); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
-      for (const p of pecas) if (p.a.sombra !== false && p.a.alfa === 1) { gl.uniformMatrix4fv(P2.u.M, false, p.M); gl.bindVertexArray(p.m.vao); gl.drawElements(gl.TRIANGLES, p.m.n, gl.UNSIGNED_INT, 0); }
+      for (const p of pecas) if (p.a.sombra !== false && p.a.alfa === 1 && !(p.M[14] < cena.sombraZ)) { gl.uniformMatrix4fv(P2.u.M, false, p.M); gl.bindVertexArray(p.m.vao); gl.drawElements(gl.TRIANGLES, p.m.n, gl.UNSIGNED_INT, 0); }
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, LARG, ALT);
       const [r, gg, b] = cena.nevoa.map(v => min(1, v) ** (1 / 2.2)); gl.clearColor(r, gg, b, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       cena.sombra = true; comeca(VP, LP, false);
@@ -197,8 +271,9 @@ precision mediump float; void main(){}`;
       gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, max(0, ALT - y1), LARG - 2 * x0, y1 - y0); for (const p of pecas) if (p.a.reflete) usa({ ...p, M: mul(E, p.M) }); gl.disable(gl.SCISSOR_TEST); cena.sombra = true;
       gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       for (const p of pecas) if (p.a.espelho) usa(p);          // tampo translúcido por cima do reflexo
-      for (let i = pecas.length - 1; i >= 0; i--) { const p = pecas[i]; if (!p.a.espelho && p.a.alfa === 1 && !p.a.corte) usa(p); }   // da frente para o fundo: o que fica escondido não custa
-      for (const p of pecas) if (!p.a.espelho && (p.a.alfa < 1 || p.a.corte)) usa(p);
+      for (let i = pecas.length - 1; i >= 0; i--) { const p = pecas[i]; if (!p.a.espelho && p.a.alfa === 1 && !p.a.corte && !p.a.soma) usa(p); }   // da frente para o fundo: o que fica escondido não custa
+      for (const p of pecas) if (!p.a.espelho && !p.a.soma && (p.a.alfa < 1 || p.a.corte)) usa(p);
+      gl.depthMask(false); for (const p of pecas) if (p.a.soma) usa(p); gl.depthMask(true);   // luz somada por cima
       gl.disable(gl.BLEND); return tela;
     }
     function renderPlano() {   // setas e estilhaços, em coordenadas da tela (540 x 960, y para baixo já convertido por quem chama)
@@ -304,7 +379,7 @@ precision mediump float; void main(){}`;
       }
       return J;
     }
-    const K = { gl, tela, cena, G, CONT, mat, rgb, poe, malha, superficie, esferaDe, esfPt, torno, barra, capsula, rosca, cantos, extrusao, caixa, textura, naipe, rosto, bicho, pose, giroOuro, esqueleto, fase, render, renderPlano, naTela, camera, mul, T, S, RX, RY, RZ, ap, add, sub, uni, osso, sm, M };
+    const K = { gl, tubo, GRAO, tela, cena, G, CONT, mat, rgb, poe, malha, superficie, esferaDe, esfPt, torno, barra, capsula, rosca, cantos, extrusao, caixa, textura, naipe, rosto, bicho, pose, giroOuro, esqueleto, fase, render, renderPlano, naTela, camera, mul, T, S, RX, RY, RZ, ap, add, sub, uni, osso, sm, M };
     return K;
   };
 })();

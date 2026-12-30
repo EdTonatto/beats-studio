@@ -12,7 +12,7 @@ const fconta = (t, L) => { let a = 0, b = L.length; while (a < b) { const m = a 
 function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
   const N = NIVEL_F[dificuldade] || NIVEL_F.normal, batida = 60 / mapa.bpm, dur = mapa.duracao;
   const ouros = [...mapa.dourados].sort((a, b) => a - b), longeOuro = t => ouros.every(o => Math.abs(t - o) > .3);
-  const sons = mapa.notas.filter(n => !n.dupla && longeOuro(n.t)).map((n, i) => ({ t: n.t, d: n.d || 0, g: n.g ?? 1, f: n.f ?? .5, p: n.p, q: n.q, i })).sort((a, b) => a.t - b.t);
+  const sons = mapa.notas.filter(n => !n.dupla && longeOuro(n.t)).map((n, i) => ({ t: n.t, d: n.d || 0, g: n.g ?? 1, f: n.f ?? .5, p: n.p, q: n.q, som: n.som || 'melodia', i })).sort((a, b) => a.t - b.t);
   const toques = [];
   const curta = (t, d) => {   // o segurar termina antes do próximo dourado
     const o = ouros.find(o => o > t && o < t + d + .25); if (o !== undefined) d = Math.max(0, o - .25 - t);
@@ -23,8 +23,8 @@ function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
     const juntos = new Map();
     for (const s of sons) {
       const chave = s.t + '|' + s.d;
-      if (!juntos.has(chave)) { juntos.set(chave, { t: s.t, d: curta(s.t, s.d), f: s.f, maos: [[], []] }); toques.push(juntos.get(chave)); }
-      const M = juntos.get(chave).maos[s.q >> 1]; M.push(s.q); M.sort();
+      if (!juntos.has(chave)) { juntos.set(chave, { t: s.t, d: curta(s.t, s.d), f: s.f, sons: {}, maos: [[], []] }); toques.push(juntos.get(chave)); }
+      const M = juntos.get(chave).maos[s.q >> 1]; M.push(s.q); M.sort(); juntos.get(chave).sons[s.q] = s.som;
     }
   } else distribuir();
 
@@ -51,7 +51,7 @@ function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
       if (ult[m] === k && rep[m] >= 1) k = 1 - k;
       rep[m] = ult[m] === k ? rep[m] + 1 : 0; ult[m] = k;
       const d = curta(s.t, s.d);
-      toques.push({ t: s.t, d, f: s.f, maos: m ? [[], [2 + k]] : [[k], []] });
+      toques.push({ t: s.t, d, f: s.f, som: s.som, maos: m ? [[], [2 + k]] : [[k], []] });
       livre[m] = s.t + d + N.folga;
     }
     // acordes nos sons mais fortes (mais frequentes quanto mais difícil)
@@ -74,9 +74,9 @@ function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
   for (const o of ouros) toques.push({ t: o, d: 0, f: 1, ouro: true, maos: [[0, 1], [2, 3]] });
   toques.sort((a, b) => a.t - b.t);
   const notas = [];
-  for (const q of toques) for (const m of [0, 1]) for (const c of q.maos[m]) notas.push({ t: q.t, d: q.d, c, ouro: !!q.ouro });
+  for (const q of toques) for (const m of [0, 1]) for (const c of q.maos[m]) notas.push({ t: q.t, d: q.d, c, ouro: !!q.ouro, som: q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia' });
   const fim = toques.length ? Math.max(...toques.map(q => q.t + q.d)) : dur;
-  return { dur, bpm: mapa.bpm, beats: mapa.batidas, toques, notas, tempos: toques.map(q => q.t), dourados: ouros, fim, seed: semente, passos: [] };
+  return { dur, bpm: mapa.bpm, beats: mapa.batidas, toques, notas, tempos: toques.map(q => q.t), dourados: ouros, fim, seed: semente, passos: [], energia: mapa.energia || [], passoE: mapa.passo_energia || .1 };
 }
 
 // ---------- desenho ----------
@@ -85,28 +85,57 @@ function motorFaixas(canvas, D, fabrica) {
   const g = canvas.getContext('2d'); g.scale(2, 2); g.imageSmoothingQuality = 'high';
   const hash = (a, b = 0) => { let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + D.seed * 7919, 0xc2b2ae35); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
   const K = criarPalco3D(2 * FW, 2 * FH, D, hash);
-  const { mat, poe, mul, T, S, RX, RY, RZ, G, osso, capsula, caixa, torno, barra, rosca, cena, naTela } = K;
-  const beat = 60 / D.bpm;
-  K.textura(4, 4, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); });   // sem textura nenhuma, o mapa de sombra ficaria na unidade 0 e nada seria desenhado
+  const { mat, poe, mul, T, S, RX, RY, RZ, G, caixa, rosca, cena, naTela, textura, malha } = K;
+  const beat = 60 / D.bpm, SONS = ['bumbo', 'baixo', 'caixa', 'prato', 'melodia'];
+  textura(4, 4, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); });   // sem textura nenhuma, o mapa de sombra ficaria na unidade 0 e nada seria desenhado
+  const kit = kitFaixas(K, hash), { luz, X, P } = kit, usados = new Set(), conta = f => (cor, o = {}) => { if (o.grao) usados.add(o.grao); return f(cor, o); };
   const Th = {
     cores: ['#ff3d8a', '#ffb02e', '#2ee6a6', '#2fa8ff'], ouro: '#ffd23c', titulo: 'TWO THUMBS', sub: '4 LANES CHALLENGE', fimTxt: 'ALL CLEAR!', ouroTxt: 'ALL FOUR!',
-    elogios: ['PERFECT', 'GREAT', 'NICE', 'ON FIRE'], unidade: 'NOTES HIT',
-    ...fabrica(K, { D, hash }),
+    elogios: ['PERFECT', 'GREAT', 'NICE', 'ON FIRE'], unidade: 'NOTES HIT', ar: { tipo: 'poeira', cor: '#ffffff' },
+    ...fabrica({ ...K, ...kit, mat: conta(mat), m: conta(kit.m) }, { D, hash }),
   };
+  // o que falta para o tema ficar no padrão cheio (o publicar_tema.py recusa o tema se houver alguma coisa aqui)
+  const falta = [];
+  for (const [k, n] of [['elenco', 6], ['marcos', 3], ['voadores', 3], ['atos', 5]]) if ((Th[k]?.length || 0) < n) falta.push(`${k}: ${Th[k]?.length || 0} de ${n}`);
+  for (const k of ['pintaPista', 'pintaChao', 'pintaCeu', 'borda', 'portal', 'horizonte', 'mao']) if (typeof Th[k] !== 'function') falta.push(k);
+  for (const k of SONS) if (typeof Th.notas?.[k] !== 'function') falta.push(`notas.${k}`);
+  if (usados.size < 7) falta.push(`superfícies diferentes (grao): ${usados.size} de 7`);
+  const elenco = Th.elenco || [Th.lateral], marcos = Th.marcos || [Th.marco], voadores = Th.voadores || [Th.voador], NOTAS = { ...kit.notas, ...Th.notas };
   const ATOS = Th.atos;
   const PASSO = .98, XL = c => (c - 1.5) * PASSO;               // posição de cada faixa no mundo
   const ANTES = 1.6, VEL = 12.5, ZMIN = -ANTES * VEL;           // a nota nasce ANTES segundos antes, lá no fundo
+  const FUNDO = 40, LP = PASSO * 4, ladrilho = (larg, comp, tam) => malha([-larg / 2, 0, -comp, larg / 2, 0, -comp, larg / 2, 0, 0, -larg / 2, 0, 0], [0, 2, 1, 0, 3, 2], [0, 0, larg / tam, 0, larg / tam, comp / tam, 0, comp / tam], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]);
+  const mPista = ladrilho(LP, FUNDO, LP), mChao = ladrilho(66, 56, 6);
+  const tPista = textura(1024, 1024, Th.pintaPista || ((x, w, h) => { P.base(x, w, h, Th.pista || '#14121e'); P.graos(x, w, h, ['#ffffff', '#000000'], 4000, 3, .2); }), true);
+  const tChao = textura(1024, 1024, Th.pintaChao || ((x, w, h) => P.base(x, w, h, '#1a1826')), true), tCeu = ATOS.map(() => null);
+  const ceuDe = i => tCeu[i] ??= mat('#ffffff', { chapado: true, sombra: false, tex: textura(1600, 640, (x, w, h) => (Th.pintaCeu || ((x, w, h, ato) => P.degrade(x, w, h, [ato.topo, ato.ceu, ato.nevoa])))(x, w, h, ATOS[i], i)) });
+  // desenhos de luz: anel, estouro, ondas, brilho e nota (a marca que cada som deixa na pista)
+  const decal = f => textura(256, 256, (x, w) => { x.translate(w / 2, w / 2); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = 'round'; f(x, w / 2); });
+  const TD = {
+    bumbo: decal((x, r) => { for (const [k, l, a] of [[.9, 9, 1], [.72, 22, .45], [.5, 6, .5]]) { x.globalAlpha = a; x.lineWidth = l; x.beginPath(); x.arc(0, 0, r * k, 0, FTAU); x.stroke(); } }),
+    caixa: decal((x, r) => { for (let i = 0; i < 28; i++) { x.rotate(FTAU / 28); x.globalAlpha = i % 2 ? .5 : 1; x.beginPath(); x.moveTo(r * .35, -4); x.lineTo(r * (i % 2 ? .7 : .97), 0); x.lineTo(r * .35, 4); x.fill(); } }),
+    baixo: decal((x, r) => { for (let k = 1; k < 5; k++) { x.globalAlpha = 1 - k * .17; x.lineWidth = 6; x.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * FTAU, q = r * (.2 * k + .035 * Math.sin(a * 10)); x[i ? 'lineTo' : 'moveTo'](q * Math.cos(a), q * Math.sin(a)); } x.stroke(); } }),
+    prato: decal((x, r) => { for (let i = 0; i < 46; i++) { const a = i * 2.4, q = r * Math.sqrt(i / 46) * .95, z = 5 + 9 * hash(i, 60); x.save(); x.translate(q * Math.cos(a), q * Math.sin(a)); x.beginPath(); for (let k = 0; k < 8; k++) { const b = k * Math.PI / 4, u = k % 2 ? z * .25 : z; x[k ? 'lineTo' : 'moveTo'](u * Math.cos(b), u * Math.sin(b)); } x.fill(); x.restore(); } }),
+    melodia: decal((x, r) => { for (let i = 0; i < 6; i++) { x.rotate(FTAU / 6); x.globalAlpha = .9; x.beginPath(); x.moveTo(r * .2, 0); x.bezierCurveTo(r * .4, -r * .42, r * .8, -r * .3, r * .95, 0); x.bezierCurveTo(r * .8, r * .3, r * .4, r * .42, r * .2, 0); x.lineWidth = 6; x.stroke(); } }),
+  };
+  TD.ouro = TD.caixa;
+  const ONDA = { bumbo: u => Math.sign(Math.sin(u * 2)), baixo: u => Math.sin(u), caixa: u => 2 * ((u / Math.PI) % 1) - 1, prato: u => Math.sin(u * 5) * .8, melodia: u => Math.sin(u) * .6 + Math.sin(u * 3) * .4 };
+  const TO = Object.fromEntries(SONS.map(k => [k, textura(128, 256, (x, w, h) => { x.strokeStyle = '#fff'; x.shadowColor = '#fff'; x.shadowBlur = 8; for (const [a, l] of [[1, 8], [-1, 4]]) { x.lineWidth = l; x.beginPath(); for (let y = -8; y <= h + 8; y += 2) x.lineTo(w / 2 + a * w * .34 * ONDA[k]((y + h) / h * FTAU * 2), y); x.stroke(); } }, true)]));
+  const tFaixa = textura(64, 256, (x, w, h) => { const d = x.createLinearGradient(0, 0, 0, h); d.addColorStop(0, '#ffffff00'); d.addColorStop(1, '#ffffffff'); x.fillStyle = d; x.fillRect(0, 0, w, h); });
+  const tFeixe = textura(128, 512, (x, w, h) => { for (let i = 0; i < 24; i++) { const k = 1 - i / 24, d = x.createLinearGradient(0, h, 0, 0); d.addColorStop(0, '#ffffff16'); d.addColorStop(1, '#ffffff00'); x.fillStyle = d; x.beginPath(); x.moveTo(w / 2 - 4 * k, h); x.lineTo(w / 2 - w / 2 * k, 0); x.lineTo(w / 2 + w / 2 * k, 0); x.lineTo(w / 2 + 4 * k, h); x.fill(); } });
+  const tHalo = textura(128, 128, (x, w) => { const d = x.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, '#ffffffff'); d.addColorStop(.35, '#ffffff66'); d.addColorStop(1, '#ffffff00'); x.fillStyle = d; x.fillRect(0, 0, w, w); });
+  const soma = (cor, tex, extra) => mat(cor, { soma: true, corte: true, sombra: false, tex, ...extra }), SOMBRA = mat('#000000', { chapado: true, corte: true, sombra: false, alfa: .7, tex: textura(64, 64, (x, w) => { const d = x.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, '#000000ff'); d.addColorStop(.5, '#00000099'); d.addColorStop(1, '#00000000'); x.fillStyle = d; x.fillRect(0, 0, w, w); }) });
   const m = {
-    pista: mat(Th.pista || '#0d0b18', { ro: .7, borda: .05 }), faixa: Th.cores.map(c => mat(c, { ro: .6, alfa: .13, sombra: false, brilho: .5, borda: 0 })),
-    linha: mat('#ffffff', { brilho: .7, sombra: false }), batida: mat('#ffffff', { brilho: .35, alfa: .35, sombra: false }),
-    trilho: Th.cores.map(c => mat(c, { brilho: 1.3, sombra: false })), nota: Th.cores.map(c => mat(c, { ro: .18, brilho: .4, borda: .8 })),
-    rastro: Th.cores.map(c => mat(c, { ro: .3, brilho: .8, alfa: .75, sombra: false })), aceso: Th.cores.map(c => mat(c, { ro: .3, brilho: 1.5 })),
-    miolo: mat('#ffffff', { ro: .2, brilho: .55 }), base: mat('#1b1830', { metal: .6, ro: .3, borda: .6 }),
-    ouro: mat('#ffb91c', { metal: .5, ro: .15, brilho: .55, borda: .8 }), liga: mat('#ffffff', { ro: .2, brilho: .8, sombra: false }),
+    pista: mat('#ffffff', { ro: .5, borda: .05, tex: tPista, rel: .05, sombra: false }), chao: mat('#ffffff', { ro: .85, borda: 0, tex: tChao, rel: .08, sombra: false }),
+    lado: mat('#2a2734', { metal: .6, ro: .4, grao: 'escovado' }), linha: mat('#ffffff', { brilho: .7, sombra: false }), batida: mat('#ffffff', { brilho: .35, alfa: .35, sombra: false }), liga: mat('#ffffff', { ro: .2, brilho: .8, sombra: false }),
+    faixa: Th.cores.map(c => soma(c, tFaixa)), veu: Th.cores.map(c => mat(c, { ro: .6, alfa: .1, sombra: false, brilho: .4, borda: 0 })),
+    onda: Object.fromEntries(SONS.map(k => [k, Th.cores.map(c => soma(c, TO[k]))])), marca: Object.fromEntries(Object.keys(TD).map(k => [k, [...Th.cores, Th.ouro].map(c => soma(c, TD[k]))])),
+    rastro: Th.cores.map(c => mat(c, { ro: .3, brilho: .5, alfa: .5, sombra: false })), feixe: Th.cores.map(c => soma(c, tFeixe)), halo: [...Th.cores, Th.ouro].map(c => soma(c, tHalo)),
+    cor: [...Th.cores, Th.ouro].map(c => ({ hex: c, nota: mat(c, { ro: .24, borda: .7, brilho: .12, grao: 'escovado' }), luz: mat(c, { ro: .3, brilho: 1.25, sombra: false }), fosco: mat(kit.esc(c, .34), { metal: .4, ro: .42, borda: .6, ...(Th.tampa || { grao: 'couro', esc: 16, rel: .006 }) }) })),
+    ouro: mat('#ffb91c', { metal: .5, ro: .15, brilho: .55, borda: .8 }), poco: mat('#0c0a12', { metal: .5, ro: .4, borda: .5, grao: 'escovado' }),
   };
-  const P = {
-    disco: G.ficha, aro: rosca(1, .11, 48, 10), bloco: caixa(1, 1, 1, .08), osso1: capsula(.41, .31, 1.35), osso2: capsula(.31, .23, 1),
-  };
+  const bloco = X.bloco, plano = G.plano, aro = rosca(1, .1, 48, 10), aroF = rosca(1, .045, 48, 8);
+  const energiaEm = t => D.energia[Math.min(D.energia.length - 1, Math.max(0, Math.round(t / D.passoE)))] ?? .7;
 
   // ---------- os dedões ----------
   const eventos = [0, 1].map(mao => D.toques.filter(q => q.maos[mao].length).map(q => ({ t: q.t, d: q.d, x: q.maos[mao].reduce((s, c) => s + XL(c), 0) / q.maos[mao].length, largo: q.maos[mao].length > 1 ? 1 : 0 })));
@@ -126,10 +155,12 @@ function motorFaixas(canvas, D, fabrica) {
   }
   function desenharMao(lado, t) {
     const l = lado ? 1 : -1, h = mao(lado, t), sobe = (1 - h.desce) * .5 + h.respira;
-    const ponta = [h.x, .34 + sobe, .2 + (1 - h.desce) * .15];
-    const junta = [l * 1.6 + (h.x - l * PASSO) * .5, .74 + sobe * .6, 1.02];
-    const base = [l * 2.12 + (h.x - l * PASSO) * .2, .56 + sobe * .25, 1.98];
-    Th.mao({ lado: l, base, junta, ponta, largo: h.largo, desce: h.desce, t, P });
+    // deitado (largo = 1), o dedo atravessa as duas faixas do lado em vez de engordar
+    const k = h.largo, mx = (a, b) => a + (b - a) * k;
+    const ponta = [mx(h.x, l * PASSO - l * .74), mx(.5, .46) + sobe, mx(.3, .12) + (1 - h.desce) * .15];
+    const junta = [mx(l * 1.62 + (h.x - l * PASSO) * .5, l * 1.98), mx(.86, .62) + sobe * .6, mx(1.1, .5)];
+    const base = [l * 2.16 + (h.x - l * PASSO) * .2 + l * .3 * k, .6 + sobe * .25, 2.05];
+    Th.mao({ lado: l, base, junta, ponta, largo: h.largo, desce: h.desce, t, bat: Math.exp(-(t - (D.beats[fconta(t, D.beats) - 1] ?? -9)) * 7) });
   }
 
   // ---------- cenário ----------
@@ -138,41 +169,66 @@ function motorFaixas(canvas, D, fabrica) {
     for (let i = 0; i < n; i++) { const k = Math.floor(giro / passo) - i; L.push([-fundo + ((giro % passo) + (n - 1 - i) * passo), k]); }
     return L;
   };
+  const V5 = 5;   // velocidade do chão e da plateia
   function mundo(t, bat, go, ato) {
-    const e = { t, bat, go, ato, fase: K.fase(t), ouroK: go < 1.2 ? 1 - go / 1.2 : 0 };
-    // laterais: figuras dos dois lados, marcos ao longe, portal a cada 8 batidas e coisas voando
+    const e = { t, bat, go, ato, fase: K.fase(t), ouroK: go < 1.2 ? 1 - go / 1.2 : 0, energia: energiaEm(t), dur: D.dur };
+    // céu pintado (troca aos poucos a cada dourado) e chão que corre
+    const n = ATOS.length, k = ato.i ? fsm(go / .8) : 1, MC = mul(T(0, 6.6, -45), S(41, 16.4, 1));
+    if (k < 1) poe(plano, MC, ceuDe((ato.i + n - 1) % n)); poe(plano, MC, ceuDe(ato.i % n), k < 1 ? { alfa: k } : undefined);
+    poe(mChao, T(0, -.03, 10), m.chao, { desl: [0, -(t * V5 / 6) % 1] });
+    Th.horizonte(T(0, 0, -34), e);
+    // plateia em duas fileiras, construções ao longe, portal a cada 8 batidas e coisas voando
     for (const l of [-1, 1]) {
-      for (const [z, k] of rolo(t, 3.1, 5, 30, 3)) if (z < 1.5) Th.lateral(mul(T(l * (3.05 + .5 * hash(k, l + 5)), 0, z)), Math.floor(hash(k, l + 9) * 997), l, e);
-      for (const [z, k] of rolo(t, 7.5, 2.2, 38, -6)) Th.marco(mul(T(l * (5.6 + 1.6 * hash(k, l + 30)), 0, z)), Math.floor(hash(k, l + 31) * 997), l, e);
+      for (const [z, q] of rolo(t, 5.6, 2.2, 38, -5)) { const v = Math.floor(hash(q, l + 31) * 997); marcos[(q * 2 + (l > 0) + 3000) % marcos.length](mul(T(l * (6.4 + 1.8 * hash(q, l + 30)), 0, z)), v, l, e); }
+      for (const [z, q] of rolo(t, 2.1, V5, 30, -2)) { const v = Math.floor(hash(q, l + 50) * 997); (Th.multidao || elenco[(q + 3000) % 3])(mul(T(l * (4.7 + .8 * hash(q, l + 51)), 0, z), S(.95)), v, l, { ...e, perto: false }); }
+      for (const [z, q] of rolo(t, 2.6, V5, 30, 3)) if (z < 1.6) {
+        const v = Math.floor(hash(q, l + 9) * 997), M = T(l * (3.05 + .3 * hash(q, l + 5)), 0, z);
+        poe(plano, mul(M, T(0, .005, 0), RX(-Math.PI / 2), S(1.7, 1.5, 1)), SOMBRA);
+        elenco[(q * 5 + (l > 0 ? 2 : 0) + Math.floor(q / elenco.length) + 3000) % elenco.length](M, v, l, { ...e, perto: z > -13 });
+      }
     }
     const i = fconta(t, D.beats) - 1;
-    for (let n = Math.floor(i / 8) * 8; n < D.beats.length; n += 8) { const falta = D.beats[n] - t; if (falta > 2.4) break; if (falta > -.25 && n >= 0) Th.portal(T(0, 0, -falta * VEL), e); }
-    for (let n = 0; n < 9; n++) {
-      const p = ((t * (.06 + .05 * hash(n, 1)) + hash(n, 2)) % 1), l = n % 2 ? 1 : -1;
-      Th.voador(T(l * (2.6 + 3 * hash(n, 3)) + Math.sin(t * .7 + n) * .5, 1.6 + 3.4 * ((p + hash(n, 4)) % 1), -22 + 20 * p), n, e);
+    for (let q = Math.floor(i / 8) * 8; q < D.beats.length; q += 8) { const falta = D.beats[q] - t; if (falta > 2.4) break; if (falta > -.25 && q >= 0) Th.portal(T(0, 0, -falta * VEL), e); }
+    for (let q = 0; q < 12; q++) {
+      const p = ((t * (.06 + .05 * hash(q, 1)) + hash(q, 2)) % 1), l = q % 2 ? 1 : -1;
+      voadores[q % voadores.length](T(l * (2.6 + 3.4 * hash(q, 3)) + Math.sin(t * .7 + q) * .5, 1.7 + 3.4 * ((p + hash(q, 4)) % 1), -22 + 20 * p), q, e);
     }
-    Th.horizonte(T(0, 0, -34), e);
-  }
-
-  function pista(t, bat) {
-    poe(P.bloco, mul(T(0, -.16, -16), S(PASSO * 4 + .3, .3, 40)), m.pista);
-    for (let c = 0; c < 4; c++) poe(G.plano, mul(T(XL(c), .006, -16), RX(-Math.PI / 2), S(PASSO * .9, 40, 1)), m.faixa[c]);
-    for (const x of [-PASSO, PASSO]) poe(P.bloco, mul(T(x, .012, -16), S(.018, .01, 40)), m.batida);
-    poe(P.bloco, mul(T(0, .02, -16), S(.06, .03, 40)), m.linha);                                     // divisa entre as duas mãos
-    for (const l of [-1, 1]) {
-      poe(P.bloco, mul(T(l * (PASSO * 2 + .22), .08 + .03 * bat, -16), S(.14, .2, 40)), m.trilho[l < 0 ? 0 : 3]);
-      for (let z = 0; z > -30; z -= 1.6) poe(G.bolinha, mul(T(l * (PASSO * 2 + .22), .22, z - (t * 2 % 1.6)), S(.07 + .04 * bat)), m.linha);
-    }
-    for (let i = fconta(t, D.beats); i < D.beats.length; i++) { const z = -(D.beats[i] - t) * VEL; if (z < ZMIN) break; poe(P.bloco, mul(T(0, .015, z), S(PASSO * 4, .012, i % 4 ? .025 : .07)), m.batida); }
+    // canhões de luz dos dois lados, mais fortes quando a música cresce
+    for (let q = 0; q < 6; q++) { const l = q % 2 ? 1 : -1, z = -8 - 5 * q; poe(plano, mul(T(l * 5.2, 0, z), RZ(-l * (.32 + .28 * Math.sin(t * 1.1 + q * 1.7))), T(0, 5, 0), S(2.6, 10, 1)), m.feixe[(q + ato.i) % 4], { alfa: (.35 + .9 * bat * e.energia + 1.2 * e.ouroK) }); }
+    return e;
   }
 
   const ultima = [0, 1, 2, 3].map(c => D.notas.filter(n => n.c === c));
   const estado = (c, t) => { const L = ultima[c]; let a = 0, b = L.length; while (a < b) { const q = a + b >> 1; L[q].t <= t ? a = q + 1 : b = q; } const u = L[a - 1]; return u ? { u, e: t - u.t, segura: t < u.t + u.d } : { e: 99, segura: false }; };
-  function notas(t, bat) {
-    for (let c = 0; c < 4; c++) {   // os quatro botões
-      const s = estado(c, t), aceso = s.segura ? 1 : Math.exp(-Math.max(0, s.e - (s.u?.d || 0)) * 9), mola = 1 + .12 * aceso + .03 * bat;
-      poe(G.ficha, mul(T(XL(c), .04, 0), S(.4 * mola, .18, .4 * mola)), aceso > .35 ? m.aceso[c] : m.base);
-      poe(P.aro, mul(T(XL(c), .1, 0), RX(Math.PI / 2), S(.41 * mola)), m.nota[c]);
+  function pista(t, bat, e) {
+    poe(bloco, mul(T(0, -.17, -16), S(LP + .9, .3, 40)), m.lado);
+    poe(mPista, T(0, .004, 4), m.pista, { desl: [0, -(t * VEL / LP) % 1] });
+    for (let c = 0; c < 4; c++) {
+      poe(plano, mul(T(XL(c), .012, -16), RX(-Math.PI / 2), S(PASSO * .94, 40, 1)), m.veu[c]);
+      const s = estado(c, t), a = s.segura ? .8 : Math.exp(-Math.max(0, s.e) * 5); if (a > .02) poe(plano, mul(T(XL(c), .02, -4.6), RX(-Math.PI / 2), S(PASSO * .94, 9.2, 1)), m.faixa[c], { alfa: a });   // a faixa acende
+    }
+    for (const x of [-PASSO, PASSO]) poe(bloco, mul(T(x, .016, -16), S(.022, .012, 40)), m.batida);
+    poe(bloco, mul(T(0, .02, -16), S(.07, .035, 40)), m.linha);                                     // divisa entre as duas mãos
+    for (const l of [-1, 1]) {
+      poe(bloco, mul(T(l * (LP / 2 + .22), .05, -16), S(.36, .16, 40)), m.lado); poe(bloco, mul(T(l * (LP / 2 + .06), .12, -16), S(.05, .05 + .03 * bat, 40)), m.cor[l < 0 ? 0 : 3].luz);
+      if (Th.borda) for (const [z, k] of rolo(t, 1.6, VEL, 24, 3)) Th.borda(T(l * (LP / 2 + .24), .13, z), l, k, { ...e, perto: z > -10 });
+    }
+    for (let i = fconta(t, D.beats); i < D.beats.length; i++) { const z = -(D.beats[i] - t) * VEL; if (z < ZMIN) break; poe(bloco, mul(T(0, .018, z), S(LP, .012, i % 4 ? .025 : .07)), m.batida); }
+    // marca que cada som deixa na pista
+    for (let i = fconta(t, D.tempos) - 1; i >= 0 && t - D.tempos[i] < .7; i--) {
+      const q = D.toques[i], k = (t - q.t) / .7; for (const c of [...q.maos[0], ...q.maos[1]]) { const som = q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia', z = (som === 'bumbo' || q.ouro ? 3.6 : som === 'baixo' ? 2.9 : 2.3) * (.3 + .7 * fsm(k * 1.4)); poe(plano, mul(T(XL(c), .05 + .004 * c, 0), RX(-Math.PI / 2), RZ(som === 'prato' || som === 'melodia' ? k * 1.5 : c), S(z)), m.marca[som][q.ouro ? 4 : c], { alfa: 1.5 * (1 - k) ** 1.6 }); }
+    }
+  }
+
+  function notas(t, bat, e) {
+    for (let c = 0; c < 4; c++) {   // os quatro botões: poço de metal, luzes em volta e miolo que afunda
+      const s = estado(c, t), aceso = s.segura ? 1 : Math.exp(-Math.max(0, s.e - (s.u?.d || 0)) * 9), mola = 1 + .1 * aceso + .02 * bat, M = mul(T(XL(c), 0, 0), S(.45 * mola, .45, .45 * mola)), cor = m.cor[c];
+      if (Th.alvo) Th.alvo(M, c, cor, { ...e, aceso });
+      else {
+        poe(X.octo, mul(M, T(0, .06, 0), RY(Math.PI / 8), S(1.06, .16, 1.06)), m.poco); poe(aro, mul(M, T(0, .17, 0), RX(Math.PI / 2), S(.88)), cor.nota); poe(G.cilindro, mul(M, T(0, .15 - .08 * aceso, 0), S(.72, .12, .72)), aceso > .35 ? cor.luz : cor.fosco); poe(aroF, mul(M, T(0, .23 - .08 * aceso, 0), RX(Math.PI / 2), S(.46)), cor.luz);
+        for (let k = 0; k < 8; k++) poe(G.bolinha, mul(M, RY(k * Math.PI / 4), T(0, .17, 1), S(.075)), (k + Math.floor(e.fase * 2)) % 4 === 0 || aceso > .3 ? cor.luz : m.poco);
+      }
+      if (aceso > .05) poe(plano, mul(T(XL(c), .3, 0), RX(-Math.PI / 2 + .4), S(2.1)), m.halo[c], { alfa: .55 * aceso });
     }
     for (const q of D.toques) {
       if (q.t - t > ANTES) break;
@@ -180,16 +236,21 @@ function motorFaixas(canvas, D, fabrica) {
       const z = Math.min(0, -(q.t - t) * VEL), nasce = fsm((z - ZMIN) / 3);
       for (const lado of [0, 1]) {
         const L = q.maos[lado];
-        if (L.length > 1) poe(P.bloco, mul(T((XL(L[0]) + XL(L[1])) / 2, .17, z), S(PASSO * nasce, .09, .12)), q.ouro ? m.ouro : m.liga);
+        if (L.length > 1) { poe(bloco, mul(T((XL(L[0]) + XL(L[1])) / 2, .2, z), S(PASSO * nasce, .1, .16)), q.ouro ? m.ouro : m.liga); poe(plano, mul(T((XL(L[0]) + XL(L[1])) / 2, .27, z), RX(-Math.PI / 2), S(PASSO * 1.6, .9, 1)), m.halo[q.ouro ? 4 : L[0]], { alfa: .5 }); }
         for (const c of L) {
+          const som = q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia', cor = m.cor[q.ouro ? 4 : c];
           if (q.d > 0) {
-            const z2 = Math.max(ZMIN, -(q.t + q.d - t) * VEL), comp = z - z2;
-            if (comp > 0) { poe(P.bloco, mul(T(XL(c), .1, (z + z2) / 2), S(.34, .12, comp)), m.rastro[c]); poe(G.bolinha, mul(T(XL(c), .1, z2), S(.2)), m.nota[c]); }
+            const z2 = Math.max(ZMIN, -(q.t + q.d - t) * VEL);
+            if (z - z2 > .05) {   // rastro de segurar: a onda do som correndo por dentro
+              poe(bloco, mul(T(XL(c), .07, (z + z2) / 2), S(.52, .1, z - z2)), m.rastro[c]); for (const x of [-.27, .27]) poe(bloco, mul(T(XL(c) + x, .1, (z + z2) / 2), S(.05, .12, z - z2)), cor.luz);
+              for (let a = z; a > z2 + .02; a -= 1.1) { const b = Math.max(z2, a - 1.1); poe(plano, mul(T(XL(c), .135, (a + b) / 2), RX(-Math.PI / 2), S(.5, a - b, 1)), m.onda[som][c], { alfa: 1.3, desl: [0, -(t * 1.8) % 1] }); }
+              poe(aro, mul(T(XL(c), .14, z2), RX(Math.PI / 2), S(.24)), cor.nota);
+            }
           }
-          const s = .4 * nasce, cor = q.ouro ? m.ouro : m.nota[c];
-          poe(G.ficha, mul(T(XL(c), .2, z), S(s, .42 * nasce, s)), cor);
-          poe(G.ficha, mul(T(XL(c), .34, z), S(s * .52, .12, s * .52)), m.miolo);
-          poe(P.aro, mul(T(XL(c), .34, z), RX(Math.PI / 2), S(s * .76)), cor);
+          const s = .46 * nasce, M = mul(T(XL(c), .03, z), S(s, s * .92, s));
+          poe(aro, mul(M, T(0, .06, 0), RX(Math.PI / 2), S(1.07, 1.07, 1.3)), cor.luz);
+          NOTAS[som](M, cor, { ...e, perto: z > -11, v: c % 2, i: Math.round(q.t * 100), giro: t * 2 + q.t });
+          if (z > -12) poe(plano, mul(T(XL(c), .03, z), RX(-Math.PI / 2), S(1.5 * nasce)), m.halo[q.ouro ? 4 : c], { alfa: .35 + .25 * bat });
         }
       }
     }
@@ -216,16 +277,21 @@ function motorFaixas(canvas, D, fabrica) {
     x2.globalCompositeOperation = 'copy'; x2.drawImage(b1, 0, 0, 60, 107);
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = forca * .55; g.drawImage(b1, 0, 0, FW, FH); g.globalAlpha = forca; g.drawImage(b2, 0, 0, FW, FH); g.restore();
   }
+  function notinha(x, y, r, gira) { g.save(); g.translate(x, y); g.rotate(gira); g.beginPath(); g.ellipse(0, 0, r, r * .75, -.4, 0, FTAU); g.fill(); g.fillRect(r * .72, -r * 3.4, r * .3, r * 3.3); g.beginPath(); g.moveTo(r * .8, -r * 3.4); g.quadraticCurveTo(r * 2.4, -r * 2.8, r * 1.9, -r * 1.3); g.quadraticCurveTo(r * 1.8, -r * 2.3, r * .8, -r * 2.4); g.fill(); g.restore(); }
   function acertos(t) {
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     for (let i = fconta(t, D.tempos) - 1; i >= 0 && t - D.tempos[i] < 1.2; i--) {
-      const q = D.toques[i], e = t - q.t; if (e > .65) continue;
+      const q = D.toques[i], e = t - q.t; if (e > .9) continue;
       for (const c of [...q.maos[0], ...q.maos[1]]) {
-        const [x, y] = naTela([XL(c), .2, 0]), cor = q.ouro ? Th.ouro : Th.cores[c], f = q.ouro ? 1.45 : 1;
+        const [x, y] = naTela([XL(c), .2, 0]), cor = q.ouro ? Th.ouro : Th.cores[c], f = q.ouro ? 1.45 : 1, som = q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia', H = n => hash(i * 7 + c, n);
         clarao(x, y, 95 * f, cor, .9 * Math.exp(-e * 8));
-        if (e < .4) { const k = e / .4; g.globalAlpha = 1 - k; g.strokeStyle = cor; g.lineWidth = 7 * (1 - k) + 1; g.beginPath(); g.ellipse(x, y, (30 + 75 * fsm(k)) * f, (17 + 40 * fsm(k)) * f, 0, 0, FTAU); g.stroke(); }
-        for (let n = 0; n < 14 * f; n++) {
-          const a = -Math.PI * (.05 + .9 * hash(i * 7 + c, n)), v = (130 + 260 * hash(i, n + 40 + c)) * f, vida = .25 + .4 * hash(i, n + 80); if (e > vida) continue;
+        if (som === 'bumbo' || som === 'ouro') for (const [atraso, l] of [[0, 9], [.08, 4]]) { const k = (e - atraso) / .42; if (k > 0 && k < 1) { g.globalAlpha = 1 - k; g.strokeStyle = cor; g.lineWidth = l * (1 - k) + 1; g.beginPath(); g.ellipse(x, y, (34 + 120 * fsm(k)) * f, (18 + 56 * fsm(k)) * f, 0, 0, FTAU); g.stroke(); } }
+        if (som === 'caixa') for (let n = 0; n < 16; n++) { const a = -Math.PI * (n + .5 * H(n)) / 15, k = e / .22; if (k > 1) break; const r0 = 28 + 90 * k, r1 = r0 + 55 * (1 - k) * (.5 + H(n + 20)); g.globalAlpha = 1 - k; g.strokeStyle = n % 2 ? '#fff' : cor; g.lineWidth = 4 * (1 - k) + .5; g.beginPath(); g.moveTo(x + r0 * Math.cos(a), y + r0 * .8 * Math.sin(a)); g.lineTo(x + r1 * Math.cos(a), y + r1 * .8 * Math.sin(a)); g.stroke(); }
+        if (som === 'baixo') for (let n = 0; n < 3; n++) { const k = (e - n * .07) / .5; if (k <= 0 || k >= 1) continue; g.globalAlpha = (1 - k) * .9; g.strokeStyle = cor; g.lineWidth = 5 * (1 - k) + 1; g.beginPath(); for (let u = 0; u <= 60; u++) { const a = u / 60 * FTAU, r = 30 + 85 * k + 7 * Math.sin(a * 9 + e * 30); g[u ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * .5 * Math.sin(a)); } g.stroke(); }
+        if (som === 'prato') for (let n = 0; n < 26; n++) { const vida = .35 + .5 * H(n), k = e / vida; if (k > 1) continue; const a = -Math.PI * H(n + 30), v = 60 + 200 * H(n + 60), px = x + Math.cos(a) * v * k, py = y + Math.sin(a) * v * k * .9, r = (3 + 8 * H(n + 90)) * (1 - k) * (.6 + .4 * Math.sin(e * 40 + n)); g.globalAlpha = 1 - k; g.strokeStyle = n % 2 ? '#fff6d0' : cor; g.lineWidth = 1.8; g.beginPath(); g.moveTo(px - r, py); g.lineTo(px + r, py); g.moveTo(px, py - r); g.lineTo(px, py + r); g.stroke(); }
+        if (som === 'melodia') for (let n = 0; n < 4; n++) { const k = (e - n * .05) / .8; if (k <= 0 || k >= 1) continue; g.globalAlpha = 1 - k; g.fillStyle = n % 2 ? '#fff' : cor; notinha(x + (H(n) - .5) * 90 + 14 * Math.sin(k * 7 + n), y - 20 - 150 * fsm(k) * (.6 + .5 * H(n + 9)), 6 + 4 * H(n + 5), .3 * Math.sin(k * 6 + n)); }
+        for (let n = 0; n < (som === 'prato' || som === 'melodia' ? 6 : 14) * f; n++) {
+          const a = -Math.PI * (.05 + .9 * H(n + 120)), v = (130 + 260 * H(n + 140)) * f, vida = .25 + .4 * H(n + 180); if (e > vida) continue;
           const pos = u => [x + Math.cos(a) * v * u, y + Math.sin(a) * v * u + 330 * u * u], A = pos(e), B = pos(Math.max(0, e - .04));
           g.globalAlpha = 1 - e / vida; g.strokeStyle = n % 3 ? cor : '#ffffff'; g.lineWidth = 3.4 * (1 - e / vida) + .6; g.beginPath(); g.moveTo(...B); g.lineTo(...A); g.stroke();
         }
@@ -235,8 +301,22 @@ function motorFaixas(canvas, D, fabrica) {
     for (let c = 0; c < 4; c++) {   // segurando: chama no botão
       const s = estado(c, t); if (!s.segura) continue; const [x, y] = naTela([XL(c), .25, 0]);
       clarao(x, y, 62 + 8 * Math.sin(t * 38), Th.cores[c], .85);
-      for (let n = 0; n < 12; n++) { const p = (t * 2.6 + hash(n, c)) % 1, px = x + (hash(n, c + 9) - .5) * 70, py = y - 110 * p; g.globalAlpha = 1 - p; g.fillStyle = n % 3 ? Th.cores[c] : '#fff'; g.beginPath(); g.arc(px, py, 3.5 * (1 - p) + 1, 0, FTAU); g.fill(); }
+      for (let n = 0; n < 16; n++) { const p = (t * 2.6 + hash(n, c)) % 1, px = x + (hash(n, c + 9) - .5) * 70, py = y - 130 * p; g.globalAlpha = 1 - p; g.fillStyle = n % 3 ? Th.cores[c] : '#fff'; if (s.u.som === 'melodia' && n % 3 === 0) notinha(px, py, 5, .2); else { g.beginPath(); g.arc(px, py, 3.5 * (1 - p) + 1, 0, FTAU); g.fill(); } }
       g.globalAlpha = 1;
+    }
+    g.restore();
+  }
+  // o ar do lugar: poeira, brasa, neve, chuva, petala, bolha, faisca, folha
+  function ar(t, bat, energia) {
+    const { tipo, cor = '#ffffff', n = 46 } = Th.ar; g.save(); if (['brasa', 'faisca', 'poeira'].includes(tipo)) g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const p = hash(i, 201), v = .5 + hash(i, 202), prof = .4 + 1.2 * hash(i, 203) ** 2, gira = t * (1 + 2 * hash(i, 204)) + i, sobe = ['brasa', 'bolha', 'faisca'].includes(tipo), vel = { chuva: 1.5, neve: .12, petala: .14, folha: .16, poeira: .05, brasa: .2, bolha: .13, faisca: .5 }[tipo] ?? .1;
+      let y = ((p + t * vel * v) % 1) * (FH + 60) - 30; if (sobe) y = FH - y; const x = ((hash(i, 205) * 1.2 - .1) + .04 * Math.sin(gira)) * FW, meio = 1 - .75 * Math.exp(-(((x - FW / 2) / 130) ** 2)) * fsm((y - 260) / 200), c = Array.isArray(cor) ? cor[i % cor.length] : cor;
+      g.globalAlpha = meio * (.35 + .5 * hash(i, 206)) * (.7 + .5 * bat); g.fillStyle = g.strokeStyle = c;
+      if (tipo === 'chuva') { g.lineWidth = 1.2 * prof; g.globalAlpha *= .5; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 5 * prof, y + 34 * prof); g.stroke(); }
+      else if (tipo === 'petala' || tipo === 'folha') { g.save(); g.translate(x, y); g.rotate(gira); g.scale(1, .35 + .5 * Math.abs(Math.sin(gira * 1.3))); g.beginPath(); const r = 7 * prof; g.moveTo(-r, 0); g.quadraticCurveTo(0, -r, r, 0); g.quadraticCurveTo(0, r, -r, 0); g.fill(); g.restore(); }
+      else if (tipo === 'bolha') { g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, 7 * prof, 0, FTAU); g.stroke(); g.beginPath(); g.arc(x - 2.4 * prof, y - 2.4 * prof, 1.5 * prof, 0, FTAU); g.fill(); }
+      else { const r = (tipo === 'neve' ? 2.6 : 2) * prof; if (tipo !== 'neve') clarao(x, y, r * 5, c, g.globalAlpha * .8); g.globalAlpha = .8 * meio; g.beginPath(); g.arc(x, y, r * .8, 0, FTAU); g.fill(); }
     }
     g.restore();
   }
@@ -263,30 +343,31 @@ function motorFaixas(canvas, D, fabrica) {
     const i = fconta(t, D.dourados), atual = ATOS[i % ATOS.length], ant = ATOS[(i + ATOS.length - 1) % ATOS.length], k = i ? fsm(go / .8) : 1;
     const c = Object.fromEntries(['ceu', 'topo', 'nevoa', 'chao', 'luz'].map(n => [n, mistCor(ant[n], atual[n], k)]));
     const lin = h => [1, 3, 5].map(j => (parseInt(h.slice(j, j + 2), 16) / 255) ** 2.2);
-    Object.assign(cena, { olho: [0, 5, 6.5], alvo: [0, 5 - 8 * .375, 6.5 - 8 * .927], fov: 1.047, inclina: 0, ceu: lin(c.ceu).map(v => v + .05), chao: lin(c.chao), nevoa: lin(c.nevoa), nevD: .032,
+    Object.assign(cena, { olho: [0, 5, 6.5], alvo: [0, 5 - 8 * .375, 6.5 - 8 * .927], fov: 1.047, inclina: 0, lod: true, sombraZ: -6, ceu: lin(c.ceu).map(v => v + .05), chao: lin(c.chao), nevoa: lin(c.nevoa), nevD: .019,
       sol: [-.35, .8, .5], solCor: [1.7, 1.55, 1.45], luzes: [{ p: [-2.6, 1.6, .5], cor: Th.cores[0], f: .8 + .8 * bat, q: .35 }, { p: [2.6, 1.6, .5], cor: Th.cores[3], f: .8 + .8 * bat, q: .35 }, { p: [0, 3, -10], cor: c.luz, f: 3.5, q: .04 }] });
     return { ...c, i };
   }
   function cena3d(t, comMaos = true) {
     const bat = Math.exp(-(t - (D.beats[fconta(t, D.beats) - 1] ?? -9)) * 7), oi = fconta(t, D.dourados) - 1, go = oi < 0 ? 99 : t - D.dourados[oi], ato = clima(t, bat, go);
-    mundo(t, bat, go, ato); pista(t, bat);
-    if (t <= D.fim + .5) notas(t, bat);
+    const e = mundo(t, bat, go, ato); pista(t, bat, e);
+    if (t <= D.fim + .5) notas(t, bat, e);
     if (comMaos) for (const l of [0, 1]) desenharMao(l, t);
     return { bat, go, ato, tela: K.render() };
   }
   function desenhar(t) {
     const { bat, go, ato, tela } = cena3d(t);
     g.save();
+    { const c = [0, 1].map(c => estado(c, t)).filter(s => s.u?.som === 'bumbo' && s.e < .16).map(s => s.e); if (c.length) g.translate(0, 3.5 * (1 - Math.min(...c) / .16)); }   // o bumbo empurra a câmera
     if (go < .35) { const s = 7 * (1 - go / .35); g.translate((hash(t * 30 | 0, 1) - .5) * s, (hash(t * 30 | 0, 2) - .5) * s); }
     g.drawImage(tela, 0, 0, FW, FH);
-    // céu: degradê por cima do horizonte, onde o 3D deixou só a névoa
-    g.save(); g.globalCompositeOperation = 'screen'; const q = g.createLinearGradient(0, 0, 0, 230); q.addColorStop(0, ato.topo); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(-10, -10, FW + 20, 240); g.restore();
+    g.save(); g.globalCompositeOperation = 'screen'; const q = g.createLinearGradient(0, 0, 0, 230); q.addColorStop(0, mistCor(ato.topo, '#000000', .55)); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(-10, -10, FW + 20, 240); g.restore();
     bloom(tela, .22 + .1 * bat);
     if (go < .9) {
       const a = go / .9; g.save(); g.globalCompositeOperation = 'lighter'; clarao(FW / 2, 300, 560, Th.ouro, .5 * (1 - a) ** 2);
       g.translate(FW / 2, 300); g.rotate(go * .5); for (let n = 0; n < 18; n++) { g.rotate(FTAU / 18); g.fillStyle = Th.ouro; g.globalAlpha = (n % 2 ? .16 : .08) * (1 - a); g.beginPath(); g.moveTo(30, 0); g.lineTo(760, -(n % 2 ? 26 : 60)); g.lineTo(760, n % 2 ? 26 : 60); g.fill(); } g.restore();
     }
-    acertos(t);
+    ar(t, bat); acertos(t);
+    { const v = g.createRadialGradient(FW / 2, FH * .5, FW * .55, FW / 2, FH * .5, FH * .68); v.addColorStop(0, '#00000000'); v.addColorStop(1, '#05030acc'); g.fillStyle = v; g.fillRect(-10, -10, FW + 20, FH + 20); }
     if (go < .2) { g.globalAlpha = .18 * (1 - go / .2); g.fillStyle = '#fff3cf'; g.fillRect(-20, -20, FW + 40, FH + 40); g.globalAlpha = 1; }
     g.restore();
     topo(t, bat);
@@ -301,12 +382,12 @@ function motorFaixas(canvas, D, fabrica) {
   function capa({ musica = '', banda = '', slogan = 'TNTT BEATS CHALLENGE' } = {}) {
     const t = D.dourados.length ? D.dourados[0] - .28 : Math.min(8, D.dur / 2);
     const { tela } = cena3d(t);
-    g.drawImage(tela, 0, 0, FW, FH); bloom(tela, .35);
+    g.drawImage(tela, 0, 0, FW, FH); bloom(tela, .3); ar(t, .5);
     g.fillStyle = '#0b061466'; g.fillRect(0, 120, FW, 290);
     const linhas = String(musica).toUpperCase().split('|');
     linhas.forEach((l, i) => letreiro(l.trim(), FW / 2, 215 + i * 78 - (linhas.length - 1) * 30, 86, '#ffffff', 16));
     if (banda) letreiro(String(banda).toUpperCase(), FW / 2, 250 + (linhas.length - 1) * 48 + 45, 30, Th.ouro, 8);
     letreiro(slogan, FW / 2, 376 + (linhas.length - 1) * 18, 28, Th.cores[2], 8);
   }
-  return { desenhar, capa };
+  return { desenhar, capa, falta };
 }

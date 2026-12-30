@@ -34,21 +34,31 @@ No fim do arquivo, depois de `TEMAS.nome={...}`, vem o bloco (modelos: `temas/pr
 
 ## Modo 4 faixas (`temas-faixas/NOME.js`)
 
-`TEMAS_FAIXAS.nome = K => ({...})`, em 3D, com as peças do `palco3d.js` (nada de pixel art). Modelos: `temas-faixas/neon.js` e `temas-faixas/alem.js`.
+`TEMAS_FAIXAS.nome = K => ({...})`, em 3D, com as peças do `palco3d.js` e do `kitfaixas.js` (nada de pixel art, nada de forma lisa e de uma cor só). Modelos: `posto.js`, `neon.js` e `alem.js`. O `publicar_tema.py` abre o tema, desenha quadros, conta as peças e recusa o que estiver simples.
 
-| Peça | O que é |
-|---|---|
-| `cores` | 4 cores das faixas |
-| `atos` | 5 climas `{ceu, topo, nevoa, chao, luz}`; muda a cada dourado. Manter escuros, para as notas aparecerem |
-| `lateral(M, v, lado, e)` | figuras dos dois lados (até ~1,8 de altura), reagindo à batida |
-| `marco(M, v, lado, e)` | construções altas ao longe |
-| `portal(M, e)` | arco sobre a pista a cada 8 batidas (vão livre de 4,6 de largura) |
-| `voador(M, n, e)` | coisas no ar |
-| `horizonte(M, e)` | a peça grande no fundo |
-| `mao({lado, base, junta, ponta, largo, desce, P})` | o dedão temático; `largo` 0 a 1 = deitado sobre duas faixas |
+| Peça | O que é | Mínimo |
+|---|---|---|
+| `cores`, `ar` | 4 cores das faixas; o ar do lugar `{tipo, cor, n}`: poeira, brasa, neve, chuva, petala, folha, bolha, faisca | |
+| `atos` | climas `{ceu, topo, nevoa, chao, luz}`; muda a cada dourado | 5 |
+| `pintaPista(x, w, h)`, `pintaChao(x, w, h)` | ladrilhos de 1024x1024 que se repetem e correm com a música: material, desgaste, rachadura, marca, símbolo da história. Escuros. Use `K.P` (os pintores já repetem sem emenda) | 4 camadas |
+| `pintaCeu(x, w, h, ato, i)` | céu de 1600x640 de cada clima: degradê, nuvens ou estrelas, astro, silhuetas ao longe | 4 camadas |
+| `notas: {bumbo, baixo, caixa, prato, melodia, ouro}` | um objeto por tipo de som, `(M, c, e)`, raio 1, base em y = 0. `c` = `{nota, luz, fosco}` da faixa. O objeto lembra o som E o tema (bumbo = pneu, reator, caveira) e se mexe | 5 sons |
+| `borda(M, l, k, e)` | mureta da pista, uma peça a cada 1,6 | 2 variações |
+| `elenco` | quem está dos dois lados `(M, v, l, e)`: gente, criaturas, bichos e objetos com cara, silhuetas bem diferentes. `v` muda corpo, roupa e dança; `e.perto` diz se vale desenhar detalhe | 6 |
+| `multidao` | a fileira de trás, mais simples | |
+| `marcos`, `voadores` | construções ao longe; coisas no ar | 3 e 3 |
+| `portal(M, e)`, `horizonte(M, e)` | arco a cada 8 batidas (vão livre de 4,6); a peça gigante do fundo, que reage no dourado (`e.ouroK`) | |
+| `mao: a => dedao(estilo, a, {...})` | os dedões | |
 
-`e` = `{t, bat, go, fase, ouroK}`. Também: `titulo`, `sub`, `elogios`, `ouroTxt`, `fimTxt`, `pista`. Textos sempre em inglês.
-Cuidado: cores muito claras estouram com o brilho; use tons médios em mãos, chão e laterais.
+`e` = `{t, bat, go, fase, ouroK, energia, dur, perto}`. Também: `titulo`, `sub`, `elogios`, `ouroTxt`, `fimTxt` (em inglês) e `tampa` (superfície do miolo dos botões).
+
+**Superfícies.** Todo material grande leva `grao`: `mat(cor, { grao: 'couro', cor2, esc, rel, forca })`. Tipos: couro, madeira, pedra, escama, escovado, ferrugem, pelo, tecido, pele, osso, painel, purpurina, lava, tijolo, pena, listras, bolinhas, xadrez, manchas. Pelo menos 7 diferentes por tema.
+
+**Kit.** `gente(M, v, l, e, {roupas, calcas, extras, estilos, enfeite})`, `criatura(M, v, l, e, {pele, barriga, olho, forma, chifres, bracos})`, `bicho`, `palito`, `luz(cor)`, `P` (pintores) e `X` (malhas prontas: gota, raio, cristal, engrenagem, asa, garra, lua...).
+
+**Dedões.** Escolha pela história da música e não repita o do tema anterior: `humano` (unha pintada, anel, manga), `monstro` (escama, espinhos, garra), `animal` (pelo e garras), `zumbi`, `esqueleto`, `pedra` (com `lava`), `madeira`, `tentaculo`, `robo`. Enfeite sempre: pulseira, corrente, cicatriz, manga.
+
+Cuidados: a pista fica mais escura e calma que os botões; cores claras estouram com o brilho (use tons médios); nada de `Math.random`.
 
 ## Variedade
 

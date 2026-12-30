@@ -344,7 +344,7 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
     for a in escolhidos:
         nota = dict(t=round(float(a["t"]), 3), p=a["k"] % 2, d=round(float(a.get("d", 0)), 3), dupla=False)
         if dedoes:
-            nota.update(g=1, f=round(float(a["v"]), 3))
+            nota.update(g=1, f=round(float(a["v"]), 3), som=("bumbo", "caixa", "baixo", "melodia")[a["k"]])
             if fixas: nota.update(q=DEDAO_DA_FAIXA[a["k"]], p=DEDAO_DA_FAIXA[a["k"]] // 2)
         elif vias == 4: nota["q"] = SETA_DA_FAIXA[a["k"]]
         notas.append(nota)
@@ -353,6 +353,22 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
         for i, n in enumerate(n for n in notas if not n["dupla"]): n["p"] = i % 2
     contagem = {nome: sum(1 for a in escolhidos if a["k"] == k) for k, nome in enumerate(("bumbo", "caixa", "baixo", "voz e melodia")) if k in trilhas}
     return notas, sorted(o for o in escolhidos_ouro if 1.5 <= o <= dur - .6), contagem
+
+def tipos_de_som(S, f, fps, notas):
+    """Que tipo de som nasce em cada nota (bumbo, baixo, caixa, prato ou melodia), pela faixa que mais cresce no ataque.
+    É aproximado; serve para o vídeo dar a cada nota a aparência do que está tocando."""
+    B = np.stack([np.sqrt((S[:, (f >= a) & (f < b)] ** 2).sum(1)) for a, b in ((30, 110), (110, 300), (300, 2500), (5000, 10000))], 1)
+    soltas = [n for n in notas if not n["dupla"] and "som" not in n]
+    if not soltas: return notas
+    q, D = len(S), []
+    for n in soltas:
+        i = max(3, min(q - 5, int(np.floor(n["t"] * fps + .5))))
+        D.append(np.maximum(0, B[i:i+4].max(0) - np.minimum(B[i-3], B[i-2])))
+    D = np.array(D); D = D / (np.percentile(D, 90, axis=0) + 1e-9)
+    for n, (g, b, m, a) in zip(soltas, D):
+        n["som"] = ("caixa" if m > .4 and a > .4 and max(m, a) >= .8 * g else "bumbo" if g >= .3 and g >= .8 * max(b, m, a)
+                    else "prato" if a >= max(b, m) else "baixo" if b >= m else "melodia")
+    return notas
 
 def notas_batida(y, S, f, batidas, ouros, batida, dur):
     """--seguir batida: cada botão é um bumbo (grave, esquerda) ou uma caixa/palma (agudo, direita), na grade de
@@ -382,7 +398,7 @@ def notas_batida(y, S, f, batidas, ouros, batida, dur):
         if any(abs(t - c) < .2 for c in certos): continue
         meio, parte = (k // 4 // 2) % 2, k % 4   # qual das duas faixas do lado: muda a cada 2 batidas
         via = meio if lado == 0 else 2 + (0 if parte == 3 else 1 if parte == 2 else meio)
-        notas.append(dict(t=round(t, 3), p=lado, d=0, dupla=False, g=float(1 - lado), f=round(float(v), 3), q=via))
+        notas.append(dict(t=round(t, 3), p=lado, d=0, dupla=False, g=float(1 - lado), f=round(float(v), 3), q=via, som=("bumbo", "caixa")[lado]))
     notas.sort(key=lambda n: (n["t"], n["p"]))
     return notas, sorted(certos)
 
@@ -667,6 +683,11 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         notas.append(nota)
         livre[lado] = t + hold + nivel["lado"]
 
+    if livres:
+        if seguir == "bumbo":
+            for n in notas:
+                if not n["dupla"]: n["som"] = "bumbo"
+        tipos_de_som(S, f, fps, notas)
     return fechar(notas, ouros)
 
 def escolher_tema(y, mapa):

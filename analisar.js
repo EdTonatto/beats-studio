@@ -294,6 +294,20 @@ function acharCaixas(y, L, q, fps, bumbos) {
   return t.map((x, k) => ({ t: x, v: Math.min(1, amp[k] / ref), ok: amp[k] > .45 * ref && (!com[k] || amp[k] > vaza + .3 * ref) })).filter(c => c.ok);
 }
 
+// que tipo de som nasce em cada nota (bumbo, baixo, caixa, prato ou melodia), pela faixa que mais cresce no ataque; aproximado
+function tiposDeSom(L, q, fps, notas) {
+  const bandas = [[30, 110], [110, 300], [300, 2500], [5000, 10000]].map(([a, b]) => binsDe(a, b, N / 2 + 1)), soltas = notas.filter(n => !n.dupla && !n.som);
+  if (!soltas.length) return notas;
+  const memo = new Map(), B = i => { if (!memo.has(i)) memo.set(i, bandas.map(ks => { let s = 0; for (const k of ks) { const m = Math.expm1(L[i][k]) / 10; s += m * m; } return Math.sqrt(s); })); return memo.get(i); };
+  const D = soltas.map(n => { const i = Math.max(3, Math.min(q - 5, Math.floor(n.t * fps + .5))); return [0, 1, 2, 3].map(b => Math.max(0, Math.max(B(i)[b], B(i + 1)[b], B(i + 2)[b], B(i + 3)[b]) - Math.min(B(i - 3)[b], B(i - 2)[b]))); });
+  const ref = [0, 1, 2, 3].map(b => pct(D.map(d => d[b]), 90) + 1e-9);
+  soltas.forEach((n, k) => {
+    const [g, b, m, a] = D[k].map((v, j) => v / ref[j]);
+    n.som = m > .4 && a > .4 && Math.max(m, a) >= .8 * g ? 'caixa' : g >= .3 && g >= .8 * Math.max(b, m, a) ? 'bumbo' : a >= Math.max(b, m) ? 'prato' : b >= m ? 'baixo' : 'melodia';
+  });
+  return notas;
+}
+
 // seguir "batida": cada botão é um bumbo (grave, esquerda) ou uma caixa (agudo, direita), na grade de semicolcheias
 function notasBatida(y, L, q, fps, batidas, ouros, batida, dur) {
   const bumbos = acharBumbos(y, L, q, fps, batidas), caixas = acharCaixas(y, L, q, fps, bumbos);
@@ -313,7 +327,7 @@ function notasBatida(y, L, q, fps, batidas, ouros, batida, dur) {
   for (const e of ev) {
     if (certos.some(c => Math.abs(e.t - c) < .2)) continue;
     const meio = Math.floor(e.k / 8) % 2, parte = e.k % 4;   // qual das duas faixas do lado: muda a cada 2 batidas
-    notas.push({ t: r3(e.t), p: e.lado, d: 0, dupla: false, g: 1 - e.lado, f: r3(e.v), q: e.lado === 0 ? meio : 2 + (parte === 3 ? 0 : parte === 2 ? 1 : meio) });
+    notas.push({ t: r3(e.t), p: e.lado, d: 0, dupla: false, g: 1 - e.lado, f: r3(e.v), som: e.lado ? 'caixa' : 'bumbo', q: e.lado === 0 ? meio : 2 + (parte === 3 ? 0 : parte === 2 ? 1 : meio) });
   }
   notas.sort((a, c) => a.t - c.t || a.p - c.p);
   return { notas, ouros: certos.sort((a, c) => a - c) };
@@ -577,6 +591,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     livre[lado] = t + hold + nivel.lado;
   });
 
+  if (livres) { if (seguir === 'bumbo') for (const n of notas) if (!n.dupla) n.som = 'bumbo'; tiposDeSom(L, q, fps, notas); }
   const passo = Math.floor(fps / 10);
   return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
     energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3), tons: ouros.map(o => tomDe(y, o)) };
