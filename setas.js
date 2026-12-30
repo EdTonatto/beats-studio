@@ -227,7 +227,7 @@ function motorSetas(canvas, D, fabrica) {
       return;
     }
     // abertura: chamada para quem assiste
-    const primeira = D.tempos[0] ?? D.dur, sai = 1 - sm((t - Math.max(.8, primeira - ANTES - .2)) / .4);
+    const primeira = D.tempos[0] ?? D.dur, sai = 1 - sm((t - Math.max(1.4, primeira - ANTES + .3)) / .4);   // fica pelo menos 1,4 s, mesmo com as primeiras setas já subindo
     if (sai > 0) {
       g.globalAlpha = sai; txt(T.titulo, CX, 400, 58, '#fff', 10); txt(T.sub, CX, 455, 26, T.cores[1], 5);
       const falta = primeira - t; if (falta > 0 && falta < 3 * beat) txt(String(Math.ceil(falta / beat)), CX, 540, 70, T.ouro, 9);
