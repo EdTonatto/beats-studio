@@ -28,10 +28,10 @@ const aneis = () => $('modo').value === 'aneis', setas = () => $('modo').value =
 
 // Modo setas (dança): mesmo setas.js e mesmos temas do gerador em Python.
 async function criarSetas(tema, codigoTema, mapa, opcoes) {
-  const motor = await texto('setas.js');
+  const [motor, palco] = await Promise.all([texto('setas.js'), texto('palco3d.js')]);
   const canvas = document.createElement('canvas');
   const n = JSON.stringify(tema);
-  return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_SETAS={};\n${codigoTema}\n${motor}\n
+  return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_SETAS={};\n${palco}\n${codigoTema}\n${motor}\n
     if(!TEMAS_SETAS[${n}])throw new Error('Esse arquivo não define o tema de setas '+${n});
     const D=planejarSetas(mapa,opcoes), m=motorSetas(canvas,D,TEMAS_SETAS[${n}]);
     return {canvas,D,desenhar:m.desenhar,capa:m.capa};`)(mapa, opcoes, canvas);

@@ -14,7 +14,7 @@ def pagina(p, tema, mapa, semente):
     pg.on("pageerror", lambda e: erros.append(str(e)))
     pg.set_content('<meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas></body>')
     ler = lambda *n: open(os.path.join(RAIZ, *n), encoding="utf-8").read()
-    pg.add_script_tag(content="const TEMAS_SETAS={};\n" + ler("temas-setas", tema + ".js") + "\n" + ler("setas.js"))
+    pg.add_script_tag(content="const TEMAS_SETAS={};\n" + ler("palco3d.js") + "\n" + ler("temas-setas", tema + ".js") + "\n" + ler("setas.js"))
     D = pg.evaluate("""([mapa, opc, tema]) => { window.D = planejarSetas(mapa, opc);
         window.M = motorSetas(document.getElementById('c'), D, TEMAS_SETAS[tema]); return {fim: D.fim, passos: D.passos.length, setas: D.setas.length, dourados: D.dourados}; }""",
         [mapa, dict(semente=semente), tema])

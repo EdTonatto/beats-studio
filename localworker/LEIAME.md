@@ -23,7 +23,7 @@ Opções:
 - --modo aneis             bola presa em anéis (temas em ../temas-aneis/; auto = neon)
 - --semente 7              modo anéis: o mesmo número dá o mesmo vídeo
 - --abrir 16,32            modo anéis: escolhe quando a música abre (segundos do trecho)
-- --modo setas             dança com quatro setas e um dançarino (temas em ../temas-setas/; auto = neon); --semente muda a coreografia
+- --modo setas             dança com quatro setas e um dançarino (temas em ../temas-setas/; auto = neon); --semente muda a coreografia; o tema blefe é em 3D (WebGL2) e fica bem mais lento sem placa de vídeo
 
 Arquivos:
 - analisar.py: batida, botões e momentos dourados
