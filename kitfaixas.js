@@ -105,7 +105,7 @@ function kitFaixas(K, hash) {
 
   // ---------- dedões ----------
   // Esculpido como dedo de verdade: base grossa, nó, polpa e unha. estilo: 'humano', 'monstro', 'animal', 'robo', 'esqueleto', 'zumbi', 'pedra', 'madeira', 'tentaculo'.
-  // o: { pele, unha, manga, anel, detalhe (materiais), grosso, unhaLonga, pulseira(quadro, lado), enfeite(tubo, lado, e) }
+  // o: { pele, unha, manga, anel, detalhe, palma (materiais), grosso, unhaLonga, fino, rugas(v, angulo), pulseira(quadro, lado), enfeite(tubo, lado, e) }
   const cr = (P, v) => { const n = P.length - 3, k = min(n - 1, floor(v * n)), t = v * n - k, [a, b, c, d] = [P[k], P[k + 1], P[k + 2], P[k + 3]]; return b.map((_, i) => .5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t * t * t)); };
   const perfil = (L, v) => { let i = 1; while (i < L.length - 1 && L[i][0] < v) i++; const [a, x] = L[i - 1], [b, y] = L[i]; return x + (y - x) * sm((v - a) / (b - a)); };
   function dedao(estilo, { lado, base, junta, ponta, desce }, o = {}) {
@@ -121,13 +121,14 @@ function kitFaixas(K, hash) {
       if (estilo === 'zumbi') r *= 1 + .05 * sin(a * 3 + v * 33) * sin(v * 47);
       if (estilo === 'pedra') r *= 1 + .1 * Math.sign(sin(a * 3.5 + floor(v * 9) * 1.7)) * .6 + .04 * sin(a * 9);
       if (estilo === 'tentaculo') r *= 1 + .035 * sin(v * 120);
+      if (o.rugas) r *= 1 + o.rugas(v, Math.atan2(sin(a - tw), c));
       return r * cor(v);
     };
     const pele = o.pele || m('#c98a62', { ro: .5, pele: .6, grao: 'pele', esc: 8, cor2: '#a34f38' });
     const quadroDe = eixo2 => 0;
     if (estilo === 'esqueleto') return dedaoOsso({ lado, base, junta, ponta: fim, desce, tras }, o);
     if (estilo === 'robo') return dedaoRobo({ lado, base, junta, ponta: fim, desce, tras, eixo }, o);
-    const t = tubo(id, eixo, raio, { nu: 28, nv: 72 }); poe(t, T(0), { ...pele, guv: [.42, 5] });
+    const t = tubo(id + (o.fino ? 'f' : ''), eixo, raio, o.fino ? { nu: 56, nv: 190 } : { nu: 28, nv: 72 }); poe(t, T(0), { ...pele, guv: [.42, 5] });
     // unha, garra ou almofadinhas
     if (estilo === 'humano' || estilo === 'zumbi' || estilo === 'madeira') {
       const vf = o.unhaLonga ? 1.0 : .972, un = tubo(id + 'u', eixo, (v, a) => (perfil(PERF, min(v, .955)) * gr) * (1 - .16 * cos(a - tw) ** 2) * (1.035 - (v > .955 ? (v - .955) * 3.2 : 0)) + .004, { nu: 14, nv: 14, v: [.82, vf], ang: (u, k) => tw + u * .98 * Math.sqrt(max(0, 1 - max(0, 1 - k * 2.4) ** 2.4)) * (k > .9 ? 1 - (k - .9) * (o.unhaLonga ? 3.5 : 1.6) : 1) });
@@ -141,7 +142,7 @@ function kitFaixas(K, hash) {
     if (o.anel) { const A = t.quadro(.47); poe(rosca2, mul(A, S(.415 * gr, .37 * gr, .42)), o.anel); poe(X.cristal, mul(t.pele(.47, 0, 1.02), S(.12, .1, .12)), o.pedraAnel || luz('#3cc8ff', .5)); }
     if (o.manga) { const mg = tubo(id + 'm', eixo, (v, a) => perfil([[0, .84], [.3, .66], [.39, .62], [.4, .5]], v) * gr * (1 + .035 * sin(v * 90 + 2 * sin(a * 2))), { nu: 24, nv: 26, v: [0, o.mangaAte || .4] }); poe(mg, T(0), { ...o.manga, guv: [.55, 5] }); if (o.punho) poe(rosca3, mul(t.quadro((o.mangaAte || .4) - .015), S(.6 * gr, .55 * gr, .7)), o.punho); }
     // mão por trás: palma e os outros dedos fechados em volta do aparelho
-    if (!o.semPalma) for (let n = 0; n < 3; n++) { const A = [base[0] + lado * (.55 + .02 * n), base[1] - .32 - .1 * n, base[2] + .3 + .42 * n], C = [A[0] - lado * .55, A[1] - .1, A[2] + .02]; poe(X.membro, mul(osso(A, C), S(.2 * gr, .1, .2 * gr)), pele); }
+    if (!o.semPalma) for (let n = 0; n < 3; n++) { const A = [base[0] + lado * (.55 + .02 * n), base[1] - .32 - .1 * n, base[2] + .3 + .42 * n], C = [A[0] - lado * .55, A[1] - .1, A[2] + .02]; poe(X.membro, mul(osso(A, C), S(.2 * gr, .1, .2 * gr)), o.palma || pele); }
     o.enfeite?.(t, lado, eixo); return t;
   }
   const rosca2 = rosca(1, .13, 40, 10), rosca3 = rosca(1, .1, 40, 10);
