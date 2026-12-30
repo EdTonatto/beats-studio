@@ -1,11 +1,16 @@
 """Publica um tema no repositório: na página (temas/) e na versão Python (localworker/temas/).
 
     python localworker/publicar_tema.py caminho/NOME.js "Nome na lista (gênero)"
+
+O tema precisa seguir o padrão cheio (veja PADRAO.md). Para publicar mesmo assim: --incompleto no fim.
 """
 import json, re, shutil, sys
 from pathlib import Path
 
 raiz = Path(__file__).resolve().parent.parent
+incompleto = "--incompleto" in sys.argv
+if incompleto:
+    sys.argv.remove("--incompleto")
 if len(sys.argv) != 3:
     sys.exit(__doc__)
 origem, rotulo = Path(sys.argv[1]).resolve(), sys.argv[2]
@@ -21,6 +26,18 @@ elif re.search(rf"TEMAS\.{nome}\s*=", codigo):
     pastas = [raiz / "temas", raiz / "localworker" / "temas"]
 else:
     sys.exit(f"O arquivo precisa definir TEMAS.{nome}=..., TEMAS_ANEIS.{nome}=... ou TEMAS_SETAS.{nome}=...")
+# padrão cheio: cada modo tem as peças que deixam o vídeo preenchido e variado
+sem_comentario = re.sub(r"//[^\n]*|/\*.*?\*/", "", codigo, flags=re.S)
+tem = lambda k: re.search(rf"\b{k}\s*[:(=,}}]", sem_comentario)
+if "TEMAS_ANEIS" in codigo:
+    falta = [k for k in ("cenario", "moldura") if not tem(k)]
+elif "TEMAS_SETAS" in codigo:
+    falta = [] if tem("cheio") or tem("cena3d") or tem("cenario") else ["cheio (preset), cena3d (3D) ou cenario (2D)"]
+    if "presetSetas" in codigo and not tem("cheio"): falta = ["cheio"]
+else:
+    falta = [k for k in ("atos", "plateia", "marcos", "arco", "voadores") if not tem(k)]
+if falta and not incompleto:
+    sys.exit(f"O tema {nome} ainda não segue o padrão cheio. Falta: {', '.join(falta)}. Veja PADRAO.md.")
 for destino in (p / origem.name for p in pastas):
     if origem != destino:
         shutil.copyfile(origem, destino)

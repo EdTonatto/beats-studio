@@ -6,6 +6,7 @@ TEMAS_SETAS.rock90 = ctx => presetSetas(ctx, A => {
   const poster = (t1, t2, c1, c2) => pintura(256, 360, (x, w, h) => { x.fillStyle = c1; x.fillRect(0, 0, w, h); x.fillStyle = c2; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(w / 2, 170, 100 - i * 32, 0, TAU); x.fillStyle = i % 2 ? c1 : c2; x.fill(); } estrelaT(x, w / 2, 170, 34, c2); letra(x, t1, w / 2, 48, 46, '#ffffff', '#ffe0a0'); letra(x, t2, w / 2, 306, 40, '#ffffff', '#ffe0a0'); x.fillStyle = '#ffffff55'; for (const [a, b] of [[4, 4], [w - 40, 4]]) x.fillRect(a, b, 36, 18); });
   const cartazes = [poster('LOUD', 'TONIGHT', '#8a2a3a', '#e8c040'), poster('GARAGE', 'LIVE', '#1a5a5a', '#e87a30'), poster('NOISE', 'CLUB', '#3a2a6a', '#a8d040'), poster('FUZZ', 'FEST', '#a04a1a', '#201428')];
   return {
+    cheio: { formacao: 'larga', pedestal: 'disco', varal: 'lanternas', publico: 12 },
     cores, sub: 'turn it up', elogios: ['RAD', 'SICK', 'GNARLY', 'SWEET', 'LOUD'], ouroTxt: 'MOSH!', fimTxt: 'WHATEVER!', topo: ['#140e10', '#2c1c18'],
     roupa: { pele: '#f0bc98', olho: ['#1a3a2a', '#4aa878'], batom: '#8a2040', penteado: 'longo', cabelo: '#5a3418', mecha: '#8a5a2a', chapeu: 'gorro', corChapeu: '#3a5a4a', jaqueta: '#a8202c', xadrez: '#140a10', detalhe: '#2a1a20', camisa: '#c8c4bc', calca: '#4a6a9a', tenis: '#2a2830', sola: '#e8e4dc', corAcess: '#f4f0e8', rasgo: true, calcaLarga: 1.3 },
     luz: { esq: '#ff9a3c', dir: '#4a9a9a', atras: '#ffb860', alto: '#ffe0b0', ceu: [.32, .24, .2], chao: [.11, .08, .06] },

@@ -5,6 +5,7 @@ TEMAS_SETAS.anos70 = ctx => presetSetas(ctx, A => {
   const franja = cores.concat('#ffb21f').map(c => mat(c, { metal: .7, ro: .22 })), espelho = mat('#e8ecff', { metal: 1, ro: .06, brilho: .12 }), piso = cores.map(c => [mat(c, { ro: .2, brilho: .12 }), mat(c, { ro: .2, brilho: .9 })]);
   const vinil = mat('#141018', { ro: .14, borda: 1.2 }), lava = cores.map(c => mat(c, { ro: .15, brilho: .9 })), vidro = mat('#ffd9a0', { ro: .05, alfa: .35, sombra: false }), metal = mat('#c9a227', { metal: .9, ro: .25 });
   return {
+    cheio: { formacao: 'escada', pedestal: 'disco', varal: 'discos', publico: 18 },
     cores, sub: 'get down and groove', elogios: ['GROOVY', 'FUNKY', 'FAR OUT', 'DYNAMITE', 'SMOOTH'], ouroTxt: 'BOOGIE!', fimTxt: 'SO GROOVY!', topo: ['#2a0a18', '#6a1a40'],
     roupa: { pele: '#8a5434', olho: ['#4a200a', '#c87a2a'], batom: '#d0306a', penteado: 'afro', cabelo: '#2a1408', mecha: '#5a2c12', chapeu: 'faixa', corChapeu: '#ffb21f', jaqueta: '#fff1dc', detalhe: '#c8780a', camisa: '#ff5a2a', calca: '#7a2ad0', tenis: '#ffe0a0', sola: '#c8501a', corAcess: '#ffc83a', boca: true, plataforma: true, gola: true, colar: true },
     luz: { esq: '#ff7a1f', dir: '#c83cff', atras: '#ffc23c', alto: '#ffd9a0', ceu: [.34, .2, .26], chao: [.12, .07, .05] },

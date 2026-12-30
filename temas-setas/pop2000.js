@@ -5,6 +5,7 @@ TEMAS_SETAS.pop2000 = ctx => presetSetas(ctx, A => {
   const cromo = mat('#eaf0ff', { metal: 1, ro: .07 }), cromoR = mat('#ffb8e0', { metal: .85, ro: .12 }), bolha = mat('#d8f0ff', { ro: .03, alfa: .28, brilho: .3, sombra: false }), branco = mat('#f8f6ff', { ro: .25 }), prata = mat('#c8d4f0', { metal: 1, ro: .18, brilho: .06 });
   const neon = cores.map(c => mat(c, { ro: .2, brilho: .9, sombra: false })), gel = cores.map(c => mat(c, { ro: .06, borda: 1.2, brilho: .15 }));
   return {
+    cheio: { formacao: 'arco', pedestal: 'neon', varal: 'baloes', publico: 14 },
     cores, sub: 'strike a pose', elogios: ['FABULOUS', 'ICONIC', 'FRESH', 'SO FLY', 'BLING'], ouroTxt: 'BLING!', fimTxt: 'ICONIC!', topo: ['#1a1a5a', '#4a3a9a'],
     roupa: { pele: '#f2c4a0', olho: ['#0a2a6a', '#3a9aff'], batom: '#ff4aa8', penteado: 'chiquinhas', cabelo: '#f4cc60', mecha: '#ff6ac0', chapeu: null, oculos: true, jaqueta: '#ff6ac0', detalhe: '#f8f6ff', camisa: '#f8f6ff', calca: '#7ab0f0', tenis: '#ffffff', sola: '#c0a0ff', corAcess: '#d8c8ff', boca: true, umbigo: true, manga: 'curta', colar: true, plataforma: true },
     luz: { esq: '#d0409a', dir: '#3098c8', atras: '#8a70c0', alto: '#a0a8c0', ceu: [.2, .18, .32], chao: [.08, .07, .13] },

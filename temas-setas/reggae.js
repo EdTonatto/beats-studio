@@ -10,6 +10,7 @@ TEMAS_SETAS.reggae = ctx => presetSetas(ctx, A => {
       for (let k = 0; k < 3; k++) poe(G.bola, mul(T(X + .13 * (k - 1), Y - .15, z + .1), S(.11)), coco);
     }
   return {
+    cheio: { formacao: 'larga', pedestal: 'cubos', varal: 'lanternas', publico: 14 },
     cores, sub: 'feel the vibes', elogios: ['IRIE', 'EASY', 'SUNNY', 'CHILL', 'SWEET'], ouroTxt: 'IRIE!', fimTxt: 'ONE LOVE!', topo: ['#10301c', '#5a5a20'],
     roupa: { pele: '#7a482c', olho: ['#2a1004', '#90541a'], batom: '#b03048', penteado: 'longo', cabelo: '#2a1608', mecha: '#8a5a20', chapeu: 'gorro', corChapeu: '#e83020', jaqueta: '#1ca048', detalhe: '#ffcc20', camisa: '#fff4d8', calca: '#c8a870', tenis: '#8a5a28', sola: '#e83020', corAcess: '#ffcc20', colar: true, manga: 'curta' },
     luz: { esq: '#ff6a2a', dir: '#3ad060', atras: '#ffc23c', alto: '#ffe0a0', ceu: [.32, .28, .2], chao: [.13, .1, .05] },

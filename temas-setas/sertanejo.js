@@ -4,6 +4,7 @@ TEMAS_SETAS.sertanejo = ctx => presetSetas(ctx, A => {
   const cores = ['#a050e0', '#1aa0e8', '#40c840', '#f03c30'];
   const feno = mat('#d8a838', { ro: .9 }), corda = mat('#8a5a24', { ro: .8 }), madeira = mat('#7a4420', { ro: .7 }), creme = mat('#fff0d0', { ro: .5 }), cromo = mat('#dfe4f2', { metal: 1, ro: .2 }), flag = cores.concat('#ffb21f').map(c => mat(c, { ro: .6 })), fogo = [mat('#ff4a12', { brilho: 1.4, sombra: false }), mat('#ff9a1f', { brilho: 1.7, sombra: false }), mat('#ffe45c', { brilho: 2, sombra: false })];
   return {
+    cheio: { formacao: 'arco', pedestal: 'disco', varal: 'bandeiras', publico: 16 },
     cores, sub: 'two steps and spin', elogios: ['YEEHAW', 'SWEET', 'HOWDY', 'SPIN IT', 'WILD'], ouroTxt: 'YEEHAW!', fimTxt: 'YEEHAW!', topo: ['#0a1440', '#2a2a6a'],
     roupa: { pele: '#d89a70', olho: ['#2a1408', '#8a5a20'], batom: '#c82840', penteado: 'longo', cabelo: '#5a2a10', mecha: '#a85a24', chapeu: 'vaqueiro', corChapeu: '#c8904a', jaqueta: '#c82030', xadrez: '#1c1030', detalhe: '#5a2c10', camisa: '#fff0d8', calca: '#3060a8', tenis: '#8a4a20', sola: '#3a1c08', corAcess: '#ffc83a', bota: true, manga: 'curta', gola: true },
     luz: { esq: '#ff8a2a', dir: '#ffb84a', atras: '#4a6ac0', alto: '#ffe0b0', ceu: [.26, .22, .34], chao: [.14, .08, .04] },

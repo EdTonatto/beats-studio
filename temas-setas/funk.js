@@ -5,6 +5,7 @@ TEMAS_SETAS.funk = ctx => presetSetas(ctx, A => {
   const preto = mat('#14121c', { ro: .4, borda: .9 }), cromo = mat('#dfe4f2', { metal: 1, ro: .15 }), amarelo = mat('#ffd21f', { ro: .3 }), verde = mat('#14a850', { ro: .3 }), neon = cores.map(c => mat(c, { ro: .2, brilho: .9, sombra: false })), linha = mat('#f0f0ff', { brilho: .4, sombra: false });
   function falante(x, y, z, r, bat) { poe(me.disco, mul(T(x, y, z), RX(PI / 2), S(r, .5, r)), preto); poe(G.rosca, mul(T(x, y, z + .07), S(r, r, .25)), cromo); poe(G.bola, mul(T(x, y, z + .07), S(r * .45 * (1 + .25 * bat), r * .45 * (1 + .25 * bat), .08)), cromo); }
   return {
+    cheio: { formacao: 'larga', pedestal: 'caixa', varal: 'bandeiras', publico: 18 },
     cores, sub: 'drop it on the beat', elogios: ['FIRE', 'SMOOTH', 'ON POINT', 'WILD', 'BOOM'], ouroTxt: 'BOOM!', fimTxt: 'WHAT A PARTY!', topo: ['#0a1040', '#2a1860'],
     roupa: { pele: '#a86a44', olho: ['#3a1a08', '#a0601c'], batom: '#d0305a', penteado: 'curto', cabelo: '#1c0e08', mecha: '#f0c040', chapeu: 'bone', corChapeu: '#ffd21f', jaqueta: '#14a850', detalhe: '#ffd21f', camisa: '#ffffff', calca: '#2a50c0', tenis: '#ffffff', sola: '#ffd21f', corAcess: '#ffc83a', short: true, manga: 'curta', colar: true, oculos: true },
     luz: { esq: '#2ae06a', dir: '#ffb21f', atras: '#4a6aff', alto: '#d0d8ff', ceu: [.24, .24, .4], chao: [.1, .08, .08] },

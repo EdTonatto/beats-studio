@@ -129,3 +129,34 @@ TEMAS.perdido={
     for(const s of [-1,1])for(let i=0;i<5;i++)ret(s*(54-(i===4?10:0))-5,-186+i*34,10,14,'#1d1830');
     if(a)for(const s of [-1,1]){luz(s*66,-40,36,30,cl,.9);for(let i=0;i<3;i++)brilho(s*(72+i*9),-30-i*22,8-i*2,cl)}},{grao:.14,vol:.32})}
 };
+
+/* ---------- padrão cheio: viajantes, faróis, balões, torres de cerca-viva e portal da estação ---------- */
+(()=>{const {E,cx,li,gente,bicho,olhos,boca,portal,predio,lampadas}=KIT,C=['#ff4f81','#2fe0c4','#ffc84a'],F='#2f7a62',FE='#1c4a4a';
+  const cerca=(x,y,w,h)=>{poli([[x-w/2,y],[x+w/2,y],[x+w/2,y-h],[x-w/2,y-h]],F,E,5);for(let i=0;i<w*h/420;i++){const q=x-w/2+8+rnd(i+w)*(w-16),z=y-8-rnd(i*3+h)*(h-16);elipse(q,z,7,5,i%3?FE:'#58b088',null,i)}};
+  Object.assign(TEMAS.perdido,{atos:[['#ff9a40',.65],['#20c0b0',.5],['#ff70a0',.5],['#5a8aff',.5]],giro:1.45,
+  plateia:[
+    // andarilho com mochila
+    {w:105,h:130,d(a,c){cx(-22,-22,26,40,'#8a4a2a',3.5);gente(a,{r:C[c],c:'#3a3560',k:['#6a3a20','#e8c860','#1a1420'][c],p:['#f0c0a0','#c08a60','#7a4a34'][c],h:y=>{elipse(0,-92+y,28,7,'#c89058',E,0,3);poli([[-15,-93+y],[15,-93+y],[12,-108+y],[-12,-108+y]],'#c89058',E,3)}})}},
+    // guarda-chuva dançante
+    {w:120,h:150,d(a,c){gente(a,{r:C[(c+1)%3],s:1,t:'coque',k:'#3a2030',m:(x,y,s,q)=>{if(s<0||!q)return;li([[x,y],[x,y-34]],'#5a3a2a',3.5);g.beginPath();g.arc(x-6,y-26,34,Math.PI,0);g.closePath();g.fillStyle=C[c];g.fill();g.strokeStyle=E;g.lineWidth=3.5;g.stroke();for(const d of [-12,10])linha([[x-6,y-59],[x-6+d,y-27]],'#fff',2)}})}},
+    // mala com perninhas
+    {w:95,h:105,d(a,c){for(const s of [-1,1]){li([[s*14,-22],[s*(a?22:15),-4]],'#3a3560',6);li([[s*30,-44],[s*42,a?-72:-28]],'#3a3560',5)}linha([[-13,-76],[-13,-92],[13,-92],[13,-76]],E,7);cx(0,-18,62,58,C[c]);for(const x of [-20,20])ret(x-4,-74,8,54,'#8a4a2a');olhos(0,-52,9,6,'#fff',a);boca(0,-34,6,a)}},
+    // coelho com relógio
+    {w:100,h:150,d(a,c){bicho(a,{c:['#f4f0ff','#c0a0e0','#e8c8a0'][c],b:'#fff',r:'coelho',cauda:0,v:C[c],m:(x,y,s,q)=>{if(s>0){elipse(x+2,y-10,13,13,'#ffc84a',E,0,3);elipse(x+2,y-10,8,8,'#fff',E,0,2);linha([[x+2,y-10],[x+2+(q?5:-4),y-14]],E,2.5)}}})}},
+    // moita podada em espiral
+    {w:80,h:130,fixo:1,d(a,c){cx(0,0,34,24,'#a85a3a',3.5);li([[0,-22],[0,-40]],'#6a4a30',6);for(const [y,r] of [[-46,26],[-72,20],[-94,14],[-110,8]]){elipse(0,y,r,r*.68,F,E,0,3.5);elipse(-r*.3,y-r*.2,r*.4,r*.2,'#58b088')}for(let i=0;i<4;i++)elipse(-14+i*9,-44-i*19,4,4,C[(i+a+c)%3],E,0,1.5)}},
+    // placa confusa
+    {w:115,h:130,fixo:1,d(a,c){li([[0,0],[0,-112]],'#8a6a9e',7);[[-94,a?1:-1,0],[-66,a?-1:1,1],[-38,a?1:-1,2]].forEach(([y,s,i])=>poli([[-s*30,y-10],[s*26,y-10],[s*44,y],[s*26,y+10],[-s*30,y+10]],C[(i+c)%3],E,3.5))}}],
+  marcos:[
+    // farol
+    {w:260,h:430,luz:'#ffe9a8',d(a,c){soma(.5,()=>{for(const s of [-1,1])poli([[0,-352],[s*130,-352-(a?64:20)],[s*130,-352+(a?6:44)]],'#ffe9a8')});poli([[-56,0],[56,0],[34,-310],[-34,-310]],'#f4f0ff',E,7);for(let i=0;i<3;i++){const y=-40-i*100,w=54-i*7;poli([[-w,y],[w,y],[w-4,y-48],[-w+4,y-48]],C[c?1:0],E,4)}cx(0,-310,92,16,'#3a2d66',5);cx(0,-326,54,48,'#ffe9a8',5);linha([[0,-326],[0,-374]],E,4);poli([[-40,-374],[40,-374],[0,-420]],C[c?1:0],E,6);g.beginPath();g.moveTo(-15,0);g.lineTo(-15,-28);g.arc(0,-28,15,Math.PI,0);g.lineTo(15,0);g.closePath();g.fillStyle='#4a2a3a';g.fill()}},
+    // torre de cerca-viva com escadas para lugar nenhum
+    {w:290,h:380,luz:'#2fe0c4',d(a,c){cerca(0,0,240,110);cerca(-34,-110,150,100);cerca(20,-210,96,90);for(let i=0;i<6;i++)cx(60+i*11,-110-i*0+0-0,12,14+i*14,'#d8c8e8',3);g.beginPath();g.moveTo(-70,0);g.lineTo(-70,-44);g.arc(-44,-44,26,Math.PI,0);g.lineTo(-18,0);g.closePath();g.fillStyle=a?'#ffe9a8':'#c89a60';g.fill();g.strokeStyle=E;g.lineWidth=5;g.stroke();cx(20,-300,14,50,'#8a6a9e',4);poli([[26,-350],[86,-338],[26,-318]],C[c],E,4);lampadas([[-104,-114],[-54,-114],[96,-114],[-20,-214],[60,-214]],a,C,7)}},
+    // balão ancorado
+    {w:240,h:430,luz:'#ff4f81',d(a,c){const y=a?-10:0;for(const s of [-1,1])linha([[s*28,-140+y],[s*56,0]],'#c8b8e0',3);cx(0,-96+y,66,48,'#a86a3a',5);for(let i=0;i<3;i++)linha([[-30,-108-i*12+y],[30,-108-i*12+y]],'#6a3a1c',3);for(const s of [-1,1])linha([[s*30,-144+y],[s*54,-210+y]],E,4);elipse(0,-300+y,104,108,C[c],E,0,7);for(const [w,k] of [[70,(c+1)%3],[30,(c+2)%3]])elipse(0,-300+y,w,107,C[k],E,0,5);poli([[-46,-206+y],[46,-206+y],[26,-186+y],[-26,-186+y]],'#3a2d66',E,5);chama(0,-150+y,22,30+a*12,a,1);elipse(-52,-340+y,14,28,'rgba(255,255,255,.5)',null,.4)}}],
+  arco:{w:820,h:780,luz:'#ffc84a',d(a){portal(640,s=>{cerca(0,0,96,600);cx(0,0,112,34,'#5a4a8a',6);for(let i=0;i<5;i++)elipse(s*((i%2)*40-20),-80-i*110,13,13,C[(i+a)%3],E,0,4);cx(0,-600,76,14,'#5a4a8a',5);elipse(0,-652,40,40,F,E,0,6);elipse(-10,-664,16,12,'#58b088')},
+    ()=>{poli([[-350,-60],[350,-60],[350,10],[-350,10]],F,E,8);for(let i=0;i<46;i++)elipse(-336+i*15,-50+rnd(i)*50,9,6,i%3?FE:'#58b088',null,i);poli([[-150,-60],[150,-60],[0,-128]],F,E,7);elipse(0,-24,70,70,'#3a2d66',E,0,8);elipse(0,-24,56,56,'#fff6dc',E,0,5);for(let i=0;i<12;i++){const q=i/12*TAU;ret(Math.cos(q)*45-4,-24+Math.sin(q)*45-4,8,8,'#4a3a78')}linha([[0,-24],[a?26:-26,-50]],E,8);linha([[0,-24],[0,8]],C[0],7);for(const s of [-1,1]){const y=-24;poli([[s*110,y-22],[s*220,y-22],[s*262,y],[s*220,y+22],[s*110,y+22]],s<0?C[0]:C[1],E,6)}})}},
+  voadores:[
+    {w:120,h:80,d(a,c){poli([[54,0],[-46,-26],[-22,2]],'#fff',E,4);poli([[54,0],[-22,2],[-34,a?26:20]],C[c],E,4)}},
+    {w:130,h:150,k:.9,d(a,c){elipse(0,-22,42,46,C[c],E,0,4);elipse(0,-22,20,45,'#fff',E,0,3);for(const s of [-1,1])linha([[s*18,20],[s*11,42]],E,3);cx(0,58,28,18,'#a86a3a',3);if(a)chama(0,38,10,14,1,1)}},
+    {w:130,h:80,d(a,c){KIT.asas(a,.85,'#fff',C[c]);elipse(-16,2,14,14,null,E,0,11);elipse(-16,2,14,14,null,'#ffc84a',0,6);li([[-2,2],[34,2]],'#ffc84a',6);for(const x of [22,32])li([[x,2],[x,14]],'#ffc84a',4,4)}}]})})();

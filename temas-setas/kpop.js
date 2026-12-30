@@ -4,6 +4,7 @@ TEMAS_SETAS.kpop = ctx => presetSetas(ctx, A => {
   const cores = ['#b060ff', '#20b4ff', '#30dca0', '#ff4a94'];
   const branco = mat('#fff8ff', { ro: .2 }), cromo = mat('#eaf0ff', { metal: 1, ro: .1 }), neon = cores.map(c => mat(c, { ro: .2, brilho: .9, sombra: false })), suave = ['#e0c0ff', '#b8e0ff', '#b8f4dc', '#ffc0da'].map(c => mat(c, { ro: .25, brilho: .1 }));
   return {
+    cheio: { formacao: 'alto', pedestal: 'cubos', varal: 'baloes', publico: 20 },
     cores, sub: 'learn the choreo', elogios: ['DAEBAK', 'SO CUTE', 'FLAWLESS', 'IDOL', 'SLAY'], ouroTxt: 'SLAY!', fimTxt: 'DAEBAK!', topo: ['#2a1060', '#7a3aa0'],
     roupa: { pele: '#eab48c', olho: ['#2a1008', '#8a4a20'], batom: '#ff4a80', penteado: 'rabo', cabelo: '#d8307a', mecha: '#8a50e0', chapeu: null, jaqueta: '#9a60e8', detalhe: '#ffffff', camisa: '#f4f0ff', calca: '#2a2450', tenis: '#ffffff', sola: '#ff8ac0', corAcess: '#a8f0e0', fone: true, gravata: true, gola: true, bota: true, manga: 'curta' },
     luz: { esq: '#c0488a', dir: '#3c90c0', atras: '#8058c0', alto: '#80809c', ceu: [.14, .12, .26], chao: [.06, .05, .1] },

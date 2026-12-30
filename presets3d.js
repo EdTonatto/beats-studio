@@ -158,8 +158,43 @@ const presetSetas = (ctx, config) => {
     for (const l of [-1, 1]) { const a = l * (on ? 2.5 : 1 + .5 * sin(f * PI * 2 + l)), O = ap(B, [l * lx, .56, .04]), Qm = ap(B, [l * lx + sin(a) * .26, .56 - cos(a) * .26, .12]); poe(G.bracinho, mul(osso(O, Qm), S(s * .85)), m.preto); poe(G.bola, mul(T(...Qm), S(.08 * s)), m.camisaS); poe(G.perninha, mul(B, T(l * .2, .22, 0), S(1, 1.2, 1)), m.preto); poe(G.bola, mul(B, T(l * .22, .05, .07), S(.12, .07, .16)), m.tenis); }
   }
   m.camisaS = mat('#ffffff', { ro: .35, borda: .5 });
-  function apoio(x, z, altura) {   // pedestal embaixo de cada mascote
-    C.apoio ? C.apoio(x, z, altura) : (poe(me.disco, mul(T(x, -.36 + altura / 2, z), S(.34, altura / .22, .34)), m.preto), poe(G.rosca, mul(T(x, -.36 + altura, z), RX(PI / 2), S(.34, .34, .35)), m.detalhe));
+  // ---------- padrão cheio: o que muda a composição de um preset para outro (C.cheio) ----------
+  // formacao: arco | escada | alto | diagonal | larga; pedestal: disco | cubos | caixa | neon; varal: bandeiras | lanternas | baloes | estrelas | discos; publico: 0 a 24 pessoas
+  const Q = { formacao: 'arco', pedestal: 'disco', varal: 'estrelas', publico: 16, ...C.cheio };
+  const LUGAR = { arco: [[-1.96, -1.2, 1.1], [-1.25, -1.75, .7], [1.25, -1.75, .7], [1.96, -1.2, 1.1]], escada: [[-2, -1, .5], [-1.4, -1.9, 1.5], [1.4, -1.9, 1.5], [2, -1, .5]], alto: [[-1.6, -2, 1.9], [-2, -1, .6], [2, -1, .6], [1.6, -2, 1.9]],
+    diagonal: [[-1.98, -1.05, .4], [-1.3, -1.8, .9], [1.3, -1.8, 1.35], [1.98, -1.05, 1.7]], larga: [[-2.05, -.8, .8], [-1.62, -1.9, 1.3], [1.62, -1.9, .8], [2.05, -.8, 1.3]] }[Q.formacao];
+  const vivo = [...cores, OURO].map(c => mat(c, { ro: .35, borda: .8, brilho: .12 })), aceso = [...cores, OURO].map(c => mat(c, { ro: .25, brilho: 1, sombra: false })), peles = ['#f2c29b', '#8a5636', '#c98a5c', '#5e3a26'].map(c => mat(c, { ro: .5, borda: .4 })), cabelos3 = ['#22141c', '#e8b84a', '#7a2f1c', '#d05aa8'].map(c => mat(c, { ro: .5, borda: .9 }));
+  const anosOuro = t => { let n = 0; for (const o of D.dourados || []) if (o <= t) n++; return n; };
+  function pedestal(x, z, h, k, t) {
+    const f = floor(K.fase(t)), y0 = -.36;
+    if (Q.pedestal === 'cubos') { const n = max(1, Math.round(h / .42)); for (let i = 0; i < n; i++) cubo(x + .03 * (i % 2 ? 1 : -1), y0 + h * (i + .5) / n, z, .56, h / n - .03, .5, (i + f + k) % 4 ? vivo[(i + k) % 5] : aceso[(i + k) % 5], mul(T(0))); }
+    else if (Q.pedestal === 'caixa') { cubo(x, y0 + h / 2, z, .64, h, .5, m.preto); const n = max(1, floor(h / .5)), b = pulso(t, D.beats, 7); for (let i = 0; i < n; i++) { const y = y0 + h * (i + .5) / n; poe(me.disco, mul(T(x, y, z + .25), RX(PI / 2), S(.2 + .03 * b, .2, .2 + .03 * b)), vivo[(k + i) % 4]); poe(G.rosca, mul(T(x, y, z + .27), S(.21, .21, .3)), m.cromo); poe(G.bola, mul(T(x, y, z + .27), S(.08, .08, .05)), m.preto); } }
+    else if (Q.pedestal === 'neon') { poe(G.cilindro, mul(T(x, y0 + h / 2, z), S(.24, h, .24)), m.preto); for (let i = 0; i < 4; i++) poe(G.rosca, mul(T(x, y0 + h * (i + .7) / 4, z), RX(PI / 2), S(.27, .27, .3)), (i + f) % 4 === 0 ? aceso[4] : aceso[k]); poe(me.disco, mul(T(x, y0 + h, z), S(.36, .2, .36)), vivo[k]); }
+    else return false;
+    return true;
+  }
+  function fa(n, x, y, z, s, f, go) {   // pessoa do público
+    const up = go < 1 || sin(f * PI + n) > 0, p = (go < .8 ? .35 * sin(go / .8 * PI) : 0) + .1 * abs(sin(f * PI + n * .5)), M = mul(T(x, y + p, z), RZ(.08 * sin(f * PI + n)), S(s)), r = vivo[n % 5], pele = peles[(n * 7) % 4];
+    poe(G.bola, mul(M, T(0, .32, 0), S(.2, .3, .15)), r); poe(G.bola, mul(M, T(0, .74, 0), S(.18)), pele); poe(G.bola, mul(M, T(0, .8, -.04), S(.2, n % 3 ? .16 : .24, .19)), cabelos3[(n * 5) % 4]);
+    for (const l of [-1, 1]) poe(G.bola, mul(M, T(l * .065, .74, .165), S(.03, .04, .02)), m.preto);
+    for (const l of [-1, 1]) { const O = ap(M, [l * .17, .5, 0]), P = ap(M, up ? [l * .3, .95 + .07 * sin(f * PI * 2 + n), .06] : [l * .36, .32, .12]); poe(G.bracinho, mul(osso(O, P), S(s * 1.2)), pele); if (n % 2 && l > 0 && up) poe(G.cilindro, mul(T(...P), T(0, .12 * s, 0), S(.03 * s, .3 * s, .03 * s)), aceso[(n + floor(f)) % 5]); }
+  }
+  function cheio(t, f, go) {
+    // público em duas fileiras, dos dois lados e atrás dos mascotes
+    for (let n = 0; n < Q.publico; n++) { const l = n % 2 ? 1 : -1, i = n >> 1, fila = i % 2; fa(n, l * (.62 + (i >> 1) * .52 + fila * .26 + .08 * hash(n, 61)), -.36 + .34 * fila, -2.75 - .55 * fila, .8 + .1 * hash(n, 62), f, go); }
+    // varais pendurados nas laterais, balançando
+    for (const l of [-1, 1]) for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) {
+      const u = i / 5, x = l * (3.1 - 1.75 * u), y = 5.9 - j * .95 - .5 * sin(u * PI) + .05 * sin(t * 2 + i + j), z = -2.6 - j * .5, n = i + j * 2, on = (n + floor(f * 2)) % 3 === 0, B = mul(T(x, y, z), RZ(.18 * sin(t * 1.8 + n)));
+      if (Q.varal === 'bandeiras') poe(G.ouros, mul(B, T(0, -.14, 0), S(.14, .2, .03)), vivo[n % 5]);
+      else if (Q.varal === 'lanternas') { poe(G.bola, mul(B, T(0, -.18, 0), S(.15, .19, .15)), on ? aceso[n % 5] : vivo[n % 5]); for (const yy of [-.02, -.35]) poe(me.disco, mul(B, T(0, yy, 0), S(.07, .2, .07)), m.ouro); }
+      else if (Q.varal === 'baloes') { const S1 = 1 + .06 * pulso(t, D.beats, 6); poe(G.bola, mul(B, T(0, -.1, 0), S(.2 * S1, .25 * S1, .2 * S1)), vivo[n % 5]); poe(G.ouros, mul(B, T(0, -.38, 0), S(.04)), vivo[n % 5]); }
+      else if (Q.varal === 'discos') { poe(me.disco, mul(B, T(0, -.18, 0), RX(PI / 2), RY(t + n), S(.19, .15, .19)), m.preto); poe(me.disco, mul(B, T(0, -.18, .02), RX(PI / 2), S(.08, .16, .08)), on ? aceso[n % 5] : vivo[n % 5]); }
+      else poe(G.estrela, mul(B, T(0, -.16, 0), RY(t * .9 + n), S(.17)), on ? aceso[n % 5] : vivo[n % 5]);
+      if (i < 5) { const v = (i + 1) / 5, A2 = [l * (3.1 - 1.75 * v), 5.9 - j * .95 - .5 * sin(v * PI), z]; poe(G.bracinho, mul(osso([x, y, z], A2), S(.18, Math.hypot(A2[0] - x, A2[1] - y) / .26, .18)), m.preto); }
+    }
+  }
+  function apoio(x, z, altura, k, t) {   // pedestal embaixo de cada mascote
+    pedestal(x, z, altura, k, t) || (C.apoio ? C.apoio(x, z, altura) : (poe(me.disco, mul(T(x, -.36 + altura / 2, z), S(.34, altura / .22, .34)), m.preto), poe(G.rosca, mul(T(x, -.36 + altura, z), RX(PI / 2), S(.34, .34, .35)), m.detalhe)));
     return -.36 + altura;
   }
 
@@ -177,12 +212,13 @@ const presetSetas = (ctx, config) => {
     cena.olho = [.4 * sin(t * .4), 3.4 + .12 * sin(t * .29), 11 - soco - .06 * bat]; cena.alvo = [.05 * sin(t * .4), 3.02, 0]; cena.inclina = .01 * sin(t * .55);
     const L = C.luz; cena.ceu = L.ceu; cena.chao = L.chao; cena.nevoa = [.02, .008, .05]; cena.nevD = .018;
     const cv = c => Math.exp(-colunas[c].e * 6) + (colunas[c].segura ? .8 : 0); let forte = 0, cor = OURO; colunas.forEach((_, c) => { if (cv(c) > forte) { forte = cv(c); cor = cores[c]; } });
-    cena.luzes = [{ p: [-3.2, 3.4, 1.4], cor: L.esq, f: 1.9 + 1.3 * bat, q: .3 }, { p: [3.2, 3.2, 1.2], cor: L.dir, f: 2 + 1.3 * bat, q: .3 }, { p: [0, 2.8, -3], cor: L.atras, f: 2.4 + 1.6 * bat, q: .3 }, { p: [0, .5, 2.2], cor: go < .5 ? OURO : cor, f: 1.6 * min(1, forte) + 2.6 * ouro, q: .5 }, { p: [0, 6.5, -4], cor: L.alto, f: 3 + 5 * ouro, q: .12 }];
+    const nO = anosOuro(t), LZ = nO ? [cores[nO % 4], cores[(nO + 2) % 4], [L.atras, ...cores][nO % 5]] : [L.esq, L.dir, L.atras];   // o clima da luz muda a cada dourado
+    cena.luzes = [{ p: [-3.2, 3.4, 1.4], cor: LZ[0], f: 1.9 + 1.3 * bat, q: .3 }, { p: [3.2, 3.2, 1.2], cor: LZ[1], f: 2 + 1.3 * bat, q: .3 }, { p: [0, 2.8, -3], cor: LZ[2], f: 2.4 + 1.6 * bat, q: .3 }, { p: [0, .5, 2.2], cor: go < .5 ? OURO : cor, f: 1.6 * min(1, forte) + 2.6 * ouro, q: .5 }, { p: [0, 6.5, -4], cor: L.alto, f: 3 + 5 * ouro, q: .12 }];
     const est2 = { ...est, f, ouro };
     poe(G.plano, mul(T(0, 4.6, -9.5), S(13, 13, 1)), tx.fundo); poe(cab.chao, T(0, -.36, 0), tx.chao);
     C.cenario(est2);
-    const yA = apoio(-1.25, -1.75, .7), yB = apoio(1.25, -1.75, .7), yC = apoio(-1.96, -1.2, 1.1), yD = apoio(1.96, -1.2, 1.1);
-    mascote(0, -1.93, yC, -1.15, .7, t, colunas[0], go, 0); mascote(1, -1.2, yA, -1.7, .76, t, colunas[1], go, 1); mascote(2, 1.2, yB, -1.7, .76, t, colunas[2], go, 2); mascote(3, 1.93, yD, -1.15, .7, t, colunas[3], go, 3);
+    cheio(t, f, go);
+    LUGAR.forEach(([x, z, h], k) => mascote(k, x * .985, apoio(x, z, h, k, t), z + .05, z < -1.5 ? .76 : .7, t, colunas[k], go, k));
     // dois amigos na batida e dois objetos com carinha na frente
     const palma = abs(sin(f * PI)), sal = go < .55 ? .55 * 4 * (go / .55) * (1 - go / .55) : 0, com = { amassa: .07 * (1 - palma), salto: sal };
     const [a1, a2] = C.amigos;

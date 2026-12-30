@@ -50,6 +50,8 @@ Para publicar um tema na página e na versão Python:
 
     python localworker/publicar_tema.py caminho/nome.js "Nome na lista (gênero)"
 
+Todo tema segue o padrão cheio descrito em `PADRAO.md`; o script recusa o que estiver incompleto.
+
 Depois faça commit e push. A lista da página vem de `temas/lista.json` (anéis: `temas-aneis/lista.json`; setas: `temas-setas/lista.json`). Na página, um tema também pode ser carregado direto pelo formulário.
 Um tema é um programa JavaScript: carregue só os que você criou ou em que confia.
 

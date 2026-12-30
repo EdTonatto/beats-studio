@@ -142,3 +142,35 @@ TEMAS.contagem={
     estrela(0,-163+dy,13,'#ffd84a',E);
     for(const s of [-1,1])for(let n=0;n<5;n++){const y=-170+n*32+dy*(n<2),x=s*(68-n*3.5);elipse(x,y,5,5,a?'#fff':cl,E,0,2);if(a)luz(x,y,18,18,c,.9)}},{grao:.12,vol:.32})}
 };
+
+/* ---------- padrão cheio: festa espacial, foguetes na torre, radar e portal de contagem ---------- */
+(()=>{const {E,cx,li,gente,olhos,boca,portal,predio,lampadas}=KIT,C=['#ff4fc0','#30c8ff','#ffd23c'];
+  Object.assign(TEMAS.contagem,{atos:[['#ff7a30',.55],['#20d8c8',.55],['#ffcc30',.45],['#4060ff',.55]],giro:.85,
+  plateia:[
+    // astronauta
+    {w:95,h:125,d(a,c){const y=a?-6:0;for(const s of [-1,1]){li([[s*9,-30+y],[s*(a?18:10),-6]],'#eef0ff',11);elipse(s*(a?20:11),-4,11,6,C[c],E,0,3);li([[s*17,-54+y],[s*(a?36:30),(a?-88:-36)+y]],'#eef0ff',10);elipse(s*(a?36:30),(a?-90:-34)+y,7,7,C[c],E,0,2.5)}cx(0,-24+y,42,38,'#eef0ff');ret(-10,-50+y,20,12,E);ret(-8,-48+y,6,4,'#ff4040');ret(1,-48+y,6,4,'#40ff80');elipse(0,-80+y,26,24,'#eef0ff',E,0,4);elipse(0,-79+y,18,15,'#1a2a6a',E,0,3);linha([[-10,-86+y],[-2,-90+y]],'#fff',4);elipse(6,-76+y,5,4,C[c])}},
+    // ET de três olhos
+    {w:95,h:120,d(a,c){const k=['#7ae85a','#c07aff','#ff9a4a'][c],y=a?-6:0;for(const s of [-1,1]){li([[s*8,-24+y],[s*14,-4]],k,7);li([[s*12,-42+y],[s*34,a?-78:-26]],k,6);li([[s*10,-88+y],[s*20,-108+y]],k,3);elipse(s*20,-110+y,5,5,C[c],E,0,2)}elipse(0,-36+y,15,18,k,E,0,3.5);elipse(0,-72+y,28,22,k,E,0,4);for(const x of [-13,0,13])elipse(x,-76+y,6,8,'#fff',E,0,2),elipse(x+1,-74+y,3,4,E);boca(0,-60+y,6,a)}},
+    // dançarina anos 80 com polainas
+    {w:95,h:125,d(a,c){gente(a,{p:['#e8b088','#8a5a3a','#f4c8a0'][c],r:C[c],c:C[(c+1)%3],k:['#ffd23c','#2a1820','#c04a20'][c],t:'black',h:y=>ret(-24,-90+y,48,6,C[(c+2)%3])})}},
+    // caixa de som com luzinhas
+    {w:90,h:110,fixo:1,d(a,c){cx(0,0,58,92,'#2a2050');for(const [y,r] of [[-28,20],[-68,14]]){elipse(0,y,r+(a?3:0),r+(a?3:0),C[c],E,0,4);elipse(0,y,r*.5,r*.5,'#1a1030',E,0,2)}lampadas([[-22,-86],[0,-88],[22,-86]],a,C,4)}},
+    // globo espelhado no tripé
+    {w:90,h:125,fixo:1,d(a,c){for(const x of [-20,0,20])li([[0,-44],[x,0]],'#8a90c0',4);luz(0,-72,60,60,C[c],.6);elipse(0,-72,30,30,'#c8d0ff',E,0,4);for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(i*i+j*j<7)ret(i*11-4,-72+j*11-4,9,9,(i+j+a&1)?'#fff':C[(i+j+c+9)%3]);brilho(-10,-84,9)}},
+    // robozinho sobre esteira
+    {w:90,h:110,d(a,c){cx(0,0,50,16,'#3a3a5a');for(const x of [-15,0,15])elipse(x,-8,5,5,'#aab',E,0,2);cx(0,-16,40,34,'#d8dcf4');elipse(0,-32,8,8,C[c],E,0,2);for(const s of [-1,1])li([[s*20,-40],[s*34,a?-70:-28]],'#8a90c0',5);cx(0,-54,46,30,C[c]);ret(-16,-76,32,14,E);ret(a?-12:-14,-73,8,8,'#fff');ret(a?6:4,-73,8,8,'#fff');li([[0,-84],[0,-96]],'#8a90c0',3);elipse(0,-98,5,5,'#ff4040',E,0,2)}}],
+  marcos:[
+    // foguete na torre de lançamento
+    {w:260,h:430,luz:'#ff9a40',d(a,c){for(const x of [58,112])li([[x,0],[x,-360]],'#c03a50',9);for(let i=0;i<9;i++)li([[58,-i*40],[112,-i*40-40]],'#e85a6a',5,4);for(const y of [-150,-270])li([[20,y],[60,y]],'#c03a50',10);
+      for(const s of [-1,1])poli([[-20+s*34,-20],[-20+s*76,-8],[-20+s*70,-60],[-20+s*36,-112]],C[c],E,5);poli([[-56,-30],[16,-30],[22,-240],[-20,-380],[-62,-240]],'#f4f4ff',E,6);poli([[22,-240],[-20,-380],[-62,-240]],C[c],E,5);for(const y of [-206,-150]){elipse(-20,y,17,17,'#30c8ff',E,0,5);elipse(-25,y-5,5,5,'#fff')}ret(-54,-96,68,12,C[c]);lampadas([[-20,-60]],a,['#ffd23c'],7);chama(-20,12,60,50+a*22,a*2,c);for(const x of [-70,30])elipse(x,-2,30,14,'#d8c8e8',E,0,3)}},
+    // antena parabólica
+    {w:260,h:360,luz:'#30c8ff',d(a,c){for(const s of [-1,1])li([[0,-170],[s*60,0]],'#8a90c0',13);li([[0,-170],[0,0]],'#8a90c0',13);for(const y of [-50,-110])li([[-24,y],[24,y]],'#8a90c0',6);cx(0,0,150,26,'#3a3270');g.save();g.translate(0,-230);g.rotate(-.5+a*.05);elipse(0,0,112,72,'#d8dcf4',E,0,6);elipse(0,6,88,52,'#a0a8d8',E,0,4);for(let i=-2;i<=2;i++)linha([[i*34,-40],[i*30,50]],'#8088c0',3);li([[0,10],[0,-84]],'#eef0ff',7);elipse(0,-90,13,13,a?'#ff4040':'#ffd23c',E,0,4);luz(0,-90,50,50,'#ff4fc0',a?.9:.4);g.restore()}},
+    // pirâmide-discoteca
+    {w:300,h:340,luz:'#ff4fc0',d(a,c){for(let i=0;i<6;i++){const w=270-i*42,y=-i*42;poli([[-w/2,y],[w/2,y],[w/2-21,y-42],[-w/2+21,y-42]],(i+a)%2?C[(i+c)%3]:'#2a1a60',E,5);for(let k=-2;k<=2;k++)if(Math.abs(k)*34<w/2-26)ret(k*34-9,y-30,18,16,(i+k+a&1)?'#fff6b0':'#120a30')}li([[0,-252],[0,-290]],'#fff',6);estrela(0,-306,26,'#ffd23c',E);luz(0,-306,80,80,'#ffd23c',.6)}}],
+  arco:{w:800,h:760,luz:'#30c8ff',d(a){portal(650,s=>{cx(0,0,74,640,'#2a2458',7);for(let i=0;i<8;i++){poli([[-28,-24-i*76],[28,-60-i*76],[28,-40-i*76],[-28,-4-i*76]],(i+a)%2?'#ffd23c':'#ff7a30');}for(let i=0;i<6;i++)elipse(0,-80-i*100,13,13,(i+a)%2?'#ff4040':'#5a1a30',E,0,4)},
+    ()=>{poli([[-370,-50],[370,-50],[340,50],[-340,50]],'#352c70',E,8);ret(-210,-36,420,72,'#120a30');texto(a?'LIFT OFF':'3 2 1 GO',W/2-W/2,-18,6,a?'#ffd23c':'#30c8ff');for(const s of [-1,1]){lampadas(Array.from({length:4},(_,i)=>[s*(232+i*28),0]),a,C,10);poli([[s*300,-50],[s*340,-50],[s*330,-104]],C[0],E,5)}})}},
+  voadores:[
+    {w:130,h:80,ritmo:6,d(a,c){luz(0,20,60,30,C[c],.7);elipse(0,-10,24,22,'#b8f0ff',E,0,4);elipse(0,-8,9,9,'#7ae85a',E,0,2);elipse(0,6,54,17,'#c8c8f0',E,0,4);lampadas([[-36,7],[-12,11],[12,11],[36,7]],a,C,5)}},
+    {w:150,h:70,d(a,c){for(const s of [-1,1]){poli([[s*18,-14],[s*66,-20],[s*66,14],[s*18,10]],'#3060d0',E,4);for(let i=1;i<4;i++)linha([[s*(18+i*12),-15],[s*(18+i*12),11]],'#9ac0ff',2)}cx(0,18,32,38,'#ffd23c');elipse(0,-2,8,8,a?'#ff4040':'#fff',E,0,3)}},
+    {w:90,h:90,modo:'gira',d(a,c){poli([[-34,-8],[-18,-32],[14,-34],[36,-10],[30,22],[2,34],[-28,24]],['#8a6a9a','#6a7ab0','#b08a6a'][c],E,4);for(const [x,y,r] of [[-10,-8,9],[14,8,7],[-6,18,5]])elipse(x,y,r,r,'#3a2a50',null)}},
+    {w:180,h:60,d(a,c){for(let i=0;i<4;i++)poli([[20,-14+i*6],[-80+i*8,-4+i*4+a*4],[20,-6+i*8]],[C[c],'#fff',C[(c+1)%3],'#ffd23c'][i]);estrela(34,0,24,'#fff6b0',E)}}]})})();

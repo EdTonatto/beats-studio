@@ -4,6 +4,7 @@ TEMAS_SETAS.rock60 = ctx => presetSetas(ctx, A => {
   const cores = ['#a050f0', '#10a8d8', '#40c860', '#f0303c'];
   const cromo = mat('#e4e8f4', { metal: 1, ro: .12 }), creme = mat('#fff0d0', { ro: .3 }), preto = mat('#181420', { ro: .2, borda: 1 }), verm = mat('#d01830', { ro: .25 }), neon = cores.map(c => mat(c, { ro: .2, brilho: .9, sombra: false }));
   return {
+    cheio: { formacao: 'escada', pedestal: 'cubos', varal: 'discos', publico: 14 },
     cores, sub: 'do the twist', elogios: ['SWELL', 'COOL CAT', 'GROOVY', 'NIFTY', 'ROCKIN'], ouroTxt: 'TWIST!', fimTxt: 'THE GREATEST!', topo: ['#06283a', '#0e5a6a'],
     roupa: { pele: '#f0bc98', olho: ['#0a2a4a', '#3a8ac0'], batom: '#e0102c', penteado: 'rabo', cabelo: '#8a3a18', mecha: '#d0702a', chapeu: 'faixa', corChapeu: '#f0303c', jaqueta: '#f04a78', detalhe: '#fff4e0', camisa: '#fff4e0', calca: '#1c2450', tenis: '#fff4e0', sola: '#d01830', corAcess: '#e4e8f4', boca: false, gola: true, manga: 'curta' },
     luz: { esq: '#ff4a6a', dir: '#2ad0d0', atras: '#ffc060', alto: '#ffe8c0', ceu: [.3, .28, .34], chao: [.1, .1, .1] },

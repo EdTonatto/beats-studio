@@ -4,6 +4,7 @@ TEMAS_SETAS.samba = ctx => presetSetas(ctx, A => {
   const cores = ['#a840f0', '#10a0f0', '#20c858', '#f02c50'];
   const ouro = mat('#ffb62e', { metal: .85, ro: .2, brilho: .2 }), pele = mat('#f4e8d0', { ro: .7 }), cromo = mat('#dfe4f2', { metal: 1, ro: .15 }), pluma = cores.concat('#ffb21f').map(c => mat(c, { ro: .5, veludo: '#ffffff', brilho: .12 })), neon = cores.map(c => mat(c, { ro: .2, brilho: .9, sombra: false }));
   return {
+    cheio: { formacao: 'diagonal', pedestal: 'cubos', varal: 'bandeiras', publico: 20 },
     cores, sub: 'feel the drums', elogios: ['BEAUTIFUL', 'CHAMPION', 'SPARKLE', 'BRAVO', 'SWING'], ouroTxt: 'CARNIVAL!', fimTxt: 'CHAMPION!', topo: ['#140a48', '#4a1a80'],
     roupa: { pele: '#8a5232', olho: ['#2a1004', '#a05a18'], batom: '#e0204a', penteado: 'curto', cabelo: '#160a06', mecha: '#3a1c0c', chapeu: 'palheta', corChapeu: '#fff4dc', jaqueta: '#fff8ec', detalhe: '#14a050', camisa: '#ffd23c', calca: '#f4f0e8', tenis: '#14a050', sola: '#ffffff', corAcess: '#ffc83a', colar: true, manga: 'curta' },
     luz: { esq: '#ff2a8a', dir: '#2ae070', atras: '#ffb21f', alto: '#ffe0c0', ceu: [.28, .22, .34], chao: [.11, .08, .08] },

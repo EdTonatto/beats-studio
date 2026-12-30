@@ -4,6 +4,7 @@ TEMAS_SETAS.trap = ctx => presetSetas(ctx, A => {
   const cores = ['#b04dff', '#18a8ff', '#2ae890', '#ff3060'];
   const preto = mat('#121018', { ro: .35, borda: 1 }), cromo = mat('#dfe4f2', { metal: 1, ro: .12 }), ouro = mat('#ffb62e', { metal: .9, ro: .2, brilho: .15 }), roxo = mat('#8a30ff', { ro: .2, brilho: 1, sombra: false }), neon = cores.map(c => mat(c, { ro: .2, brilho: .9, sombra: false }));
   return {
+    cheio: { formacao: 'alto', pedestal: 'neon', varal: 'estrelas', publico: 14 },
     cores, sub: 'ride the 808', elogios: ['SHEESH', 'GOATED', 'CLEAN', 'NO CAP', 'ICY'], ouroTxt: 'SHEESH!', fimTxt: 'GOATED!', topo: ['#0a0418', '#24084a'],
     roupa: { pele: '#7a4a30', olho: ['#1c0c04', '#8a5018'], batom: '#a83060', penteado: 'curto', cabelo: '#140a08', mecha: '#7a3aff', chapeu: 'gorro', corChapeu: '#7a2ad8', jaqueta: '#1a1624', detalhe: '#8a50ff', camisa: '#f4f0ff', calca: '#2a2634', tenis: '#f4f0ff', sola: '#8a30ff', corAcess: '#ffc83a', colar: true, oculos: true, fechada: true, calcaLarga: 1.5 },
     luz: { esq: '#8a2aff', dir: '#ff2a6a', atras: '#3a50ff', alto: '#c0b0ff', ceu: [.2, .14, .34], chao: [.07, .04, .1] },

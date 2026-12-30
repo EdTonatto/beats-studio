@@ -25,6 +25,34 @@ TEMAS_ANEIS.poker = ({ g, W, H, CX, CY, TAU, txt, disco, luz, hash, pulso, sm })
   return {
     fundo: ['#0b0614', '#2a0726'], brilho: '#c01468', clarao: '#ffe1a0', aro, preso: '#46dcff', livre: '#ffcd46',
     titulo: 'WILL IT ESCAPE?', sub: n => `${n} rings. one ball.`,
+    // atrás dos anéis: roleta gigante girando, holofotes e chuva de cartas
+    cenario(t, al, bat) {
+      g.save(); g.translate(CX, CY); g.rotate(t * .12); g.globalAlpha = .5 + .3 * al;
+      for (let n = 0; n < 36; n++) { g.fillStyle = n % 18 === 0 ? '#1f8a4a' : n % 2 ? '#7a1030' : '#1a1024'; g.beginPath(); g.arc(0, 0, 600, n * TAU / 36, (n + 1) * TAU / 36); g.arc(0, 0, 300, (n + 1) * TAU / 36, n * TAU / 36, true); g.fill(); }
+      g.strokeStyle = '#ffcd46'; g.lineWidth = 5; for (const r of [300, 450]) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); } g.restore();
+      g.save(); g.globalCompositeOperation = 'lighter'; for (let n = 0; n < 6; n++) { const x = n % 2 ? W : 0, a = (n % 2 ? Math.PI * .72 : Math.PI * .28) + .3 * Math.sin(t * .8 + n * 1.7); g.globalAlpha = .1 + .12 * bat; g.fillStyle = aro[n % 3]; g.beginPath(); g.moveTo(x, 150); g.lineTo(x + Math.cos(a - .07) * 1100, 150 + Math.sin(a - .07) * 1100); g.lineTo(x + Math.cos(a + .07) * 1100, 150 + Math.sin(a + .07) * 1100); g.fill(); } g.restore();
+      for (let n = 0; n < 16; n++) { const y = (hash(n, 81) * 1100 + t * (34 + 40 * hash(n, 82)) * (1 + al)) % 1100 - 70, x = hash(n, 83) * W + 20 * Math.sin(t + n); g.globalAlpha = .65; n % 3 ? carta(x, y, 30, Math.sin(t * .8 + n), 'AKQJ'[n % 4], n, Math.cos(t * 1.4 + n)) : ficha(x, y, 15, aro[n % 3], t + n); }
+    },
+    // na frente: letreiro de lâmpadas, pilhas de fichas, caça-níqueis e curingas dançando
+    moldura(t, al, bat, D) {
+      const f = t * D.bpm / 60, pisca = Math.floor(f * 2);
+      for (let n = 0; n < 34; n++) for (const x of [9, W - 9]) { const on = (n + pisca) % 3 === 0; disco(x, 236 + n * 21.5, 5.5, '#2a0a16'); disco(x, 236 + n * 21.5, 4, on ? '#ffe9a0' : '#9a5a20'); if (on) luz(x, 236 + n * 21.5, 20, '#ffcd46', .55); }
+      for (const l of [-1, 1]) {
+        const X = v => CX + l * v;
+        // caça-níqueis
+        g.save(); g.translate(X(214), 742 - 4 * bat); g.fillStyle = '#12060c'; g.beginPath(); g.roundRect(-46, -72, 92, 150, 14); g.fill(); g.fillStyle = l < 0 ? '#d81e48' : '#6a3ae0'; g.beginPath(); g.roundRect(-41, -67, 82, 140, 11); g.fill(); g.fillStyle = '#ffcd46'; g.beginPath(); g.roundRect(-34, -58, 68, 20, 6); g.fill(); txt('777', 0, -47, 17, '#8b0f36', 0);
+        g.fillStyle = '#fff8e8'; g.fillRect(-34, -30, 68, 44); for (let k = -1; k < 2; k++) { g.save(); g.beginPath(); g.rect(k * 23 - 10, -30, 20, 44); g.clip(); const r = f * (1.5 + k * .3) % 1; for (let j = -1; j < 2; j++) naipe(k * 23, -8 + (j + r) * 32, 17, Math.floor(f * (1.5 + k * .3)) + j * 3 + 40 + k); g.restore(); g.strokeStyle = '#12060c'; g.lineWidth = 2; g.strokeRect(k * 23 - 11, -30, 22, 44); }
+        for (let k = 0; k < 4; k++) disco(-24 + k * 16, 30, 5, (k + pisca) % 2 ? '#ffe9a0' : '#5a1a2a'); g.fillStyle = '#12060c'; g.fillRect(-26, 46, 52, 14); g.strokeStyle = '#c8c8d8'; g.lineWidth = 5; g.beginPath(); g.moveTo(l * -44, 0); g.lineTo(l * -56, -26 + 18 * bat); g.stroke(); disco(l * -56, -30 + 18 * bat, 8, '#ff2d55'); g.restore();
+        // pilhas de fichas que pulam na batida
+        for (let p = 0; p < 4; p++) { const x = X(250 - p * 38), alt = 9 - p * 2 + Math.floor(2 * hash(p, l + 5)); for (let k = 0; k < alt; k++) { const y = 948 - k * 11 - (k === alt - 1 ? 12 * bat : 0); g.fillStyle = '#0b0614'; g.beginPath(); g.ellipse(x, y + 5, 22, 8, 0, 0, TAU); g.fill(); g.fillStyle = aro[(p + k) % 3]; g.beginPath(); g.ellipse(x, y, 21, 7.5, 0, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 7]); g.beginPath(); g.ellipse(x, y, 17, 5.5, 0, 0, TAU); g.stroke(); g.setLineDash([]); } }
+        // curinga dançarino no alto do caça-níqueis
+        const x = X(214), y = 640 - 16 * Math.abs(Math.sin(f * Math.PI)), c = l < 0 ? ['#7b4dff', '#ffcd46'] : ['#ff2d55', '#46dcff'];
+        g.lineCap = 'round'; for (const s of [-1, 1]) { g.strokeStyle = '#0b0614'; g.lineWidth = 10; g.beginPath(); g.moveTo(x + s * 10, y - 2); g.lineTo(x + s * 32, y - 22 - 16 * Math.sin(f * Math.PI + s)); g.stroke(); g.strokeStyle = c[0]; g.lineWidth = 6; g.stroke(); disco(x + s * 32, y - 22 - 16 * Math.sin(f * Math.PI + s), 6, '#fff'); g.fillStyle = '#0b0614'; g.fillRect(x + s * 9 - 5, y + 16, 10, 18); }
+        g.fillStyle = '#0b0614'; g.beginPath(); g.roundRect(x - 18, y - 14, 36, 38, 9); g.fill(); g.fillStyle = c[0]; g.fillRect(x - 14, y - 10, 14, 30); g.fillStyle = c[1]; g.fillRect(x, y - 10, 14, 30);
+        for (const s of [-1, 0, 1]) { g.fillStyle = '#0b0614'; g.beginPath(); g.moveTo(x + s * 8 - 13, y - 38); g.lineTo(x + s * 27, y - 68 + Math.abs(s) * 14); g.lineTo(x + s * 8 + 13, y - 38); g.fill(); g.fillStyle = c[(s + 2) % 2]; g.beginPath(); g.moveTo(x + s * 8 - 8, y - 40); g.lineTo(x + s * 25, y - 61 + Math.abs(s) * 14); g.lineTo(x + s * 8 + 8, y - 40); g.fill(); disco(x + s * 27, y - 68 + Math.abs(s) * 14, 5, '#ffe9a0'); }
+        disco(x, y - 26, 20, '#0b0614'); disco(x, y - 26, 16.5, '#fff3e4'); for (const s of [-1, 1]) { disco(x + s * 6, y - 28, 3, '#0b0614'); disco(x + s * 10, y - 21, 3, '#ff8aa0'); } g.strokeStyle = '#0b0614'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 23, 6, .2, Math.PI - .2); g.stroke();
+      }
+    },
     enfeite: (x, y, s, k) => naipe(x, y, s, k),
     voador: (x, y, s, ang, n) => carta(x, y, s, ang, 'AKQJ'[n % 4], n),
     bola: (x, y, r, al, ang) => ficha(x, y, r, al > .5 ? '#ff2d55' : '#7b4dff', ang),

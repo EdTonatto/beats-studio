@@ -7,6 +7,7 @@ TEMAS_SETAS.punk2000 = ctx => presetSetas(ctx, A => {
   const rampa = superficie(1, 24, (u, v) => { const a = v * PI / 2; return [(u - .5), 1 - cos(a), 1 - sin(a)]; });
   const mural = pintura(1024, 384, (x, w, h) => { x.fillStyle = '#4a4258'; x.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { x.fillStyle = hash(i, 1) > .5 ? '#ffffff10' : '#00000022'; x.fillRect(hash(i, 2) * w, hash(i, 3) * h, 4, 3); } for (const [a, b, r, c] of [[200, 200, 190, '#f02848'], [820, 210, 190, '#10b0e8'], [512, 180, 220, '#8ad020']]) mancha(x, a, b, r, c + 'bb'); letra(x, 'SKATE', 512, 130, 140, '#e8ff70', '#3aa010', -.05); letra(x, 'OR DANCE', 512, 280, 90, '#ffffff', '#ff5a7a', .03); });
   return {
+    cheio: { formacao: 'diagonal', pedestal: 'caixa', varal: 'estrelas', publico: 16 },
     cores, sub: 'drop in and dance', elogios: ['SICK', 'CLEAN', 'STOKED', 'KICKFLIP', 'HARDCORE'], ouroTxt: 'OLLIE!', fimTxt: 'SHREDDED IT!', topo: ['#200c30', '#5a1c48'],
     roupa: { pele: '#d89a72', olho: ['#1a1a2a', '#6a7aa0'], batom: '#4a1030', penteado: 'espetado', cabelo: '#1c1420', mecha: '#f02848', chapeu: null, jaqueta: '#201a2a', detalhe: '#f02848', camisa: '#f4f0f8', calca: '#3a3a44', tenis: '#201a28', sola: '#f4f0f8', corAcess: '#f02848', manga: 'curta', gravata: true, gola: true, short: true, luvas: true, calcaLarga: 1.5 },
     luz: { esq: '#ff4a2a', dir: '#3a8aff', atras: '#ff9a3c', alto: '#ffb8a0', ceu: [.34, .22, .34], chao: [.12, .08, .1] },

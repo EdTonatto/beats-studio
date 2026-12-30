@@ -88,6 +88,7 @@ function motorAneis(canvas, D, fabrica) {
   function fundo(t, al) {
     const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, T.fundo[0]); q.addColorStop(1, T.fundo[1]); g.fillStyle = q; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 40; i++) { g.globalAlpha = .1 + .12 * al; T.enfeite(hash(i, 3) * W, (hash(i, 4) * H + t * (14 + 40 * al) * (1 + i % 3)) % H, 14 + hash(i, 5) * 18, i); }
+    g.globalAlpha = 1; T.cenario?.(t, al, pulso(t, D.beats, 6), D);   // opcional: cenário atrás dos anéis
     g.globalAlpha = 1; luz(CX, CY, 470, T.brilho, .22 + .3 * al + .3 * al * pulso(t, D.beats, 6));
   }
   // ----- trajetória da bola -----
@@ -201,6 +202,7 @@ function motorAneis(canvas, D, fabrica) {
       g.globalAlpha = 1;
       const [x, y] = bola(t); luz(x, y, 45 + 45 * al, cor, .9); T.bola(x, y, 14 + 3 * al, al, t * 7);
     } else T.final(t - D.fim, t, D);
+    if (!fim) { T.moldura?.(t, al, pulso(t, D.beats, 6), D); g.globalAlpha = 1; }   // opcional: figuras na frente, nos cantos
     g.restore();
     const q = g.createLinearGradient(0, 0, 0, 230); q.addColorStop(0, T.fundo[0]); q.addColorStop(.75, T.fundo[0] + 'e6'); q.addColorStop(1, T.fundo[0] + '00'); g.fillStyle = q; g.fillRect(0, 0, W, 230);
     g.fillStyle = '#ffffff22'; g.fillRect(30, 62, 480, 8); g.fillStyle = T.aro[0]; g.fillRect(30, 62, 480 * t / D.dur, 8);

@@ -84,9 +84,11 @@ function texto(s,cx,y,e,cor,esc=1){s=String(s).normalize('NFD').replace(/[\u0300
 
 /* ---------- câmera ---------- */
 const esc=z=>1/(1+Math.max(z,-.2)*ZK),Y=z=>HOR+(HIT-HOR)*esc(z);
-const vira=t=>Math.sin(t*.35)*.75+Math.sin(t*.13+1)*.35;
+const GIRO=T.giro||1;
+const vira=t=>(Math.sin(t*.35)*.75+Math.sin(t*.13+1)*.35)*GIRO;
 const curva=(z,t)=>vira(t)*92*z*Math.abs(z)/(1+.6*z*z);
 const X=(u,z,t)=>W/2+u*esc(z)+curva(z,t);
+const OURO=['#ffc81e','#8a4b00','#fff3a6'];                      // cor dos momentos dourados
 const PISTA=[-118,118],MEIA=88;             // centro das pistas e meia largura do botão
 
 /* ---------- música ---------- */
@@ -113,8 +115,18 @@ const repete=(y,fn)=>{for(const k of [-TH,0,TH]){g.save();g.translate(0,y+k);fn(
 function reduz(q,horiz){const w=horiz?q.w>>1:q.w,h=horiz?q.h:q.h>>1,d=new Uint8ClampedArray(w*h*4),pa=horiz?4:q.w*4;
   for(let j=0,o=0;j<h;j++)for(let i=0;i<w;i++){const s=horiz?(j*q.w+i*2)*4:(j*2*q.w+i)*4;for(let k=0;k<4;k++,o++)d[o]=(q.d[s+k]+q.d[s+k+pa]+1)>>1}return {d,w,h}}
 const texP=textura(T.pistaPx,{cor:T.pistaCor,luz:T.pistaLuz}),texC=textura(T.chaoPx,{cor:T.chaoCor,luz:T.chaoLuz});
-const solo=tg.createImageData(W,H-HOR),NV=rgb(T.nevoa);
-function desenhaSolo(t,p,e,go){const D=solo.data,gk=.35+e*.35+p.v*(.35+e*.9),onda=go*1.5,of=go<1.5?1-go/1.5:0;
+const solo=tg.createImageData(W,H-HOR),NV0=rgb(T.nevoa);
+/* ---------- atos: a cada dourado o clima (cor do céu, do chão e da névoa) muda ---------- */
+// T.atos=[[cor,força 0..1],...]; o primeiro trecho usa as cores originais do tema
+const ATOS=[null,...(T.atos||[])];
+let NV=NV0,TINTA=[1,1,1],ATO=[];
+const tintaDe=a=>{if(!a)return [[1,1,1],NV0];const c=rgb(a[0]),m=(c[0]+c[1]+c[2])/3||1,f=a[1]*.75;return [c.map(v=>mix(1,clamp(v/m,.35,1.7),f)),NV0.map((v,i)=>mix(v,c[i]*.55,a[1]*.8))]};
+function poeAto(t,go){let n=0;for(const o of OUROS)if(o<=t)n++;const a=ATOS[n%ATOS.length],b=n?ATOS[(n-1)%ATOS.length]:a,k=n?suave(go/.9):1,A=tintaDe(a),B=tintaDe(b);
+  TINTA=A[0].map((v,i)=>mix(B[0][i],v,k));NV=A[1].map((v,i)=>mix(B[1][i],v,k));ATO=[[b,1-k],[a,k]]}
+function tingeCeu(){g.save();g.globalCompositeOperation='color';for(const [a,k] of ATO)if(a&&k>.01){g.globalAlpha=a[1]*k;ret(0,0,W,HOR+2,a[0])}
+  // clareia perto do horizonte, para a cor não sumir em céu escuro
+  g.globalCompositeOperation='lighter';for(const [a,k] of ATO)if(a&&k>.01){const q=g.createLinearGradient(0,0,0,HOR);q.addColorStop(0,rgba(a[0],.05));q.addColorStop(1,rgba(a[0],.42));g.globalAlpha=a[1]*k;g.fillStyle=q;g.fillRect(0,0,W,HOR+2)}g.restore()}
+function desenhaSolo(t,p,e,go){const D=solo.data,gk=.35+e*.35+p.v*(.35+e*.9),onda=go*1.5,of=go<1.5?1-go/1.5:0,[T0,T1,T2]=TINTA;
   for(let j=0,o=0;j<H-HOR;j++){const s=(j+.5)/(HIT-HOR),z=(1/s-1)/ZK,cx=W/2+curva(z,t),v=(t+z*ANTES)*TPS;
     const lx=clamp(Math.round(Math.log2(1/s)),0,5),ly=clamp(Math.round(Math.log2(ANTES*TPS/((HIT-HOR)*ZK*s*s))),0,7);
     const P=texP[ly][lx],C=texC[ly][lx],pv=(mod(TH-1-Math.floor(v),TH)>>ly)*P.w,nv=clamp((z-.5)/3.2)**.8*T.nevoaMax,cl=1-nv;
@@ -123,19 +135,50 @@ function desenhaSolo(t,p,e,go){const D=solo.data,gk=.35+e*.35+p.v*(.35+e*.9),ond
       if(au<LARG){d=P.d;k=(pv+((u+LARG)/(LARG*2)*P.w|0))*4}
       else{d=C.d;const q=u/900;k=(pv+((q-Math.floor(q))*C.w|0))*4;if(au<LARG+34)m=.55+.45*(au-LARG)/34}
       const a=d[k+3]/255,b=m*(T.amb+a*(gk+(au>238&&au<LARG?corre*1.3:0)));
-      D[o]=d[k]*b*cl+NV[0]*nv+ou;D[o+1]=d[k+1]*b*cl+NV[1]*nv+ou*.74;D[o+2]=d[k+2]*b*cl+NV[2]*nv+ou*.16;D[o+3]=255}}
+      D[o]=d[k]*b*cl*T0+NV[0]*nv+ou;D[o+1]=d[k+1]*b*cl*T1+NV[1]*nv+ou*.74;D[o+2]=d[k+2]*b*cl*T2+NV[2]*nv+ou*.16;D[o+3]=255}}
   g.putImageData(solo,0,HOR)}
 
 /* ---------- cenário ---------- */
-function cenario(t,p,e,go){const L=[],ps=60/M.bpm;
+// Peças cheias do tema (todas opcionais). Cada peça é {w,h,d(a,c)}: d desenha com a base em 0,0 e altura negativa,
+// a = quadro (0 parado, 1 animado) e c = variação de cor (0, 1, 2). O motor guarda como imagem e anima na batida.
+//   plateia: figuras pequenas que enchem os dois lados; marcos: construções altas ao longe; arco: portal sobre a pista;
+//   voadores: o que cruza o ar (origem no centro do desenho).
+const peca=(o,nc,base,cel)=>{const s=[];for(let c=0;c<nc;c++)s.push([0,1].map(a=>{const q=sprite(o.w,o.h,o.w/2,base===undefined?o.h-6:base,()=>o.d(a,c),{grao:.13,vol:.26,cel});
+    const m=[q.c];for(let i=0;i<3;i++){const u=m[i],n=nova(Math.max(1,u.width/2),Math.max(1,u.height/2)),x=n.getContext('2d');x.imageSmoothingEnabled=true;x.drawImage(u,0,0,n.width,n.height);m.push(n)}return {m,ax:q.ax,ay:q.ay}}));return {...o,s}};
+T.prepara();
+const PLATEIA=(T.plateia||[]).map(o=>peca(o,3,undefined,2)),MARCOS=(T.marcos||[]).map(o=>peca(o,2,undefined,3)),
+  ARCO=T.arco?peca(T.arco,1,undefined,3):null,VOA=(T.voadores||[]).map(o=>peca(o,3,o.h/2,2));
+// desenha a peça na escala k (kx, ky = achatar e esticar), usando a versão reduzida certa para não cintilar
+function mostra(q,k,kx=1,ky=1,rot=0){const n=clamp(Math.floor(Math.log2(1/Math.max(k,.01))),0,3),f=2**n;g.save();if(rot)g.rotate(rot);g.scale(k*kx,k*ky);g.imageSmoothingEnabled=true;const c=q.m[n];g.drawImage(c,-q.ax,-q.ay,q.m[0].width,q.m[0].height);g.restore();g.imageSmoothingEnabled=false}
+const HOP=[0,.35,.7,.15];
+function cenario(t,p,e,go){const L=[],ps=60/M.bpm,i=intensidade(t),fb=t/ps;
   for(let k=Math.floor(t/.34)-1;k<(t+ANTES*2.7)/.34;k++)L.push([k*.34,k,0]);
   for(let k=Math.floor(t/ps)-1;k<(t+ANTES*2.2)/ps;k++)L.push([k*ps+.001,k,1]);
+  if(PLATEIA.length)for(let k=Math.floor(t/.29)-1;k<(t+ANTES*2.6)/.29;k++)for(let f=0;f<8;f++)L.push([(k+rnd(k*3+f*.7)*.8)*.29,k,2,f]);
+  if(MARCOS.length)for(let k=Math.floor(t/.95)-1;k<(t+ANTES*2.7)/.95;k++)L.push([k*.95,k,3]);
+  if(ARCO)for(let k=Math.floor(t/ps/8);k<(t+ANTES*2.4)/ps/8;k++)if(k>0)L.push([k*ps*8+.002,k,4]);
   L.sort((a,b)=>b[0]-a[0]);
-  for(const [w,k,poste] of L){const z=(w-t)/ANTES;if(z<-.06||z>2.7)continue;const s=esc(z);g.globalAlpha=suave((2.7-z)/.7);
+  for(const [w,k,tipo,f] of L){const z=(w-t)/ANTES;if(z<-.06||z>2.7)continue;const s=esc(z),poste=tipo===1;g.globalAlpha=suave((2.7-z)/.7);
+    if(tipo===2){const lado=f%2?1:-1,fila=f>>1,n=k*8+f,u=lado*(348+fila*(150+fila*32)+rnd(n*1.3)*(70+fila*40)),x=X(u,z,t);if(x<-70||x>W+70)continue;
+      const o=PLATEIA[Math.floor(rnd(n*2.1+5)*PLATEIA.length)],fase=fb+HOP[n&3]*.5,salta=o.fixo?0:Math.abs(Math.sin(fase*Math.PI))*(5+11*i)+(go<.9?Math.sin(clamp(go/.9)*Math.PI)*46:0),a=o.fixo?Math.floor(fb+n)%2:(go<1.1||mod(Math.floor(fase),2)===0&&i>.12)?1:0,am=o.fixo?0:.06*(1-Math.abs(Math.sin(fase*Math.PI))),kk=s*(o.k||1)*(.92+rnd(n+3)*.26);
+      g.save();g.translate(x,Y(z));elipse(2*s,1*s,o.w*.32*s,7*s,'rgba(0,0,0,.4)');g.translate(0,-salta*s);mostra(o.s[mod(n*7+(n>>3),3)][a],kk,(1+am)*(o.lado?-lado:o.fixo||rnd(n+9)>.5?1:-1),1-am,o.fixo?Math.sin(t*1.7+n)*.025:Math.sin(fase*Math.PI)*.06);g.restore();g.globalAlpha=1;continue}
+    if(tipo===3){const lado=mod(k,2)?1:-1,o=MARCOS[mod((k>>1)+(k&1)+Math.floor((k>>1)/MARCOS.length),MARCOS.length)],kk=s*(o.k||2.05),u=lado*((o.u||760)+rnd(k+.4)*150),x=X(u,z,t);if(x<-o.w*kk||x>W+o.w*kk){g.globalAlpha=1;continue}
+      g.save();g.translate(x,Y(z)+3*s);elipse(0,0,o.w*.5*kk,13*s,'rgba(0,0,0,.4)');mostra(o.s[(k>>2)&1][Math.floor(fb+k)%2],kk,o.lado?-lado:1,1+p.v*.012);g.restore();if(o.luz)luz(x,Y(z)-o.h*kk*.6,o.w*kk*.8,o.h*kk*.5,o.luz,(.1+.16*p.v)*suave((2.7-z)/.7));g.globalAlpha=1;continue}
+    if(tipo===4){if(z>2.3){g.globalAlpha=1;continue}const kk=s*(T.arco.k||1),fim=suave((z+.01)/.07);if(fim<=0){g.globalAlpha=1;continue}g.globalAlpha=suave((2.3-z)/.5)*fim;g.save();g.translate(X(0,z,t),Y(z));mostra(ARCO.s[0][Math.floor(fb*2)%2],kk);g.restore();
+      if(T.arco.luz)luz(X(0,z,t),Y(z)-(T.arco.h-90)*kk,300*kk,90*kk,T.arco.luz,.2+.25*p.v);g.globalAlpha=1;continue}
     for(const lado of poste?[-1,1]:[mod(k,2)?1:-1]){const u=poste?lado*300:lado*(372+rnd(k)*330),x=X(u,z,t);if(x<-190||x>W+190)continue;
       g.save();g.translate(x,Y(z));elipse(4*s,2*s,(poste?18:46)*s,(poste?5:10)*s,'rgba(0,0,0,.42)');g.scale(s*(poste?1.1:1.5),s*(poste?1.1:1.5));
       if(poste)T.poste(t,p.v,k,lado,go);else T.objeto(mod(k*5+Math.floor(k/6),T.nObjetos),t,p.v,k,lado,go);g.restore()}
     g.globalAlpha=1}}
+// voadores: cada um cruza a tela no seu tempo, com altura e tamanho próprios, sem passar na frente dos botões
+function voo(t,p,go){if(!VOA.length)return;for(let n=0;n<9;n++){const per=7+rnd(n*5)*6,q=t/per+rnd(n*9+2),c=Math.floor(q),f=q-c,o=VOA[mod(n+c,VOA.length)],id=n*31+c*17,dir=rnd(id)>.5?1:-1,prof=rnd(id+4),k=(.32+prof*.62)*(o.k||1);
+    let x=mix(-90,W+90,dir>0?f:1-f),y=mix(26,HOR-6,rnd(id+7))+Math.sin(t*1.6+n)*13+prof*26,rot=Math.sin(t*2.1+n)*.09;
+    if(o.modo==='sobe'){x=rnd(id)*W+Math.sin(t*1.1+n)*18;y=mix(HOR+70,-70,f)}else if(o.modo==='cai'){x=rnd(id)*W+f*70*dir;y=mix(-70,HOR+60,f);rot=t*(1+prof)*dir}else if(o.modo==='gira')rot=t*3*dir;
+    const some=o.modo?suave(f/.12)*suave((1-f)/.2):1;g.globalAlpha=some*(.6+.4*prof);g.save();g.translate(x,y);mostra(o.s[mod(id,3)][Math.floor(t*(o.ritmo||5)+n)%2],k,o.modo?1:dir);g.restore();g.globalAlpha=1}}
+// fogos no céu depois de cada dourado (T.festa(d,t) substitui)
+function fogos(t,go){if(go>2.4)return;if(T.festa)return T.festa(go,t);const s=Math.round((t-go)*100),C=[T.cores[0],T.cores[1],[T.destaque,'','#ffffff'],OURO];
+  g.save();g.globalCompositeOperation='lighter';for(let n=0;n<8;n++){const d=go-n*.17;if(d<0||d>1.1)continue;const x=40+rnd(s+n*3)*(W-80),y=36+rnd(s+n*5)*190,k=d/1.1,R=(46+rnd(s+n)*54)*(1-(1-k)**3),c=C[n%4],N=16;if(d<.16)luz(x,y,90,90,c[0],1-d/.16);g.globalAlpha=(1-k)**.8;
+    for(let i=0;i<N;i++){const a=i/N*TAU+n,r=R*(i%2?1:.66),X1=x+Math.cos(a)*r,Y1=y+Math.sin(a)*r+34*k*k;linha([[x+Math.cos(a)*r*.72,y+Math.sin(a)*r*.72+24*k*k],[X1,Y1]],i%2?c[0]:c[2],2.4*(1-k)+.8);ret(X1-1.5,Y1-1.5,3,3,'#fff')}}g.restore();g.globalAlpha=1}
 
 /* ---------- botões ---------- */
 function topo(cor,esc_,claro,icone,tx){return nova128(()=>{ret(0,0,128,128,cor);
@@ -147,7 +190,7 @@ function topo(cor,esc_,claro,icone,tx){return nova128(()=>{ret(0,0,128,128,cor);
 const nova128=fn=>em(nova(128,128),fn);
 const lateral=(cor,esc_,claro)=>em(nova(128,28),()=>{ret(0,0,128,28,esc_);for(let y=0;y<28;y+=2)for(let x=0;x<128;x+=2){const n=h2(x,y+9);ret(x,y,2,2,n>.5?rgba(cor,(n-.5)*.7):`rgba(0,0,0,${(.5-n)*.5})`)}
   ret(0,0,128,3,claro);for(let i=0;i<7;i++){ret(10+i*17,9,9,11,'rgba(0,0,0,.45)');ret(10+i*17,9,9,2,rgba(cor,.8))}ret(0,24,128,4,'rgba(0,0,0,.5)')});
-const OURO=['#ffc81e','#8a4b00','#fff3a6'],CORES=[...T.cores,OURO];
+const CORES=[...T.cores,OURO];
 const estrelaIcone=()=>{estrela(0,0,40,'#fffbe0','#7a4200');estrela(0,2,22,'#ffd84a')};
 const TOPO=CORES.map((c,i)=>topo(...c,i<2?T.icones[i]:estrelaIcone,i<2?T.texBotao:(u,v)=>(fbm(u,v,3,22,2)-.5)*.9+(((u+v)*6%1)<.12?.35:0)));
 const LADO=CORES.map(c=>lateral(...c));
@@ -269,14 +312,13 @@ function placar(t,p,go){const k=clamp(t/M.duracao),c=T.cores[0];g.drawImage(BARR
 
 NOT.sort((a,b)=>a.t-b.t);
 const VIN=em(nova(W,H),()=>{const q=g.createRadialGradient(W/2,H*.52,H*.34,W/2,H*.52,H*.66);q.addColorStop(0,'rgba(0,0,0,0)');q.addColorStop(1,`rgba(0,0,8,${T.vinheta})`);g.fillStyle=q;g.fillRect(0,0,W,H)});
-T.prepara();
 function desenhar(t){const p=pulso(t),e=energia(t),go=ouroDe(t),E=[estado(0,t),estado(1,t)],i=intensidade(t);
   g=tg;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;
-  T.ceu(t,p,e,i,go,vira(t));desenhaSolo(t,p,e,go);
+  poeAto(t,go);T.ceu(t,p,e,i,go,vira(t));tingeCeu();desenhaSolo(t,p,e,go);
   // tremida da câmera (o fundo já cobre a tela toda)
   let tr=0;for(const q of E)if(q.d<.18)tr=Math.max(tr,(1-q.d/.18)*2.5);if(go<.5)tr=(1-go/.5)*9;
   const qd=Math.floor(t*30);if(tr>.3){const dx=Math.round((rnd(qd)-.5)*2*tr),dy=Math.round((rnd(qd+50)-.5)*2*tr);g.drawImage(tela,dx,dy);g.translate(dx,dy)}
-  T.neblina(t,p,e,i);cenario(t,p,e,go);if(go<1.7)ouroFundo(go);
+  T.neblina(t,p,e,i);fogos(t,go);voo(t,p,go);cenario(t,p,e,go);if(go<1.7)ouroFundo(go);
   notas(t,p);impactoBaixo(t,E);apertadores(t,E);impactoAlto(t,E);
   g.setTransform(1,0,0,1,0,0);T.frente&&T.frente(t,p,e,i);g.drawImage(VIN,0,0);
   ouroFrente(t,go);placar(t,p,go)}
@@ -311,7 +353,7 @@ function capa(info){
   let t=3,m=9;for(let q=3;q<Math.max(4,M.duracao-3);q+=.1){const k=Math.abs(vira(q));if(k<m){m=k;t=q}}
   const p={v:.5,n:1},e=.9;
   g=tg;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;
-  T.ceu(t,p,e,1,9,vira(t));desenhaSolo(t,p,e,9);T.neblina(t,p,e,1);cenario(t,p,e,9);notas(t,p);
+  TINTA=[1,1,1];NV=NV0;T.ceu(t,p,e,1,9,vira(t));desenhaSolo(t,p,e,9);T.neblina(t,p,e,1);cenario(t,p,e,9);notas(t,p);
   apertadores(t,[{press:0,sobe:0,d:99},{press:0,sobe:0,d:99}]);T.frente&&T.frente(t,p,e,1);g.drawImage(VIN,0,0);
   const q=g.createLinearGradient(0,0,0,600);q.addColorStop(0,'rgba(5,2,12,.7)');q.addColorStop(.7,'rgba(5,2,12,.5)');q.addColorStop(1,'rgba(5,2,12,0)');g.fillStyle=q;g.fillRect(0,0,W,600);
   // tudo que importa fica entre y=120 e y=840: é o que sobra no recorte 3:4 da grade do perfil

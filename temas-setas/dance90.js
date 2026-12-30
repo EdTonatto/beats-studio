@@ -4,6 +4,7 @@ TEMAS_SETAS.dance90 = ctx => presetSetas(ctx, A => {
   const cores = ['#c040ff', '#00c8ff', '#40f060', '#ff2a90'];
   const neon = cores.map(c => mat(c, { ro: .3, brilho: 1.3, sombra: false })), preto = mat('#120c24', { ro: .3, borda: 1 }), cromo = mat('#e0e8ff', { metal: 1, ro: .1 });
   return {
+    cheio: { formacao: 'alto', pedestal: 'neon', varal: 'estrelas', publico: 18 },
     cores, sub: 'feel the rave', elogios: ['RADICAL', 'HYPER', 'TURBO', 'WICKED', 'MEGA'], ouroTxt: 'HANDS UP!', fimTxt: 'ALL NIGHT!', topo: ['#04021a', '#14084a'],
     roupa: { pele: '#c88a62', olho: ['#3a0a6a', '#b050ff'], batom: '#ff2a90', penteado: 'coques', cabelo: '#ff3aa0', mecha: '#40f0ff', chapeu: 'viseira', corChapeu: '#40f060', jaqueta: '#c8d8ff', brilha: true, detalhe: '#ff2a90', camisa: '#2a1a4a', calca: '#20d0c0', tenis: '#ffffff', sola: '#40f060', corAcess: '#ffe040', plataforma: true, umbigo: true, calcaLarga: 1.45, fechada: false },
     luz: { esq: '#d020ff', dir: '#00d8ff', atras: '#40ff90', alto: '#80a0ff', ceu: [.2, .18, .42], chao: [.05, .09, .12] },

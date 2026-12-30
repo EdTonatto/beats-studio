@@ -7,6 +7,7 @@ TEMAS_SETAS.rock80 = ctx => presetSetas(ctx, A => {
   function chama(x, y, z, h, t, n) { for (let k = 0; k < 3; k++) { const s = 1 - .27 * k; poe(G.cone, mul(T(x, y, z + .02 * k), RZ(.12 * sin(t * 13 + n + k)), S(.17 * s, h * s * (.9 + .1 * sin(t * 31 + n * 2 + k)), .17 * s), T(0, 0, 0)), fogo[k]); } }
   function amp(M, led) { cubo(0, 0, 0, .72, .66, .36, preto, M); cubo(0, -.02, .19, .62, .5, .02, tela, M); for (const l of [-1, 1]) for (const c of [-1, 1]) poe(G.rosca, mul(M, T(l * .15, -.02 + c * .12, .21), S(.11, .11, .2)), cromo); cubo(0, .27, .2, .6, .05, .02, led, M); }
   return {
+    cheio: { formacao: 'alto', pedestal: 'caixa', varal: 'estrelas', publico: 18 },
     cores, sub: 'raise your horns', elogios: ['ROCKIN', 'EPIC', 'LOUD', 'SHRED', 'METAL'], ouroTxt: 'ROCK ON!', fimTxt: 'ENCORE!', topo: ['#120308', '#3a0a14'],
     roupa: { pele: '#e8ad88', olho: ['#0a3a5a', '#4ab0e8'], batom: '#c01840', penteado: 'juba', cabelo: '#f0c040', mecha: '#ffe890', chapeu: 'faixa', corChapeu: '#e0102c', jaqueta: '#1c1826', detalhe: '#b8c0d8', camisa: '#f4f0ff', calca: '#8a1228', tenis: '#201a28', sola: '#e0102c', corAcess: '#c8d0e8', bota: true, luvas: true, manga: 'sem', colar: true, calcaLarga: 1.05 },
     luz: { esq: '#ff2a1f', dir: '#7a4aff', atras: '#ff8a1f', alto: '#ffd0a0', ceu: [.3, .16, .2], chao: [.1, .05, .05] },
