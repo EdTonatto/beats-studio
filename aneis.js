@@ -55,6 +55,8 @@ function nivelAbafado(D, t) {
   }
   return n;
 }
+const MEIO = .4;                           // meia largura da fresta, em radianos
+const PAREDE = R0 - 21;                    // até onde vai o centro da bola quando bate (raio da bola + espessura do anel)
 const CORTES = [750, 1100, 1700, 2800];   // Hz; o nível 4 é o som sem filtro
 
 // ---------- desenho ----------
@@ -75,12 +77,28 @@ function motorAneis(canvas, D, fabrica) {
   const T = fabrica({ g, W, H, CX, CY, TAU, txt, disco, luz, hash, pulso, sm, clamp });
   const beat = 60 / D.bpm;
 
+  // ----- anéis -----
+  // Cada anel já nasce com a fresta no lugar. Os trechos que a bola vai atravessar estão alinhados desde o começo:
+  // dá para ver o corredor lá fora, chegando mais perto a cada batida.
+  const avanco = t => D.open.reduce((v, o) => v + 30 * Math.min(o.b - o.a, Math.max(0, t - o.a)),
+    D.hits.reduce((v, h) => v + PASSO * sm((t - h) / .12), 0));                        // anéis já quebrados, na tela
+  const corredores = D.open.map(o => ({ de: Math.floor(avanco(o.a) + 1e-6), ate: Math.ceil(avanco(o.b) - 1e-6), th: o.th }));
+  const ultimo = corredores[corredores.length - 1].ate;
+  const passados = t => Math.round(D.open.reduce((n, o) => n + o.q * sm((t - o.a) / (o.b - o.a)), conta(t, D.hits)));
+  function fundo(t, al) {
+    const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, T.fundo[0]); q.addColorStop(1, T.fundo[1]); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 40; i++) { g.globalAlpha = .1 + .12 * al; T.enfeite(hash(i, 3) * W, (hash(i, 4) * H + t * (14 + 40 * al) * (1 + i % 3)) % H, 14 + hash(i, 5) * 18, i); }
+    g.globalAlpha = 1; luz(CX, CY, 470, T.brilho, .22 + .3 * al + .3 * al * pulso(t, D.beats, 6));
+  }
   // ----- trajetória da bola -----
   const polar = (an, r) => [CX + Math.cos(an) * r, CY + Math.sin(an) * r];
   const vel = D.open.map(() => 320);
   function noCorredor(i, t) {
-    const o = D.open[i], s = o.a ? t - o.a : t + 1, r = R0 + 95 * (1 - Math.exp(-s * vel[i] / 95));
-    const lado = Math.sin(s * Math.PI / beat) * 16 * sm(s / .4), [x, y] = polar(o.th, r);
+    const o = D.open[i], s = o.a ? t - o.a : t + 1;
+    let r = R0 + 95 * (1 - Math.exp(-s * vel[i] / 95));
+    // a bola só fica fora do círculo de dentro enquanto há corredor à frente: volta antes de ele acabar
+    if (o.b < D.fim) r = Math.min(r, PAREDE + Math.max(0, corredores[i].ate - avanco(t) - 1) * SP);
+    const folga = Math.max(0, Math.min(16, r * Math.sin(MEIO) - 21)), lado = Math.sin(s * Math.PI / beat) * folga * sm(s / .4), [x, y] = polar(o.th, r);
     return [x - Math.sin(o.th) * lado, y + Math.cos(o.th) * lado];
   }
   const chaves = [], angulo = new Map();
@@ -92,11 +110,11 @@ function motorAneis(canvas, D, fabrica) {
     const ref = alvo || volta;
     if (ref) an = ref.th + Math.PI + (hash(i, 2) - .5) * 1.1;
     angulo.set(t, an);
-    chaves.push([t, ...polar(an, R0 - 14)]);
+    chaves.push([t, ...polar(an, PAREDE)]);
   });
   D.open.forEach((o, i) => {
     if (o.a) {
-      const saida = polar(o.th, R0), p = polar(angulo.get(D.lanca[i - 1]), R0 - 14);
+      const saida = polar(o.th, R0), p = polar(angulo.get(D.lanca[i - 1]), PAREDE);
       vel[i] = Math.hypot(saida[0] - p[0], saida[1] - p[1]) / beat;
       chaves.push([o.a, ...saida]);
     }
@@ -112,35 +130,29 @@ function motorAneis(canvas, D, fabrica) {
     return [p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
   }
 
-  // ----- anéis -----
-  // Cada anel já nasce com a fresta no lugar. Os trechos que a bola vai atravessar estão alinhados desde o começo:
-  // dá para ver o corredor lá fora, chegando mais perto a cada batida.
-  const avanco = t => D.open.reduce((v, o) => v + 30 * Math.min(o.b - o.a, Math.max(0, t - o.a)),
-    D.hits.reduce((v, h) => v + PASSO * sm((t - h) / .12), 0));                        // anéis já quebrados, na tela
-  const corredores = D.open.map(o => ({ de: Math.round(avanco(o.a)), ate: Math.round(avanco(o.b)), th: o.th }));
-  const ultimo = corredores[corredores.length - 1].ate;
-  const passados = t => Math.round(D.open.reduce((n, o) => n + o.q * sm((t - o.a) / (o.b - o.a)), conta(t, D.hits)));
-  function fundo(t, al) {
-    const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, T.fundo[0]); q.addColorStop(1, T.fundo[1]); g.fillStyle = q; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 40; i++) { g.globalAlpha = .1 + .12 * al; T.enfeite(hash(i, 3) * W, (hash(i, 4) * H + t * (14 + 40 * al) * (1 + i % 3)) % H, 14 + hash(i, 5) * 18, i); }
-    g.globalAlpha = 1; luz(CX, CY, 470, T.brilho, .22 + .3 * al + .3 * al * pulso(t, D.beats, 6));
+  function aneisEm(t) {   // anéis visíveis no instante t (também usado para conferir colisões)
+    const v = avanco(t), primeiro = Math.floor(v), frac = v - primeiro, restam = Math.max(0, D.total - passados(t)), lista = [];
+    for (let k = 0; k < Math.min(VISIVEIS, restam, ultimo - primeiro); k++) {
+      const j = primeiro + k, c = corredores.find(c => j >= c.de && j < c.ate);
+      // o anel que segura a bola fica parado em R0 e é fechado; só tem fresta se for parte de um corredor
+      lista.push({ j, k, R: R0 + Math.max(0, k - frac) * SP, preso: !!c, gap: c ? c.th : k === 0 ? null : hash(j, 7) * TAU + (hash(j, 8) * 1.6 - .8) * t });
+    }
+    return lista;
   }
   function aros(t) {
-    const v = avanco(t), primeiro = Math.floor(v), frac = v - primeiro;
     const restam = Math.max(0, D.total - passados(t)), hi = conta(t, D.hits) - 1, dt = hi >= 0 ? t - D.hits[hi] : 9, ah = hi >= 0 ? angulo.get(D.hits[hi]) : 0;
-    for (let k = Math.min(VISIVEIS, restam, ultimo - primeiro) - 1; k >= 0; k--) {
-      const j = primeiro + k, R = R0 + (k - frac) * SP, c = corredores.find(c => j >= c.de && j < c.ate);
-      const gap = c ? c.th : hash(j, 7) * TAU + (hash(j, 8) * 1.6 - .8) * t, meio = .34;
-      g.globalAlpha = (k > VISIVEIS - 26 ? (VISIVEIS - k) / 26 : 1) * (c ? 1 : .5); g.strokeStyle = T.aro[Math.floor((j % 36) / 12)]; g.lineWidth = k === 0 ? 7 : 3; g.beginPath();
-      if (k === 0) {   // o anel que segura a bola amassa onde apanha
-        for (let n = 0; n <= 90; n++) {
-          const a = gap + meio + (TAU - 2 * meio) * n / 90, d = Math.atan2(Math.sin(a - ah), Math.cos(a - ah));
-          const r = R + (dt < .6 ? 16 * Math.exp(-d * d / .07) * Math.cos(dt * 28) * Math.exp(-dt * 7) : 0);
+    for (const { j, k, R, gap, preso } of aneisEm(t).reverse()) {
+      const meio = gap === null ? 0 : MEIO, ini = gap === null ? 0 : gap;
+      g.globalAlpha = (k > VISIVEIS - 26 ? (VISIVEIS - k) / 26 : 1) * (preso ? 1 : .5); g.strokeStyle = T.aro[Math.floor((j % 36) / 12)]; g.lineWidth = k === 0 ? 7 : 3; g.beginPath();
+      if (k === 0) {   // o anel que segura a bola amassa (para fora) onde apanha
+        for (let n = 0; n <= 120; n++) {
+          const a = ini + meio + (TAU - 2 * meio) * n / 120, d = Math.atan2(Math.sin(a - ah), Math.cos(a - ah));
+          const r = R + (dt < .6 ? 16 * Math.exp(-d * d / .07) * Math.abs(Math.cos(dt * 28)) * Math.exp(-dt * 7) : 0);
           g[n ? 'lineTo' : 'moveTo'](CX + Math.cos(a) * r, CY + Math.sin(a) * r);
         }
         g.globalAlpha = 1; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([9, 13]); g.stroke(); g.setLineDash([]);
-      } else { g.arc(CX, CY, R, gap + meio, gap + TAU - meio); g.stroke(); }
-      if (c) for (const s of [-meio, meio]) disco(...polar(gap + s, R), 1.8, '#fff');       // borda do corredor
+      } else { g.arc(CX, CY, R, ini + meio, ini + TAU - meio); g.stroke(); }
+      if (preso) for (const s of [-meio, meio]) disco(...polar(gap + s, R), 1.8, '#fff');       // borda do corredor
     }
     g.globalAlpha = 1; return restam;
   }
@@ -208,5 +220,5 @@ function motorAneis(canvas, D, fabrica) {
     if (banda) txt(banda.toUpperCase(), CX, 750, 34, T.livre, 8);
     if (slogan) txt(slogan.toUpperCase(), CX, 805, 28, '#fff', 7);
   }
-  return { desenhar, capa };
+  return { desenhar, capa, bola, aneisEm };
 }
