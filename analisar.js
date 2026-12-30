@@ -35,6 +35,9 @@ const r3 = v => Math.round(v * 1000) / 1000;
 const bordas = (n) => Array.from({ length: n }, (_, i) => 40 * Math.pow(250, i / (n - 1)));
 const z = v => { const m = media(v), d = Math.sqrt(media(v.map(x => (x - m) ** 2))); return v.map(x => (x - m) / (d + 1e-9)); };
 
+const logs = (a, b, n) => Array.from({ length: n }, (_, i) => a * (b / a) ** (i / (n - 1)));
+const binsDe = (lo, hi, n) => { const ks = []; for (let k = 0; k < n; k++) { const f = k * SR / N; if (f >= lo && f < hi) ks.push(k); } return ks; };
+
 function espectro(y) {
   const q = 1 + Math.floor(y.length / HOP), pad = new Float32Array(y.length + N / 2 + N); pad.set(y, N / 2);
   const win = hann(N), L = [], rms = new Float64Array(q);
@@ -104,6 +107,32 @@ function noSom(t, env, fps, batida) {
   return m;
 }
 
+// Instante exato (s) em que o som do quadro i começa: maior salto de energia, de 1 em 1 ms, no grave, no som todo e no agudo.
+function tempoFino(y, i) {
+  const P = 22, J = 5, A = 12, n = 95, c = i * HOP, a0 = c - 45 * P, tam = (n + J + A) * P + 1;   // janelas de 5 ms depois e 12 ms antes
+  const x = new Float64Array(tam); for (let k = 0; k < tam; k++) { const j = a0 - A * P + k; if (j >= 0 && j < y.length) x[k] = y[j]; }
+  const dif = x.map((v, k) => k ? v - x[k - 1] : 0), g = new Float64Array(tam);
+  for (let k = 0; k < tam; k++) { let s = 0; for (let j = Math.max(0, k - 63); j <= k; j++) s += x[j]; g[k] = s / 64; }
+  const nota = new Float64Array(n);
+  for (const [v, peso] of [[x, 1], [dif, 1], [g, .7]]) {
+    const e = new Float64Array(tam + 1); for (let k = 0; k < tam; k++) e[k + 1] = e[k] + v[k] * v[k];
+    const piso = 1e-3 * (e[tam] / (n + J + A)) + 1e-9;
+    for (let k = 0; k < n; k++) { const m = (k + A) * P; nota[k] += peso * Math.max(0, Math.log(((e[m + J * P] - e[m]) / J + piso) / ((e[m] - e[m - A * P]) / A + piso))); }
+  }
+  let m = 0, mv = -1; for (let k = 0; k < n; k++) { const v = nota[k] * (1 - .5 * ((Math.abs(k - 53)) / 40) ** 2); if (v > mv) { mv = v; m = k; } }
+  return nota[m] > .25 ? (a0 + m * P) / SR : (c + 8 * P) / SR;
+}
+
+// Tempo de cada batida (s): reta pelas vizinhas (4 de cada lado), para tirar o arredondamento dos quadros.
+function batidasFinas(beats, fps) {
+  return beats.map((_, i) => {
+    const a = Math.max(0, i - 4), z = Math.min(beats.length, i + 5), mj = (a + z - 1) / 2; let mb = 0, sb = 0, s2 = 0;
+    for (let j = a; j < z; j++) mb += beats[j] / (z - a);
+    for (let j = a; j < z; j++) { sb += (j - mj) * beats[j]; s2 += (j - mj) ** 2; }
+    return r3(Math.max(0, (mb + sb / s2 * (i - mj)) / fps + .005));
+  });
+}
+
 // Nota (0 = dó ... 11 = si) em que a música está logo depois de t, para o efeito sonoro combinar com ela.
 function tomDe(y, t) {
   const i0 = Math.floor(t * SR), x = y.subarray(i0, i0 + Math.floor(1.2 * SR)), n = x.length; if (n < Math.floor(SR / 4)) return 9;
@@ -139,13 +168,14 @@ function envelopeInstrumento(L, q, fps, instrumento) {
     }
     return r;
   });
+  const lim = logs(lo, hi, 11), grupos = lim.slice(0, -1).map((a, i) => bins.filter(k => { const f = k * SR / N; return f >= a && f < Math.max(lim[i + 1], a + 22); }));
   const bruto = new Float64Array(q), som = new Float64Array(q), centro = new Float64Array(q);
   for (let i = 0; i < q; i++) {
     let c = 0;
     for (const k of bins) {
       som[i] += parte[i][k]; c += parte[i][k] * k * SR / N;
-      if (i) { const d = Math.log1p(10 * parte[i][k]) - Math.log1p(10 * parte[i - 1][k]); if (d > 0) bruto[i] += d; }
     }
+    if (i) for (const ks of grupos) { let s = 0; for (const k of ks) { const d = Math.log1p(10 * parte[i][k]) - Math.log1p(10 * parte[i - 1][k]); if (d > 0) s += d; } bruto[i] += s / ks.length; }   // mesmo peso do grave ao agudo
     centro[i] = c / (som[i] + 1e-9);
   }
   const m = mediaMovel(bruto, Math.floor(fps * .5) | 1), r = bruto.map((v, i) => Math.max(0, v - m[i])), p = pct(r, 99) + 1e-9;
@@ -171,7 +201,18 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     const m = mediaMovel(e, Math.floor(fps * .5) | 1), r = e.map((v, i) => Math.max(0, v - m[i])), p = pct(r, 99) + 1e-9;
     return r.map(v => v / p);
   };
-  const total = env(30, 11000), grave = env(30, 200), agudo = env(200, 8000);
+  // som geral: 24 faixas do grave ao agudo com o mesmo peso (o bumbo conta tanto quanto o prato); comparar com as notas
+  // vizinhas do quadro anterior evita que vibrato e nota que escorrega pareçam batida
+  const somGeral = () => {
+    const e = new Float64Array(q), lim = logs(30, 11000, 25);
+    for (let b = 0; b < 24; b++) {
+      const ks = binsDe(lim[b], Math.max(lim[b + 1], lim[b] + 22), N / 2 + 1);
+      for (let i = 1; i < q; i++) { const A = L[i - 1], C = L[i]; let s = 0; for (const k of ks) { const d = C[k] - Math.max(A[k], k ? A[k - 1] : 0, k < N / 2 ? A[k + 1] : 0); if (d > 0) s += d; } e[i] += s / ks.length; }
+    }
+    const m = mediaMovel(e, Math.floor(fps * .5) | 1), r = e.map((v, i) => Math.max(0, v - m[i])), p = pct(r, 99) + 1e-9;
+    return r.map(v => v / p);
+  };
+  const total = somGeral(), grave = env(30, 200), agudo = env(200, 8000);
 
   // andamento
   const mt = media(total), x = total.map(v => v - mt), ac = new Float64Array(Math.min(q, 700));
@@ -198,7 +239,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   let i = Math.max(0, q - 2 * per); for (let j = i + 1; j < q; j++) if (score[j] > score[i]) i = j;
   const beats = []; while (i >= 0) { beats.push(i); i = back[i]; } beats.reverse();
   if (beats.length < 12) throw new Error('Áudio curto ou silencioso demais: não achei uma batida.');
-  const bpm = 60 * fps / pct(beats.slice(1).map((v, k) => v - beats[k]), 50);
+  const bpm = 60 * fps * 8 / pct(beats.slice(8).map((v, k) => v - beats[k]), 50);   // de 8 em 8 batidas, para não arredondar no quadro
 
   const k2 = Math.floor(fps * 2) | 1, em = mediaMovel(rms, k2), p95 = pct(em, 95) + 1e-9;
   const energia = em.map(v => Math.min(1, Math.max(0, v / p95)));
@@ -258,7 +299,17 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   for (const c of ataques) {
     let m = 0; for (let j = 1; j < grade.length; j++) if (Math.abs(grade[j][0] - c.t) < Math.abs(grade[m][0] - c.t)) m = j;
     c.nota = c.s * (Math.abs(grade[m][0] - c.t) < .06 ? grade[m][1] : .85);
+    c.casa = Math.abs(grade[m][0] - c.t) < batida * .11 ? m : -1;
   }
+  // o que se repete no mesmo lugar do compasso (bumbo, caixa, riff) é o que o ouvido acompanha: vale mais
+  const casas = new Float64Array(grade.length + 1);
+  for (const c of ataques) if (c.casa >= 0) casas[c.casa] = Math.max(casas[c.casa], Math.min(1, c.s));
+  for (const c of ataques) {
+    if (c.casa < 0) { c.nota *= .6; continue; }
+    const viz = []; for (let n = -4; n < 5; n++) { const k = c.casa + 16 * n; if (n && k >= 0 && k < grade.length) viz.push(casas[k]); }
+    c.nota *= .55 + .9 * (viz.length ? media(viz) : .4);
+  }
+  for (const c of ataques) c.t = Math.max(0, tempoFino(y, c.i));
 
   const certos = new Set(); ataques.forEach((c, k) => { if (c.ouro) certos.add(k); });
   ouros = [...certos].map(k => ataques[k].t).sort((a, c) => a - c);
@@ -325,7 +376,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   });
 
   const passo = Math.floor(fps / 10);
-  return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: beats.map(b => r3(b / fps)),
+  return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
     energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3), tons: ouros.map(o => tomDe(y, o)) };
 }
 

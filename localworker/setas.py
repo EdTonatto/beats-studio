@@ -32,7 +32,7 @@ def parte(args):
         "-maxrate", "12M", "-bufsize", "24M", arq], stdin=subprocess.PIPE)
     with sync_playwright() as p:
         br, pg, _ = pagina(p, tema, mapa, semente)
-        for i in range(i0, i1): ff.stdin.write(quadro(pg, i / FPS))
+        for i in range(i0, i1): ff.stdin.write(quadro(pg, (i + .5) / FPS))
         br.close()
     ff.stdin.close()
     if ff.wait(): raise RuntimeError("ffmpeg falhou")

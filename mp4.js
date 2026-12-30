@@ -33,8 +33,11 @@ function faixa(id, t, deslocamento) {
     cheia('stsc', 0, 0, u32(1), tabela([1, t.amostras.length, 1])),
     cheia('stsz', 0, 0, u32(0), u32(t.amostras.length), tabela(t.amostras.map(a => a.dados.length))),
     cheia('stco', 0, 0, u32(1), u32(deslocamento)));
+  // pular: amostras de silêncio do codificador no começo; o player começa a tocar depois delas
+  const edicao = t.pular ? [caixa('edts', cheia('elst', 0, 0, u32(1), u32(Math.round((total - t.pular) * 1000 / t.escala)), u32(t.pular), u16(1), u16(0)))] : [];
   return caixa('trak',
     cheia('tkhd', 0, 3, tabela([0, 0, id, 0, durFilme, 0, 0]), u16(0), u16(0), u16(video ? 0 : 0x100), u16(0), MATRIZ, u32(video ? t.largura * 65536 : 0), u32(video ? t.altura * 65536 : 0)),
+    ...edicao,
     caixa('mdia',
       cheia('mdhd', 0, 0, tabela([0, 0, t.escala, total]), u16(0x55c4), u16(0)),
       cheia('hdlr', 0, 0, u32(0), txt(video ? 'vide' : 'soun'), zeros(12), u8(0)),
@@ -42,7 +45,7 @@ function faixa(id, t, deslocamento) {
         caixa('dinf', cheia('dref', 0, 0, u32(1), cheia('url ', 0, 1))), stbl)));
 }
 
-// faixas: [{tipo, escala, config, amostras:[{dados, dur, chave, atraso}], largura, altura, canais, codec}]
+// faixas: [{tipo, escala, config, amostras:[{dados, dur, chave, atraso}], largura, altura, canais, codec, pular}]
 export function montarMP4(faixas) {
   const ftyp = caixa('ftyp', txt('isom'), u32(512), txt('isomiso2avc1mp41'));
   const tamanhos = faixas.map(f => f.amostras.reduce((s, a) => s + a.dados.length, 0));

@@ -54,6 +54,30 @@ def no_som(t, env, fps, batida):
     picos = [i for i in range(a, b + 1) if env[i] > .14 and env[i] >= env[i-1] and env[i] >= env[i+1]]
     return max(picos, key=lambda i: env[i] * (1 - .6 * abs(i / fps - t) / w)) if picos else None
 
+def tempo_fino(y, i, instrumento="tudo"):
+    """Instante exato (s) em que o som do quadro i começa: maior salto de energia, de 1 em 1 ms, no grave, no som todo e no agudo."""
+    P, J, A = 22, 5, 12                                             # passo de 1 ms; janelas de 5 ms depois e 12 ms antes
+    c = i * HOP; a0 = c - 45 * P; n = 95
+    x = np.zeros((n + J + A) * P + 1); lo, hi = max(0, a0 - A * P), min(len(y), a0 - A * P + len(x)); x[lo - (a0 - A * P):hi - (a0 - A * P)] = y[lo:hi]
+    dif = np.diff(x, prepend=x[0]); g = np.convolve(x, np.ones(64) / 64)[:len(x)]
+    nota = np.zeros(n)
+    for v, peso in ((x, 1), (dif, 1), (g, .7)):
+        e = np.concatenate([[0], np.cumsum(v * v)]); k = np.arange(n) * P + A * P
+        depois, antes = (e[k + J * P] - e[k]) / J, (e[k] - e[k - A * P]) / A
+        piso = 1e-3 * (e[-1] / (n + J + A)) + 1e-9
+        nota += peso * np.maximum(0, np.log((depois + piso) / (antes + piso)))
+    perto = np.abs(np.arange(n) - 45 - 8) / 40.0
+    k = int(np.argmax(nota * (1 - .5 * perto ** 2)))
+    return (a0 + k * P) / SR if nota[k] > .25 else (c + 8 * P) / SR
+
+def batidas_finas(beats, fps):
+    """Tempo de cada batida (s): reta pelas vizinhas (4 de cada lado), para tirar o arredondamento dos quadros."""
+    r = []
+    for i in range(len(beats)):
+        j = np.arange(max(0, i - 4), min(len(beats), i + 5)); b = np.array([beats[k] for k in j], float); u = j - j.mean()
+        r.append(round(max(0.0, float((b.mean() + (u * b).sum() / (u * u).sum() * (i - j.mean())) / fps + .005)), 3))
+    return r
+
 def tom_de(y, t):
     """Nota (0 = dó ... 11 = si) em que a música está logo depois de t, para o efeito sonoro combinar com ela."""
     x = y[int(t * SR):int(t * SR) + int(1.2 * SR)].astype(float)
@@ -87,7 +111,8 @@ def envelope_instrumento(S, f, fps, instrumento):
     banda = (f[:nb] >= lo) & (f[:nb] < hi)
     parte[:, ~banda] = 0
     L = np.log1p(10 * parte[:, banda])
-    e = np.maximum(0, np.diff(L, axis=0, prepend=L[:1])).sum(1)
+    d = np.maximum(0, np.diff(L, axis=0, prepend=L[:1])); fb, lim = f[:nb][banda], np.geomspace(lo, hi, 11)
+    e = sum(d[:, (fb >= a) & (fb < max(b, a + 22))].mean(1) for a, b in zip(lim[:-1], lim[1:]))   # mesmo peso do grave ao agudo
     k = int(fps * .5) | 1
     e = np.maximum(0, e - np.convolve(e, np.ones(k) / k, "same"))
     e = e / (np.percentile(e, 99) + 1e-9)
@@ -122,7 +147,16 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         e = np.maximum(0, e - np.convolve(e, np.ones(k) / k, "same"))
         return e / (np.percentile(e, 99) + 1e-9)
 
-    total, grave, agudo = env(30, 11000), env(30, 200), env(200, 8000)
+    def normal(e):
+        k = int(fps * .5) | 1
+        e = np.maximum(0, e - np.convolve(e, np.ones(k) / k, "same"))
+        return e / (np.percentile(e, 99) + 1e-9)
+    # som geral: 24 faixas do grave ao agudo com o mesmo peso (o bumbo conta tanto quanto o prato); comparar com as notas
+    # vizinhas do quadro anterior evita que vibrato e nota que escorrega pareçam batida
+    ant = np.vstack([L[:1], L[:-1]]); viz = ant.copy(); viz[:, 1:] = np.maximum(viz[:, 1:], ant[:, :-1]); viz[:, :-1] = np.maximum(viz[:, :-1], ant[:, 1:])
+    dv = np.maximum(0, L - viz); lim = np.geomspace(30, 11000, 25)
+    total = normal(sum(dv[:, (f >= a) & (f < max(b, a + 22))].mean(1) for a, b in zip(lim[:-1], lim[1:])))
+    grave, agudo = env(30, 200), env(200, 8000)
 
     # tempo: autocorrelação, com preferência suave por ~120 BPM
     x = total - total.mean()
@@ -156,7 +190,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         beats.append(i); i = back[i]
     beats = beats[::-1]
     if len(beats) < 12: raise SystemExit("Áudio curto ou silencioso demais: não achei uma batida.")
-    bpm = 60 * fps / np.median(np.diff(beats))
+    bpm = 60 * fps * 8 / np.median(np.array(beats[8:]) - np.array(beats[:-8]))   # de 8 em 8 batidas, para não arredondar no quadro
 
     rms = np.array([np.sqrt(np.mean(pad[i*HOP:i*HOP+N]**2)) for i in range(q)])
     k = int(fps * 2) | 1
@@ -221,7 +255,17 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     for c in ataques:
         k = int(np.argmin(np.abs(gt - c["t"])))
         c["nota"] = c["s"] * (grade[k][1] if abs(gt[k] - c["t"]) < .06 else .85)
+        c["casa"] = k if abs(gt[k] - c["t"]) < batida * .11 else -1
+    # o que se repete no mesmo lugar do compasso (bumbo, caixa, riff) é o que o ouvido acompanha: vale mais
+    casas = np.zeros(len(gt) + 1)
+    for c in ataques:
+        if c["casa"] >= 0: casas[c["casa"]] = max(casas[c["casa"]], min(1, c["s"]))
+    for c in ataques:
+        if c["casa"] < 0: c["nota"] *= .6; continue
+        viz = [casas[c["casa"] + 16 * n] for n in range(-4, 5) if n and 0 <= c["casa"] + 16 * n < len(gt)]
+        c["nota"] *= .55 + .9 * (sum(viz) / len(viz) if viz else .4)
 
+    for c in ataques: c["t"] = max(0.0, tempo_fino(y, c["i"]))
     at = np.array([c["t"] for c in ataques])
     certos = {k for k, c in enumerate(ataques) if c.get("ouro")}
     ouros = sorted(float(at[k]) for k in certos)
@@ -290,7 +334,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
 
     passo = int(fps / 10)
     return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),
-                batidas=[round(float(b/fps), 3) for b in beats],
+                batidas=batidas_finas(beats, fps),
                 energia=[round(float(v), 3) for v in energia[::passo]],
                 passo_energia=float(passo/fps), notas=notas,
                 dourados=[round(float(o), 3) for o in ouros],

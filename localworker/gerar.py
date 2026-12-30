@@ -26,8 +26,8 @@ def trecho(a):
         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", tmp], stdin=subprocess.PIPE)
     with sync_playwright() as p:
         b, pg = pagina(p, html)
-        for i in range(ini, fim):
-            ff.stdin.write(base64.b64decode(pg.evaluate(f"quadro({i / fps})")))
+        for i in range(ini, fim):   # meio do quadro: o acerto aparece no quadro mais perto do som, e não sempre no seguinte
+            ff.stdin.write(base64.b64decode(pg.evaluate(f"quadro({(i + .5) / fps})")))
             if (i - ini) % 300 == 0: print(f"  quadro {i} de {ini}-{fim}", flush=True)
         b.close()
     ff.stdin.close()

@@ -261,12 +261,36 @@ async function configAudio() {
   throw new Error('Este navegador não sabe codificar o áudio. Use o Chrome ou o Edge.');
 }
 
+// Todo codificador AAC põe um pouco de silêncio antes do som (de 20 a 45 ms, conforme o aparelho). Mede esse atraso com um estalo,
+// para o MP4 avisar o player e o som não ficar atrás da imagem. Devolve amostras a pular (0 se não der para medir).
+let atrasoAac = null;
+async function medirAtrasoAac(config) {
+  if (atrasoAac !== null) return atrasoAac;
+  atrasoAac = 0;
+  try {
+    if (!window.AudioDecoder) return 0;
+    const n = 48000, alvo = 24000, pcm = new Float32Array(2 * n), saida = []; let desc = null, erro = null;
+    for (let i = 0; i < 480; i++) pcm[alvo + i] = pcm[n + alvo + i] = .8 * Math.sin(i * .4) * Math.exp(-i / 120);
+    const blocos = [], ae = new AudioEncoder({ error: e => erro = e, output: (c, m) => { if (m?.decoderConfig) desc = m.decoderConfig; blocos.push(c); } });
+    ae.configure(config);
+    const a = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfChannels: 2, numberOfFrames: n, timestamp: 0, data: pcm }); ae.encode(a); a.close(); await ae.flush(); ae.close();
+    const ad = new AudioDecoder({ error: e => erro = e, output: d => { const v = new Float32Array(d.numberOfFrames); d.copyTo(v, { planeIndex: 0, format: 'f32-planar' }); saida.push(v); d.close(); } });
+    ad.configure(desc || config); for (const c of blocos) ad.decode(c); await ad.flush(); ad.close();
+    if (erro) return 0;
+    const som = new Float32Array(saida.reduce((s, v) => s + v.length, 0)); let k = 0; for (const v of saida) { som.set(v, k); k += v.length; }
+    let melhor = 0, onde = 0;   // onde o estalo reaparece
+    for (let d = 0; d < 4096 && alvo + d + 480 < som.length; d++) { let s = 0; for (let i = 0; i < 480; i++) s += som[alvo + d + i] * pcm[alvo + i]; if (s > melhor) { melhor = s; onde = d; } }
+    atrasoAac = melhor > 1 ? onde : 0;
+  } catch (e) { console.warn('Não deu para medir o atraso do áudio', e); }
+  return atrasoAac;
+}
+
 async function exportar(p, progresso) {
   if (!window.VideoEncoder || !window.AudioEncoder) throw new Error('Este navegador não gera MP4. Use o Chrome ou o Edge no computador.');
   let erro = null;
   const cfgV = { codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8_000_000, framerate: FPS, avc: { format: 'avc' } };
   if (!(await VideoEncoder.isConfigSupported(cfgV)).supported) throw new Error('Este navegador não codifica H.264 em 1080x1920. Use o Chrome ou o Edge.');
-  const audio = await configAudio();
+  const audio = await configAudio(), pular = audio.nome === 'aac' ? await medirAtrasoAac(audio.config) : 0;   // Opus já traz esse dado no próprio formato
 
   // vídeo
   const quadros = []; let cfgAvc = null;
@@ -279,7 +303,7 @@ async function exportar(p, progresso) {
   const total = Math.floor(p.dur * FPS);
   for (let i = 0; i < total; i++) {
     if (erro) throw erro;
-    p.desenhar(i / FPS); g.drawImage(p.canvas, 0, 0, 1080, 1920);
+    p.desenhar((i + .5) / FPS); g.drawImage(p.canvas, 0, 0, 1080, 1920);
     const q = new VideoFrame(grande, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     ve.encode(q, { keyFrame: i % 60 === 0 }); q.close();
     if (i % 5 === 0) { progresso(i / total, i); pintar(i / FPS); await respira(); }
@@ -312,7 +336,7 @@ async function exportar(p, progresso) {
   return { codecAudio: audio.nome, blob: montarMP4([
     { tipo: 'video', escala: 90000, largura: 1080, altura: 1920, config: cfgAvc,
       amostras: quadros.map((q, i) => ({ dados: q.dados, chave: q.chave, dur: passo, atraso: Math.round(q.ts * .09) - i * passo })) },
-    { tipo: 'audio', escala: 48000, canais: 2, codec: audio.nome, // AAC-LC 48 kHz estéreo é sempre 0x11 0x90. Não usa o que o navegador devolve: no Safari/iPhone (WebKit, bug 302253) vem em outro formato e o vídeo sai mudo.
+    { tipo: 'audio', escala: 48000, canais: 2, pular, codec: audio.nome, // AAC-LC 48 kHz estéreo é sempre 0x11 0x90. Não usa o que o navegador devolve: no Safari/iPhone (WebKit, bug 302253) vem em outro formato e o vídeo sai mudo.
       config: audio.nome === 'aac' ? Uint8Array.of(0x11, 0x90) : (cfgA || new Uint8Array(0)),
       amostras: blocos.map((b, i) => ({ dados: b.dados, dur: i + 1 < blocos.length ? Math.round((blocos[i + 1].ts - b.ts) * .048) : (audio.nome === 'aac' ? 1024 : 960) })) },
   ]) };
