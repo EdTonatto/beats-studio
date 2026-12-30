@@ -257,6 +257,28 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo' }
     energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3) };
 }
 
+// quanto cada batida marca uma parte importante: mudança de timbre, volta do grave, subida de volume e pratada
+export function importancia(y, batidas) {
+  const win = hann(2048), faixas = [[30, 150], [150, 600], [600, 2000], [2000, 5000], [5000, 10000]], F = [];
+  for (let n = 0; n < batidas.length - 1; n++) {
+    const a = Math.floor(batidas[n] * SR), x = y.subarray(a, Math.max(Math.floor(batidas[n + 1] * SR), a + 2048)), S = new Float64Array(1025);
+    let c = 0, e = 0;
+    for (let i = 0; i + 2048 <= x.length; i += 1024, c++) {
+      const re = new Float64Array(2048), im = new Float64Array(2048); for (let k = 0; k < 2048; k++) re[k] = x[i + k] * win[k];
+      fft(re, im); for (let k = 0; k <= 1024; k++) S[k] += Math.hypot(re[k], im[k]);
+    }
+    for (const v of x) e += v * v;
+    F.push({ vol: Math.sqrt(e / (x.length || 1)), b: faixas.map(([lo, hi]) => { let s = 0, q = 0; for (let k = 0; k <= 1024; k++) { const f = k * SR / 2048; if (f >= lo && f < hi) { s += S[k] / (c || 1); q++; } } return Math.log1p(s / q); }) });
+  }
+  const md = (i, j, f) => media(F.slice(i, j).map(f));
+  return F.map((v, i) => {
+    if (i < 4 || i >= F.length - 4) return 0;
+    const dif = faixas.map((_, k) => md(i, i + 8, q => q.b[k]) - md(Math.max(0, i - 8), i, q => q.b[k]));
+    const sobe = md(i, i + 8, q => q.vol) - md(Math.max(0, i - 8), i, q => q.vol), prato = v.b[4] - md(i - 4, i, q => q.b[4]);
+    return r3(Math.hypot(...dif) + 2 * Math.max(0, dif[0]) + 4 * Math.max(0, sobe) + 1.5 * Math.max(0, prato));
+  });
+}
+
 export function sugerirTrecho(y, mapa, minimo = 60, maximo = 90) {
   const dur = y.length / SR, b = mapa.batidas;
   if (dur <= minimo + 3 || b.length < 16) return { inicio: 0, duracao: Math.round(dur * 10) / 10, motivo: 'música curta: usar inteira' };

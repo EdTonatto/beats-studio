@@ -15,6 +15,15 @@ Settings > Pages > "Deploy from a branch", branch `main`, pasta `/ (root)`.
 
 Abra http://localhost:8000 no Chrome ou Edge.
 
+## Modo anéis
+Bola presa em 5000 anéis: a música fica abafada e abre quando as frestas se alinham, nas partes mais marcantes.
+Na página: seção **2. VISUAL**, Modo "Anéis". No Python:
+
+    python localworker/gerar.py musica.mp3 --modo aneis --tema poker --trecho auto --semente 7
+
+O motor é o `aneis.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas-aneis/`.
+O som vai dentro do vídeo, porque o efeito se perde se a música for trocada pela do Instagram.
+
 ## Capa (thumbnail)
 Na página, depois de montar a prévia: seção **4. CAPA** e botão **GERAR CAPA**. No Python:
 

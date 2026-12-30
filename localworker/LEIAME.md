@@ -20,6 +20,10 @@ Opções:
 - --foto 5,12.3           só desenha esses segundos em PNG, para testar rápido
 - --crf 22                qualidade: menor = melhor e mais pesado
 
+- --modo aneis             bola presa em anéis (temas em ../temas-aneis/; auto = neon)
+- --semente 7              modo anéis: o mesmo número dá o mesmo vídeo
+- --abrir 16,32            modo anéis: escolhe quando a música abre (segundos do trecho)
+
 Arquivos:
 - analisar.py: batida, botões e momentos dourados
 - motor.js: pista em perspectiva, botões, impacto, efeito dourado, placar

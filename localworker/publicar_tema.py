@@ -12,12 +12,17 @@ origem, rotulo = Path(sys.argv[1]).resolve(), sys.argv[2]
 nome = origem.stem
 if not re.fullmatch(r"[a-z][a-z0-9_]*", nome) or nome in ("auto", "comum"):
     sys.exit(f"Nome de tema inválido: {nome} (use letras minúsculas, números e _)")
-if not re.search(rf"TEMAS\.{nome}\s*=", origem.read_text(encoding="utf-8")):
-    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=...")
-for destino in (raiz / "temas" / origem.name, raiz / "localworker" / "temas" / origem.name):
+codigo = origem.read_text(encoding="utf-8")
+if re.search(rf"TEMAS_ANEIS\.{nome}\s*=", codigo):     # tema do modo anéis: uma cópia só, usada pela página e pelo Python
+    pastas = [raiz / "temas-aneis"]
+elif re.search(rf"TEMAS\.{nome}\s*=", codigo):
+    pastas = [raiz / "temas", raiz / "localworker" / "temas"]
+else:
+    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=... ou TEMAS_ANEIS.{nome}=...")
+for destino in (p / origem.name for p in pastas):
     if origem != destino:
         shutil.copyfile(origem, destino)
-lista = raiz / "temas" / "lista.json"
+lista = pastas[0] / "lista.json"
 temas = [t for t in json.loads(lista.read_text(encoding="utf-8")) if t["id"] != nome]
 temas.append({"id": nome, "nome": rotulo})
 lista.write_text("[\n" + ",\n".join("  " + json.dumps(t, ensure_ascii=False) for t in temas) + "\n]\n", encoding="utf-8")

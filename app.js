@@ -1,4 +1,4 @@
-import { SR, analisar, sugerirTrecho, temaAutomatico } from './analisar.js';
+import { SR, analisar, sugerirTrecho, temaAutomatico, importancia } from './analisar.js';
 import { montarMP4 } from './mp4.js';
 
 const $ = id => document.getElementById(id);
@@ -24,9 +24,38 @@ async function criarMotor(tema, codigoTema, mapa, intro) {
   return { canvas, ...motorFeito };
 }
 
+const aneis = () => $('modo').value === 'aneis';
+
+// Modo anéis: mesmo aneis.js e mesmos temas do gerador em Python.
+async function criarAneis(tema, codigoTema, mapa, opcoes) {
+  const motor = await texto('aneis.js');
+  const canvas = document.createElement('canvas');
+  const n = JSON.stringify(tema);
+  return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_ANEIS={};\n${codigoTema}\n${motor}\n
+    if(!TEMAS_ANEIS[${n}])throw new Error('Esse arquivo não define o tema de anéis '+${n});
+    const D=planejar(mapa,opcoes), m=motorAneis(canvas,D,TEMAS_ANEIS[${n}]);
+    return {canvas,D,cortes:CORTES,nivel:t=>nivelAbafado(D,t),desenhar:m.desenhar,capa:m.capa};`)(mapa, opcoes, canvas);
+}
+
+// a música abafada enquanto a bola está presa, abrindo junto com os anéis
+async function somAneis(p, dur) {
+  const taxa = 48000, ctx = new OfflineAudioContext(2, Math.ceil(dur * taxa), taxa), passos = Math.ceil(dur * 500);
+  const niveis = Float32Array.from({ length: passos }, (_, i) => p.nivel(i / 500));
+  for (let k = 0; k <= p.cortes.length; k++) {
+    const fonte = ctx.createBufferSource(), ganho = ctx.createGain(); fonte.buffer = bufferMusica;
+    let saida = fonte;
+    if (k < p.cortes.length) for (const q of [-5.33, 2.32]) {   // passa-baixa de 4ª ordem (Butterworth)
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = p.cortes[k]; f.Q.value = q; saida = saida.connect(f);
+    }
+    ganho.gain.setValueCurveAtTime(niveis.map((v, i) => Math.max(0, 1 - Math.abs(v - k)) * Math.max(0, Math.min(1, i / 15, (dur - i / 500) / .6))), 0, dur);
+    saida.connect(ganho).connect(ctx.destination); fonte.start(0, p.inicio, dur);
+  }
+  return ctx.startRendering();
+}
+
 function pintar(t) {
   projeto.desenhar(t);
-  const g = tela.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+  const g = tela.getContext('2d'); g.imageSmoothingEnabled = aneis(); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
 }
 
 async function decodificar(arquivo) {
@@ -63,14 +92,24 @@ function parar() {
 
 function ocupar(sim) {
   ocupado = sim;
-  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir']) $(id).disabled = sim;
+  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'modo']) $(id).disabled = sim;
   $('capa').disabled = sim || !projeto;
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
 }
 
-// temas publicados (temas/lista.json)
-texto('temas/lista.json').then(j => $('tema').replaceChildren(new Option('Automático', 'auto'), ...JSON.parse(j).map(t => new Option(t.nome, t.id))))
-  .catch(e => console.error(e));
+// temas publicados de cada modo (temas/lista.json e temas-aneis/lista.json)
+const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)' };
+function trocarModo() {
+  parar(); projeto = null; ocupar(false); $('baixar').hidden = $('baixar-capa').hidden = true; $('arquivo-tema').value = '';
+  const modo = $('modo').value;
+  for (const e of document.querySelectorAll('[data-modo]')) e.hidden = e.dataset.modo !== modo;
+  $('trecho').options[0].text = modo === 'aneis' ? 'Automático (35 a 50 s)' : 'Automático (60 a 90 s)';
+  texto(modo === 'aneis' ? 'temas-aneis/lista.json' : 'temas/lista.json')
+    .then(j => $('tema').replaceChildren(new Option(AUTOMATICO[modo], 'auto'), ...JSON.parse(j).map(t => new Option(t.nome, t.id))))
+    .catch(e => console.error(e));
+}
+$('modo').onchange = trocarModo;
+trocarModo();
 
 // capa: preenche os nomes a partir de "Banda - Música.mp3"
 $('musica').addEventListener('change', () => {
@@ -111,7 +150,7 @@ $('montar').onclick = async () => {
     const modo = $('trecho').value;
     if (modo === 'auto') {
       diz('Procurando o melhor trecho…'); await new Promise(r => setTimeout(r, 30));
-      const s = sugerirTrecho(inteira, analisar(inteira, { bpmFixo }));
+      const s = sugerirTrecho(inteira, analisar(inteira, { bpmFixo }), ...(aneis() ? [35, 50] : []));
       ({ inicio, motivo } = s); dur = Math.min(s.duracao, total - inicio);
     } else if (modo === 'manual') {
       inicio = Math.max(0, Number($('inicio').value) || 0); dur = Math.min(Number($('duracao').value) || 60, total - inicio); motivo = 'escolhido por você';
@@ -123,6 +162,22 @@ $('montar').onclick = async () => {
     const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value });
 
     const meu = $('arquivo-tema').files[0];
+    if (aneis()) {
+      mapa.importancia = importancia(y, mapa.batidas);
+      let tema = $('tema').value === 'auto' ? 'neon' : $('tema').value, codigo;
+      if (meu) {
+        codigo = await meu.text(); tema = (codigo.match(/TEMAS_ANEIS\.(\w+)\s*=/) || [])[1];
+        if (!tema) throw new Error('Esse arquivo não parece um tema de anéis (faltou TEMAS_ANEIS.nome = …).');
+      } else codigo = await texto(`temas-aneis/${tema}.js`);
+      diz('Montando os anéis…'); await new Promise(r => setTimeout(r, 30));
+      const abrir = $('abrir').value.split(/[,; ]+/).filter(Boolean).map(Number).filter(Number.isFinite);
+      const motor = await criarAneis(tema, codigo, mapa, { semente: Number($('semente').value) || 7, abrir });
+      projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
+      projeto.som = await somAneis(projeto, dur);
+      pintar(1);
+      diz(`Pronto. ${mapa.bpm} BPM, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nA música abre em: ${motor.D.open.map(o => o.a.toFixed(1)).join(', ')} s do vídeo.\nEste modo leva o som dentro do MP4: não troque pela música do Instagram.`);
+      return ocupar(false);
+    }
     let tema = $('tema').value, codigo;
     if (meu) {
       codigo = await meu.text();
@@ -147,10 +202,10 @@ $('som').onchange = () => { parar(); $('baixar').hidden = true; };
 $('tocar').onclick = () => {
   if (tocando) return parar();
   const ctx = new AudioContext(), fonte = ctx.createBufferSource(), p = projeto;
-  fonte.buffer = bufferMusica; fonte.connect(ctx.destination);
-  const zero = ctx.currentTime + .1; fonte.start(zero, p.inicio, p.dur);
+  fonte.buffer = p.som || bufferMusica; fonte.connect(ctx.destination);
+  const zero = ctx.currentTime + .1; fonte.start(zero, p.som ? 0 : p.inicio, p.dur);
   let picos = null;
-  if ($('som').value === 'picos') { picos = ctx.createBufferSource(); picos.buffer = faixaPicos(ctx, p.mapa.dourados, p.dur, 1); picos.connect(ctx.destination); picos.start(zero); }
+  if (!p.som && $('som').value === 'picos') { picos = ctx.createBufferSource(); picos.buffer = faixaPicos(ctx, p.mapa.dourados, p.dur, 1); picos.connect(ctx.destination); picos.start(zero); }
   tocando = { ctx, fonte, picos };
   // o som sai do alto-falante um pouco depois do relógio do áudio (bastante em fone Bluetooth): desconta esse atraso
   const passo = () => { const atraso = ctx.outputLatency || ctx.baseLatency || 0; pintar(Math.min(p.dur, Math.max(0, ctx.currentTime - zero - atraso))); tocando.quadro = requestAnimationFrame(passo); };
@@ -179,7 +234,7 @@ async function exportar(p, progresso) {
     const dados = new Uint8Array(c.byteLength); c.copyTo(dados); quadros.push({ dados, chave: c.type === 'key', ts: c.timestamp });
   } });
   ve.configure(cfgV);
-  const grande = new OffscreenCanvas(1080, 1920), g = grande.getContext('2d'); g.imageSmoothingEnabled = false;
+  const grande = new OffscreenCanvas(1080, 1920), g = grande.getContext('2d'); g.imageSmoothingEnabled = aneis();
   const total = Math.floor(p.dur * FPS);
   for (let i = 0; i < total; i++) {
     if (erro) throw erro;
@@ -192,7 +247,7 @@ async function exportar(p, progresso) {
   await ve.flush(); ve.close();
 
   // áudio
-  const pcm = $('som').value === 'picos'
+  const pcm = p.som ? p.som : $('som').value === 'picos'
     ? faixaPicos(new OfflineAudioContext(2, 1, 48000), p.mapa.dourados, total / FPS, 2)
     : await reamostrar(bufferMusica, 48000, 2, p.inicio, total / FPS, true);
   const blocos = []; let cfgA = null;

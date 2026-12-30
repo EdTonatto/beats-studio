@@ -245,6 +245,26 @@ def escolher_tema(y, mapa):
     return "praia"
 
 
+def importancia(y, batidas):
+    """Quanto cada batida marca uma parte importante (mesmas contas do analisar.js)."""
+    f = np.fft.rfftfreq(2048, 1 / SR)
+    faixas = [(30, 150), (150, 600), (600, 2000), (2000, 5000), (5000, 10000)]
+    vol, B = [], []
+    for a, z in zip(batidas[:-1], batidas[1:]):
+        i0 = int(a * SR); x = y[i0:max(int(z * SR), i0 + 2048)].astype(float)
+        quad = [np.abs(np.fft.rfft(x[i:i+2048] * np.hanning(2048))) for i in range(0, len(x) - 2047, 1024)]
+        S = np.mean(quad, 0) if quad else np.zeros(len(f))
+        vol.append(np.sqrt(np.mean(x ** 2)) if len(x) else 0)
+        B.append([np.log1p(S[(f >= lo) & (f < hi)].mean()) for lo, hi in faixas])
+    vol, B = np.array(vol), np.array(B)
+    nota = np.zeros(len(vol))
+    for i in range(4, len(vol) - 4):
+        dif = B[i:i+8].mean(0) - B[max(0, i-8):i].mean(0)
+        sobe = vol[i:i+8].mean() - vol[max(0, i-8):i].mean()
+        prato = B[i, 4] - B[i-4:i, 4].mean()
+        nota[i] = np.linalg.norm(dif) + 2 * max(0, dif[0]) + 4 * max(0, sobe) + 1.5 * max(0, prato)
+    return [round(float(v), 3) for v in nota]
+
 def sugerir_trecho(y, mapa, minimo=60.0, maximo=90.0):
     """Escolhe começo e duração do vídeo a partir da análise da música inteira."""
     dur, b = len(y) / SR, np.array(mapa["batidas"])
