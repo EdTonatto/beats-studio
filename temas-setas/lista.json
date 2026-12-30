@@ -18,5 +18,6 @@
   {"id": "kpop", "nome": "K-pop"},
   {"id": "sertanejo", "nome": "Sertanejo e forró"},
   {"id": "samba", "nome": "Samba e pagode"},
-  {"id": "reggae", "nome": "Reggae"}
+  {"id": "reggae", "nome": "Reggae"},
+  {"id": "arrancada", "nome": "Arrancada (reggaeton, racha no posto)"}
 ]
