@@ -1,6 +1,6 @@
 // Modo "anéis", usado pela página e pelo gerador em Python. O tema vem de temas-aneis/NOME.js.
 // Tudo é função do tempo, do mapa da música e da semente: os mesmos dados dão o mesmo vídeo.
-const W = 540, H = 960, CX = 270, CY = 500, R0 = 80, SP = 9, TAU = Math.PI * 2, TOTAL = 5000;
+const W = 540, H = 960, CX = 270, CY = 500, R0 = 80, SP = 7.5, PASSO = 1.5, VISIVEIS = 66, TAU = Math.PI * 2, TOTAL = 5000;
 const clamp = x => Math.min(1, Math.max(0, x)), sm = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 const sorteio = s => () => { s |= 0; s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const conta = (t, L) => { let a = 0, b = L.length; while (a < b) { const m = a + b >> 1; L[m] <= t ? a = m + 1 : b = m; } return a; };
@@ -113,31 +113,25 @@ function motorAneis(canvas, D, fabrica) {
   }
 
   // ----- anéis -----
-  const VIS = [];   // um anel por batida presa; túnel rápido quando aberto
-  for (let f = 0, v = 0; f <= D.dur * 30 + 2; f++) { const t = f / 30; v += aberta(t) >= 0 ? 1 : conta(t, D.hits) - conta(t - 1 / 30, D.hits); VIS.push(v); }
+  // Cada anel já nasce com a fresta no lugar. Os trechos que a bola vai atravessar estão alinhados desde o começo:
+  // dá para ver o corredor lá fora, chegando mais perto a cada batida.
+  const avanco = t => D.open.reduce((v, o) => v + 30 * Math.min(o.b - o.a, Math.max(0, t - o.a)),
+    D.hits.reduce((v, h) => v + PASSO * sm((t - h) / .12), 0));                        // anéis já quebrados, na tela
+  const corredores = D.open.map(o => ({ de: Math.round(avanco(o.a)), ate: Math.round(avanco(o.b)), th: o.th }));
+  const ultimo = corredores[corredores.length - 1].ate;
   const passados = t => Math.round(D.open.reduce((n, o) => n + o.q * sm((t - o.a) / (o.b - o.a)), conta(t, D.hits)));
-  function alinhar(t, k) {   // os anéis de dentro travam primeiro, em onda
-    let al = 0, th = D.open[0].th, trava = 9;
-    for (const o of D.open) {
-      const L = o.a - .95 + Math.min(k, 60) * .014;
-      const v = o.a === 0 && t < o.b ? 1 : t < o.b ? sm((t - L + .22) / .22) : 1 - sm((t - o.b) / .3);
-      if (v > al) { al = v; th = o.th; trava = t < o.a && o.a > 0 ? t - L : 9; }
-    }
-    return { al, th, trava };
-  }
   function fundo(t, al) {
     const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, T.fundo[0]); q.addColorStop(1, T.fundo[1]); g.fillStyle = q; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 40; i++) { g.globalAlpha = .1 + .12 * al; T.enfeite(hash(i, 3) * W, (hash(i, 4) * H + t * (14 + 40 * al) * (1 + i % 3)) % H, 14 + hash(i, 5) * 18, i); }
     g.globalAlpha = 1; luz(CX, CY, 470, T.brilho, .22 + .3 * al + .3 * al * pulso(t, D.beats, 6));
   }
   function aros(t) {
-    const f = t * 30, i = Math.floor(f), v = VIS[i] + ((VIS[i + 1] ?? VIS[i]) - VIS[i]) * (f - i), primeiro = Math.floor(v), frac = v - primeiro;
+    const v = avanco(t), primeiro = Math.floor(v), frac = v - primeiro;
     const restam = Math.max(0, D.total - passados(t)), hi = conta(t, D.hits) - 1, dt = hi >= 0 ? t - D.hits[hi] : 9, ah = hi >= 0 ? angulo.get(D.hits[hi]) : 0;
-    for (let k = Math.min(56, restam) - 1; k >= 0; k--) {
-      const j = primeiro + k, R = R0 + (k - (aberta(t) >= 0 ? frac : 0)) * SP; if (R < 30) continue;
-      const { al, th, trava } = alinhar(t, k), solto = hash(j, 7) * TAU + (hash(j, 8) * 1.6 - .8) * t, alvo = th + .16 * Math.sin(j * .11 + t * 2.4);
-      const dif = ((alvo - solto + Math.PI) % TAU + TAU) % TAU - Math.PI, gap = solto + dif * al, meio = .34;
-      g.globalAlpha = (k > 30 ? 1 - (k - 30) / 34 : 1) * (.55 + .45 * al); g.strokeStyle = T.aro[Math.floor((j % 36) / 12)]; g.lineWidth = k === 0 ? 7 : 3.2; g.beginPath();
+    for (let k = Math.min(VISIVEIS, restam, ultimo - primeiro) - 1; k >= 0; k--) {
+      const j = primeiro + k, R = R0 + (k - frac) * SP, c = corredores.find(c => j >= c.de && j < c.ate);
+      const gap = c ? c.th : hash(j, 7) * TAU + (hash(j, 8) * 1.6 - .8) * t, meio = .34;
+      g.globalAlpha = (k > VISIVEIS - 26 ? (VISIVEIS - k) / 26 : 1) * (c ? 1 : .5); g.strokeStyle = T.aro[Math.floor((j % 36) / 12)]; g.lineWidth = k === 0 ? 7 : 3; g.beginPath();
       if (k === 0) {   // o anel que segura a bola amassa onde apanha
         for (let n = 0; n <= 90; n++) {
           const a = gap + meio + (TAU - 2 * meio) * n / 90, d = Math.atan2(Math.sin(a - ah), Math.cos(a - ah));
@@ -146,7 +140,7 @@ function motorAneis(canvas, D, fabrica) {
         }
         g.globalAlpha = 1; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([9, 13]); g.stroke(); g.setLineDash([]);
       } else { g.arc(CX, CY, R, gap + meio, gap + TAU - meio); g.stroke(); }
-      if (trava >= 0 && trava < .16) { g.globalAlpha = 1 - trava / .16; for (const s of [-meio, meio]) disco(...polar(th + s, R), 3, '#fff'); }
+      if (c) for (const s of [-meio, meio]) disco(...polar(gap + s, R), 1.8, '#fff');       // borda do corredor
     }
     g.globalAlpha = 1; return restam;
   }
@@ -182,7 +176,7 @@ function motorAneis(canvas, D, fabrica) {
     });
   }
   function desenhar(t) {
-    const fim = t >= D.fim, o = aberta(t), al = alinhar(Math.min(t, D.fim - .01), 5).al;
+    const fim = t >= D.fim, o = aberta(t), al = sm(nivelAbafado(D, Math.min(t, D.fim - .01)) / 4);
     g.save();
     const entrada = D.open.find(v => v.a > 0 && t >= v.a && t < v.a + .35);
     if (entrada) { const s = 9 * (1 - (t - entrada.a) / .35); g.translate((hash(t * 30 | 0, 1) - .5) * s, (hash(t * 30 | 0, 2) - .5) * s); }
