@@ -2,5 +2,12 @@
   {"id": "neon", "nome": "Neon (fliperama, qualquer música)"},
   {"id": "disco", "nome": "Disco (pop, dance)"},
   {"id": "blefe", "nome": "Blefe (pop, cassino)"},
-  {"id": "beco", "nome": "Beco (pop/rock anos 80)"}
+  {"id": "beco", "nome": "Beco (pop/rock anos 80)"},
+  {"id": "anos70", "nome": "70s (disco e funk)"},
+  {"id": "rock80", "nome": "80s (rock e metal)"},
+  {"id": "rock90", "nome": "90s (rock e grunge)"},
+  {"id": "dance90", "nome": "90s (dance e eurodance)"},
+  {"id": "pop2000", "nome": "2000s (pop e hip hop)"},
+  {"id": "punk2000", "nome": "2000s (nu metal e pop punk)"},
+  {"id": "edm", "nome": "2010s e 2020s (EDM e pop)"}
 ]
