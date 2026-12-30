@@ -6,5 +6,6 @@
   {"id": "alem", "nome": "Além (metal, hard rock)"},
   {"id": "fios", "nome": "Fios (rock / nu metal)"},
   {"id": "contagem", "nome": "Contagem (rock anos 80, synth)"},
-  {"id": "perdido", "nome": "Perdido (rock alternativo)"}
+  {"id": "perdido", "nome": "Perdido (rock alternativo)"},
+  {"id": "casulo", "nome": "Casulo (rock / nu metal)"}
 ]
