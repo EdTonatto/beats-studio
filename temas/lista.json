@@ -9,5 +9,6 @@
   {"id": "perdido", "nome": "Perdido (rock alternativo)"},
   {"id": "casulo", "nome": "Casulo (rock / nu metal)"},
   {"id": "tempestade", "nome": "Tempestade (power metal, speed metal)"},
-  {"id": "escuro", "nome": "Escuro (heavy metal)"}
+  {"id": "escuro", "nome": "Escuro (heavy metal)"},
+  {"id": "reptil", "nome": "Réptil (indie, garage rock)"}
 ]
