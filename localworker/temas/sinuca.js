@@ -131,23 +131,38 @@ TEMAS.sinuca={
     if(i%2){ret(-z*.6-2,-z*.6-2,z*1.2+4,z*1.2+4,'#0c0504');ret(-z*.6,-z*.6,z*1.2,z*1.2,i%4===1?'#4ab0e8':c[0]);ret(-z*.6,-z*.6,z*1.2,z*.3,c[2])}
     else{elipse(0,0,z*.85,z*.85,i%4?c[0]:'#f8f2e8','#0c0504',0,2);elipse(0,0,z*.35,z*.35,'#fff')}g.restore()},
   frente(t,p,e,i){for(let k=0;k<16;k++){const x=(k%2?W-48:48)+Math.sin(t*(.4+rnd(k))+k)*40,y=H-mod(t*(10+rnd(k+4)*20)+rnd(k+8)*H,H*.8);luz(x,y,12,12,'#ffd89a',.2+.2*Math.abs(Math.sin(t*2+k)));elipse(x,y,1.8,1.8,'#ffe8c0')}},
-  // quem aperta: mão com luva de couro sem dedos, estalando
-  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#0c0504',[c,esc_,cl]=cor,P='#c98a5e',P2='#e8b08a',dedo=(pts,w)=>{linha(pts,E,w+10);linha(pts,P,w);linha(pts,P2,w*.35)};
+  // quem aperta: as mãos da própria pessoa, vistas por cima, com luva sem dedos. O desenho é a mão ESQUERDA
+  // (polegar do lado de dentro, à direita); o motor espelha para fazer a direita
+  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#0c0504',[c,esc_,cl]=cor,P='#c98a5e',P2='#e2a67c',P3='#a86c46',U='#f2d2bc',L='#2a1c22';
+    // dedo afinando da base (x0,y0) até a ponta (x1,y1), com as pontas redondas
+    const tubo=(x0,y0,x1,y1,r0,r1,cor,borda=5)=>{const q=Math.atan2(y1-y0,x1-x0);g.beginPath();g.arc(x0,y0,r0,q+Math.PI/2,q+Math.PI*1.5);g.arc(x1,y1,r1,q-Math.PI/2,q+Math.PI/2);g.closePath();
+      if(borda){g.strokeStyle=E;g.lineWidth=borda*2;g.lineJoin='round';g.stroke()}g.fillStyle=cor;g.fill()};
+    const dedo=(x0,y0,x1,y1,r0,r1)=>{tubo(x0,y0,x1,y1,r0,r1,P);const dx=x1-x0,dy=y1-y0,n=Math.hypot(dx,dy),ux=dx/n,uy=dy/n,em_=k=>[x0+dx*k,y0+dy*k];
+      linha([em_(.45).map((v,i)=>v+[uy,-ux][i]*r1*.45),em_(.86).map((v,i)=>v+[uy,-ux][i]*r1*.45)],P2,r1*.45);
+      const [jx,jy]=em_(.66);for(const d of [-3,4])linha([[jx-uy*-r1*.55+ux*d,jy-ux*r1*.55+uy*d],[jx+uy*-r1*.55+ux*d,jy+ux*r1*.55+uy*d]],P3,2);
+      // unha
+      g.save();g.translate(x1-ux*3,y1-uy*3);g.rotate(Math.atan2(uy,ux)+Math.PI/2);elipse(0,0,r1*.56,r1*.78,U,P3,0,2);elipse(-r1*.18,-r1*.25,r1*.14,r1*.3,'#fff2e6');g.restore();
+      // anel da luva na base do dedo
+      const [ax,ay]=em_(.06),[bx,by]=em_(.3);tubo(ax,ay,bx,by,r0+1,r0*.98,L,4);linha([[bx+uy*r0*.8,by-ux*r0*.8],[bx-uy*r0*.8,by+ux*r0*.8]],'#5a4450',3)};
     luz(0,-110,112,160,c,a?.7:.4);
-    // manga da jaqueta, com punho de malha e zíper
-    poli([[-46,84],[-36,-18],[36,-18],[46,84]],c,E,6);linha([[20,-6],[30,80]],'#d8d0dc',5);for(let y=0;y<80;y+=9)linha([[16+y*.11,y-4],[30+y*.11,y-4]],'#d8d0dc',2.5);
-    poli([[-42,-10],[42,-10],[40,-38],[-40,-38]],esc_,E,5);for(let x=-32;x<=32;x+=11)linha([[x,-36],[x,-12]],c,4);
-    // anelar e mindinho dobrados: só os nós aparecem
-    for(const [x,y,r] of [[22,-128,17],[42,-112,15]]){elipse(x,y,r,r*1.15,P,E,0,5);elipse(x-4,y-6,r*.4,r*.45,P2)}
-    // indicador em pé, separado dos outros
-    dedo([[2,-104],[12,-168],[16,-222+(a?8:0)]],28);elipse(16,-224+(a?8:0),7,9,'#f4d0b8');
-    // médio e polegar: em anel antes do estalo; depois o médio bate na palma e o polegar sobe
-    if(a){dedo([[-22,-104],[-30,-142],[-12,-124]],26);dedo([[-38,-72],[-68,-122],[-70,-188]],28)}
-    else{dedo([[-20,-102],[-26,-176],[-52,-182]],26);dedo([[-38,-72],[-72,-124],[-62,-174]],28)}
-    // luva: palma e tiras
-    poli([[-44,-36],[-52,-90],[-34,-116],[40,-118],[50,-84],[40,-36]],'#2a1c22',E,6);linha([[-44,-66],[44,-70]],c,10);for(const x of [-28,-6,16,36])elipse(x,-102,5,5,'#d8d0dc',E,0,2);
-    linha([[-36,-108],[-12,-110]],'#5a4450',4);
-    if(a){for(let i=0;i<7;i++){const q=-Math.PI/2+(i-3)*.42;linha([[-38+Math.cos(q)*24,-156+Math.sin(q)*24],[-38+Math.cos(q)*50,-156+Math.sin(q)*50]],i%2?'#ffffff':cl,6)}brilho(-38,-156,18,'#fff')}},{grao:.14,vol:.32})}
+    // manga da jaqueta, com punho de malha e zíper do lado de fora
+    poli([[-46,84],[-37,-14],[37,-14],[46,84]],c,E,6);linha([[-21,-4],[-31,80]],'#d8d0dc',5);for(let y=0;y<80;y+=9)linha([[-17-y*.11,y-2],[-31-y*.11,y-2]],'#d8d0dc',2.5);
+    poli([[-42,-8],[42,-8],[40,-38],[-40,-38]],esc_,E,5);for(let x=-32;x<=32;x+=11)linha([[x,-34],[x,-10]],c,4);
+    const ap=a?1:0;
+    // polegar, por baixo da palma
+    dedo(30,-56,72-ap*10,-138-ap*4,23,14);
+    // mindinho, anelar, médio e indicador (ao apertar, encurtam e abrem um pouco)
+    dedo(-31,-100,-51-ap*4,-171+ap*13,14,11);
+    dedo(-12,-108,-21-ap*2,-206+ap*16,15.5,12);
+    dedo(10,-110,11,-222+ap*17,16.5,12.5);
+    dedo(30,-104,39+ap*4,-204+ap*16,16.5,12.5);
+    // luva: dorso da mão, costura na cor do time e tachas nos nós dos dedos
+    g.beginPath();g.moveTo(-37,-34);g.quadraticCurveTo(-52,-76,-45,-108);g.quadraticCurveTo(-24,-124,-2,-125);g.quadraticCurveTo(24,-128,44,-110);g.quadraticCurveTo(46,-90,57,-84);g.quadraticCurveTo(60,-60,38,-34);g.closePath();
+    g.fillStyle=L;g.fill();g.strokeStyle=E;g.lineWidth=6;g.lineJoin='round';g.stroke();
+    linha([[-42,-62],[-6,-70],[46,-64]],c,10);linha([[-42,-68],[-6,-76],[46,-70]],cl,2.5);
+    for(const [x,y] of [[-30,-102],[-10,-109],[11,-111],[31,-105]]){elipse(x,y,7,7,'#d8d0dc',E,0,2.5);elipse(x-2,y-2,2.5,2.5,'#fff')}
+    for(const x of [-24,-3,19])linha([[x*1.05,-94],[x*.7,-78]],'#48343e',3.5);
+    if(a){for(const [x,y] of [[-52,-160],[-22,-192],[11,-208],[41,-190]])for(const s of [-1,0,1]){const q=-Math.PI/2+s*.6;linha([[x+Math.cos(q)*18,y+Math.sin(q)*18],[x+Math.cos(q)*32,y+Math.sin(q)*32]],s?cl:'#ffffff',4)}}},{grao:.12,vol:.3})}
 };
 /* ---------- padrão cheio: as duas turmas, gente do salão, caixa d'água, letreiro da lanchonete, caixotes e portal de tacos ---------- */
 (()=>{const {E,cx,li,gente,olhos,boca,portal,lampadas}=KIT,R='#ee3340',B='#2a86ff';
