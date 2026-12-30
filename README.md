@@ -38,6 +38,16 @@ Um tema de setas só precisa das cores; o resto (cenário, palco, alvo, seta, ra
 Tema em 3D (modelo: `temas-setas/blefe.js`): usa o `palco3d.js`, um motor WebGL2 próprio, sem bibliotecas, com malhas, materiais, luzes, sombra, reflexo, dançarina articulada e bichinhos.
 O tema chama `palco3d()` e define `cena3d(estado)`. O 3D precisa de placa de vídeo para ser rápido; sem ela, cada quadro leva alguns segundos.
 
+## Modo 4 faixas (dois dedões)
+Quatro faixas em 3D; o dedão esquerdo toca as duas da esquerda (sons graves) e o direito as duas da direita (agudos).
+Enquanto um dedão segura uma faixa, a outra do mesmo lado fica vazia; duas do mesmo lado só saem juntas, com o dedão deitado.
+Dificuldade: normal (quase sempre uma nota), médio e difícil (mais toques com 2 e 4 ao mesmo tempo). O dourado aperta as 4.
+Na página: Modo "4 faixas". No Python:
+
+    python localworker/gerar.py musica.mp3 --modo faixas --tema neon --dificuldade medio --trecho auto
+
+O motor é o `faixas.js` e cada visual é um arquivo em `temas-faixas/`. Como é 3D, precisa de placa de vídeo para renderizar rápido.
+
 ## Capa (thumbnail)
 Na página, depois de montar a prévia: seção **4. CAPA** e botão **GERAR CAPA**. No Python:
 

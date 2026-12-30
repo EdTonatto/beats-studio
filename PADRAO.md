@@ -32,6 +32,24 @@ No fim do arquivo, depois de `TEMAS.nome={...}`, vem o bloco (modelos: `temas/pr
 - 3D próprio: público, pelo menos seis mascotes, algo pendurado ou voando e luzes que mudam a cada dourado.
 - 2D: cenário com fundo, laterais e figuras dançando em duas profundidades. Modelo: `temas-setas/disco.js`.
 
+## Modo 4 faixas (`temas-faixas/NOME.js`)
+
+`TEMAS_FAIXAS.nome = K => ({...})`, em 3D, com as peças do `palco3d.js` (nada de pixel art). Modelos: `temas-faixas/neon.js` e `temas-faixas/alem.js`.
+
+| Peça | O que é |
+|---|---|
+| `cores` | 4 cores das faixas |
+| `atos` | 5 climas `{ceu, topo, nevoa, chao, luz}`; muda a cada dourado. Manter escuros, para as notas aparecerem |
+| `lateral(M, v, lado, e)` | figuras dos dois lados (até ~1,8 de altura), reagindo à batida |
+| `marco(M, v, lado, e)` | construções altas ao longe |
+| `portal(M, e)` | arco sobre a pista a cada 8 batidas (vão livre de 4,6 de largura) |
+| `voador(M, n, e)` | coisas no ar |
+| `horizonte(M, e)` | a peça grande no fundo |
+| `mao({lado, base, junta, ponta, largo, desce, P})` | o dedão temático; `largo` 0 a 1 = deitado sobre duas faixas |
+
+`e` = `{t, bat, go, fase, ouroK}`. Também: `titulo`, `sub`, `elogios`, `ouroTxt`, `fimTxt`, `pista`. Textos sempre em inglês.
+Cuidado: cores muito claras estouram com o brilho; use tons médios em mãos, chão e laterais.
+
 ## Variedade
 
 - Antes de criar, veja os temas publicados: não repita paleta (já há muito roxo com rosa), marcos, portal nem tipo de personagem.

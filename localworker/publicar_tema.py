@@ -22,14 +22,18 @@ if re.search(rf"TEMAS_ANEIS\.{nome}\s*=", codigo):     # tema do modo anéis: um
     pastas = [raiz / "temas-aneis"]
 elif re.search(rf"TEMAS_SETAS\.{nome}\s*=", codigo):   # tema do modo setas (dança): também uma cópia só
     pastas = [raiz / "temas-setas"]
+elif re.search(rf"TEMAS_FAIXAS\.{nome}\s*=", codigo):    # tema do modo 4 faixas (dois dedões): uma cópia só
+    pastas = [raiz / "temas-faixas"]
 elif re.search(rf"TEMAS\.{nome}\s*=", codigo):
     pastas = [raiz / "temas", raiz / "localworker" / "temas"]
 else:
-    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=..., TEMAS_ANEIS.{nome}=... ou TEMAS_SETAS.{nome}=...")
+    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=..., TEMAS_ANEIS.{nome}=... TEMAS_SETAS.{nome}=... ou TEMAS_FAIXAS.{nome}=...")
 # padrão cheio: cada modo tem as peças que deixam o vídeo preenchido e variado
 sem_comentario = re.sub(r"//[^\n]*|/\*.*?\*/", "", codigo, flags=re.S)
 tem = lambda k: re.search(rf"\b{k}\s*[:(=,}}]", sem_comentario)
-if "TEMAS_ANEIS" in codigo:
+if "TEMAS_FAIXAS" in codigo:
+    falta = [k for k in ("atos", "lateral", "marco", "portal", "voador", "horizonte", "mao") if not tem(k)]
+elif "TEMAS_ANEIS" in codigo:
     falta = [k for k in ("cenario", "moldura") if not tem(k)]
 elif "TEMAS_SETAS" in codigo:
     falta = [] if tem("cheio") or tem("cena3d") or tem("cenario") else ["cheio (preset), cena3d (3D) ou cenario (2D)"]

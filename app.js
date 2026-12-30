@@ -25,6 +25,19 @@ async function criarMotor(tema, codigoTema, mapa, intro) {
   return { canvas, ...motorFeito };
 }
 
+const faixas = () => $('modo').value === 'faixas';
+
+// Modo 4 faixas (dois dedões): mesmo faixas.js e mesmos temas do gerador em Python.
+async function criarFaixas(tema, codigoTema, mapa, opcoes) {
+  const [motor, palco] = await Promise.all([texto('faixas.js'), texto('palco3d.js')]);
+  const canvas = document.createElement('canvas');
+  const n = JSON.stringify(tema);
+  return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_FAIXAS={};\n${palco}\n${codigoTema}\n${motor}\n
+    if(!TEMAS_FAIXAS[${n}])throw new Error('Esse arquivo não define o tema de 4 faixas '+${n});
+    const D=planejarFaixas(mapa,opcoes), m=motorFaixas(canvas,D,TEMAS_FAIXAS[${n}]);
+    return {canvas,D,desenhar:m.desenhar,capa:m.capa};`)(mapa, opcoes, canvas);
+}
+
 const aneis = () => $('modo').value === 'aneis', setas = () => $('modo').value === 'setas', suave = () => $('modo').value !== 'botoes';
 
 // Modo setas (dança): mesmo setas.js e mesmos temas do gerador em Python.
@@ -122,8 +135,8 @@ function ocupar(sim) {
 }
 
 // temas publicados de cada modo (temas/lista.json, temas-aneis/lista.json e temas-setas/lista.json)
-const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)', setas: 'Automático (neon)' };
-const LISTAS = { botoes: 'temas/lista.json', aneis: 'temas-aneis/lista.json', setas: 'temas-setas/lista.json' };
+const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)', setas: 'Automático (neon)', faixas: 'Automático (neon)' };
+const LISTAS = { botoes: 'temas/lista.json', aneis: 'temas-aneis/lista.json', setas: 'temas-setas/lista.json', faixas: 'temas-faixas/lista.json' };
 function trocarModo() {
   parar(); projeto = null; ocupar(false); $('baixar').hidden = $('baixar-capa').hidden = true; $('arquivo-tema').value = '';
   const modo = $('modo').value;
@@ -184,7 +197,7 @@ $('montar').onclick = async () => {
     $('inicio').value = +inicio.toFixed(2); $('duracao').value = +dur.toFixed(1);
     diz('Analisando a batida…'); await new Promise(r => setTimeout(r, 30));
     const y = inteira.subarray(Math.round(inicio * SR), Math.round((inicio + dur) * SR));
-    const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value, dificuldade: $('modo').value === 'botoes' ? $('dificuldade').value : 'normal' });
+    const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas() });
 
     const meu = $('arquivo-tema').files[0];
     if (aneis()) {
@@ -201,6 +214,20 @@ $('montar').onclick = async () => {
       projeto.som = await somAneis(projeto, dur);
       pintar(1);
       diz(`Pronto. ${mapa.bpm} BPM, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nA música abre em: ${motor.D.open.map(o => o.a.toFixed(1)).join(', ')} s do vídeo.\nEste modo leva o som dentro do MP4: não troque pela música do Instagram.`);
+      return ocupar(false);
+    }
+    if (faixas()) {
+      let tema = $('tema').value === 'auto' ? 'neon' : $('tema').value, codigo;
+      if (meu) {
+        codigo = await meu.text(); tema = (codigo.match(/TEMAS_FAIXAS\.(\w+)\s*=/) || [])[1];
+        if (!tema) throw new Error('Esse arquivo não parece um tema de 4 faixas (faltou TEMAS_FAIXAS.nome = …).');
+      } else codigo = await texto(`temas-faixas/${tema}.js`);
+      diz('Montando as 4 faixas…'); await new Promise(r => setTimeout(r, 30));
+      const motor = await criarFaixas(tema, codigo, mapa, { semente: Number($('semente').value) || 7, dificuldade: $('dificuldade').value });
+      projeto = { ...motor, mapa: { ...mapa, dourados: motor.D.dourados }, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
+      await prepararPrevia();
+      pintar(Math.min(motor.D.tempos[0] ?? 3, dur / 2));
+      diz(`Pronto. ${mapa.bpm} BPM, ${motor.D.notas.length} notas em ${motor.D.toques.length} toques, ${motor.D.dourados.length} dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${motor.D.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
       return ocupar(false);
     }
     if (setas()) {

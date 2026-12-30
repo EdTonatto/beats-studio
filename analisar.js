@@ -322,7 +322,7 @@ const NIVEIS = {
   dificil: { limiar: .06, viz: 2, colados: batida => Math.min(Math.max(.1, batida * .18), .13), porSegundo: 6, lado: .11 },
 };
 
-export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', dificuldade = 'normal' } = {}) {
+export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', dificuldade = 'normal', livres = false } = {}) {
   const nivel = NIVEIS[dificuldade];
   const fps = SR / HOP, { q, L, rms } = espectro(y), dur = y.length / SR;
   const env = (lo, hi) => {
@@ -523,10 +523,10 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     if (seguir !== 'bumbo' && t - ultHold > 6 && t + d < dur - .4 && c.s > .3 && energia[c.i] > .35) {
       const dentro = todos.slice(n + 1).filter(j => ataques[j].t < t + d + .2);
       const fraco = dentro.every(j => !certos.has(j) && ataques[j].s < Math.min(.55, c.s * .8));
-      if (fraco && energia[Math.min(q - 1, Math.floor((t + d) * fps))] > energia[c.i] * .7) { hold = r3(d); ultHold = t; dentro.forEach(j => pulados.add(j)); }
+      if (fraco && energia[Math.min(q - 1, Math.floor((t + d) * fps))] > energia[c.i] * .7) { hold = r3(d); ultHold = t; if (!livres) dentro.forEach(j => pulados.add(j)); }
     }
     if (t < livre[lado]) { lado = 1 - lado; if (t < livre[lado]) return; }
-    notas.push({ t: r3(t), p: lado, d: hold, dupla: false });
+    notas.push({ t: r3(t), p: lado, d: hold, dupla: false, ...(livres ? { g: r3(c.g / (c.a + .05)), f: r3(c.s) } : {}) });
     livre[lado] = t + hold + nivel.lado;
   });
 

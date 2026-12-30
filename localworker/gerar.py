@@ -93,7 +93,7 @@ def main():
                    help="separa a música em faixas com o Demucs (IA local) antes de marcar os botões; botoes: bumbo e caixa; setas: bumbo, caixa, baixo e voz/melodia")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
     a.add_argument("--dificuldade", choices=["normal", "medio", "dificil"], default="normal",
-                   help="modo botoes: até 2,5 (normal), 4 (medio) ou 6 (dificil) botões por segundo")
+                   help="modos botoes e faixas: até 2,5 (normal), 4 (medio) ou 6 (dificil) botões por segundo")
     a.add_argument("--saida", default="saida"); a.add_argument("--fps", type=int, default=30); a.add_argument("--crf", type=int, default=22)
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")
@@ -104,12 +104,12 @@ def main():
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
     a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
-    a.add_argument("--modo", choices=["botoes", "aneis", "setas"], default="botoes", help="botoes (dois botões), aneis (bola presa em anéis) ou setas (dança, quatro direções)")
+    a.add_argument("--modo", choices=["botoes", "aneis", "setas", "faixas"], default="botoes", help="botoes (dois botões), aneis (bola presa em anéis) setas (dança, quatro direções) ou faixas (4 faixas, dois dedões)")
     a.add_argument("--semente", type=int, default=7, help="modos aneis e setas: o mesmo número dá o mesmo vídeo")
     a.add_argument("--abrir", help="modo aneis: segundos (dentro do trecho) em que a música abre, ex.: 16,32")
     a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
-    if o.separar and o.modo == "aneis": raise SystemExit("--separar vale só para os modos botoes e setas.")
+    if o.separar and o.modo in ("aneis", "faixas"): raise SystemExit("--separar vale só para os modos botoes e setas.")
     if o.separar and o.seguir not in ("tudo", "bumbo"): raise SystemExit("Com --separar, --seguir aceita só tudo (padrão) ou bumbo.")
     sugestao = None
     if o.info or o.trecho == "auto":
@@ -125,6 +125,9 @@ def main():
     if o.modo == "setas" and not o.info:
         import setas
         return setas.gerar(o)
+    if o.modo == "faixas" and not o.info:
+        import faixas
+        return faixas.gerar(o)
     y = carregar(o.musica, o.inicio, o.duracao)
     faixas = None
     if o.separar:

@@ -343,7 +343,7 @@ NIVEIS = dict(
     medio=dict(limiar=.1, viz=2, colados=lambda batida: min(max(.14, batida * .25), .2), por_segundo=4, lado=.13),
     dificil=dict(limiar=.06, viz=2, colados=lambda batida: min(max(.1, batida * .18), .13), por_segundo=6, lado=.11))
 
-def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal", faixas=None, vias=2):
+def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal", faixas=None, vias=2, livres=False):
     nivel = NIVEIS[dificuldade]
     fps = SR / HOP
     pad = np.pad(y, (N // 2, N))
@@ -578,11 +578,13 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
             fraco = all(j not in certos and ataques[j]["s"] < min(.55, c["s"] * .8) for j in dentro)
             if fraco and energia[min(q - 1, int((t + d) * fps))] > energia[c["i"]] * .7:
                 hold, ult_hold = round(float(d), 3), t
-                pulados.update(dentro)
+                if not livres: pulados.update(dentro)
         if t < livre[lado]:
             lado = 1 - lado
             if t < livre[lado]: continue
-        notas.append(dict(t=round(float(t), 3), p=lado, d=hold, dupla=False))
+        nota = dict(t=round(float(t), 3), p=lado, d=hold, dupla=False)
+        if livres: nota.update(g=round(float(c["g"] / (c["a"] + .05)), 3), f=round(float(c["s"]), 3))
+        notas.append(nota)
         livre[lado] = t + hold + nivel["lado"]
 
     return fechar(notas, ouros)
