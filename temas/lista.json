@@ -10,5 +10,6 @@
   {"id": "casulo", "nome": "Casulo (rock / nu metal)"},
   {"id": "tempestade", "nome": "Tempestade (power metal, speed metal)"},
   {"id": "escuro", "nome": "Escuro (heavy metal)"},
-  {"id": "reptil", "nome": "Réptil (indie, garage rock)"}
+  {"id": "reptil", "nome": "Réptil (indie, garage rock)"},
+  {"id": "travessia", "nome": "Travessia (power metal)"}
 ]
