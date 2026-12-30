@@ -44,7 +44,12 @@ def gerar(o):
     tema = "neon" if o.tema == "auto" else o.tema
     if tema not in temas(): raise SystemExit(f"Tema de 4 faixas '{tema}' não existe. Temas: {', '.join(temas())}")
     y = carregar(o.musica, o.inicio, o.duracao)
-    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, livres=True)
+    stems = None
+    if o.separar:
+        from separar import separar
+        stems = separar(o.musica, o.inicio, o.duracao, o.saida)
+    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, stems, vias=4, livres=True)
+    if stems is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     nome = o.nome or os.path.splitext(os.path.basename(o.musica))[0]
     with sync_playwright() as p:
         br, pg, D = pagina(p, tema, mapa, o.semente, o.dificuldade)

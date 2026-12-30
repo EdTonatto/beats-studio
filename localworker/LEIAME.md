@@ -43,10 +43,12 @@ Sem `--separar` tudo funciona como antes. Com ele, o Demucs separa bateria, baix
 
     pip install "demucs>=4.1"
     python gerar.py musica.mp3 --separar                 # botões: bumbo à esquerda, caixa à direita
+    python gerar.py musica.mp3 --modo faixas --separar   # 4 faixas (dois dedões): bumbo e baixo no esquerdo, caixa e melodia no direito
     python gerar.py musica.mp3 --modo setas --separar    # setas: bumbo (baixo), caixa (cima), baixo (esquerda), voz e melodia (direita)
     python gerar.py musica.mp3 --separar --seguir bumbo  # só o bumbo, tirado da faixa de bateria
 
 - Precisa de Python 3.10 ou mais novo. A instalação é grande (traz o PyTorch) e o modelo é baixado no primeiro uso.
 - Sem placa de vídeo a separação demora mais. As faixas ficam guardadas em `saida/`, e repetir o mesmo trecho não separa de novo.
+- No modo 4 faixas cada instrumento tem a sua faixa, e baixo e voz que continuam soando viram nota de segurar.
 - Não vale para o modo anéis. A página ainda não separa faixas.
 

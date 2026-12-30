@@ -12,49 +12,64 @@ const fconta = (t, L) => { let a = 0, b = L.length; while (a < b) { const m = a 
 function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
   const N = NIVEL_F[dificuldade] || NIVEL_F.normal, batida = 60 / mapa.bpm, dur = mapa.duracao;
   const ouros = [...mapa.dourados].sort((a, b) => a - b), longeOuro = t => ouros.every(o => Math.abs(t - o) > .3);
-  const sons = mapa.notas.filter(n => !n.dupla && longeOuro(n.t)).map((n, i) => ({ t: n.t, d: n.d || 0, g: n.g ?? 1, f: n.f ?? .5, p: n.p, i })).sort((a, b) => a.t - b.t);
-  // graves no dedão esquerdo, agudos no direito: comparação dentro de cada frase de 2 compassos, para as duas mãos trabalharem
-  const frases = new Map();
-  for (const s of sons) { const k = Math.floor(fconta(s.t + .03, mapa.batidas) / 8); if (!frases.has(k)) frases.set(k, []); frases.get(k).push(s); }
-  const parte = (L, a, b) => {
-    const iguais = L.every(s => Math.abs(s.g - L[0].g) < 1e-6);
-    const ord = [...L].sort((x, y) => iguais ? x.p - y.p || x.i - y.i : y.g - x.g || x.i - y.i), meio = Math.ceil(L.length / 2);
-    ord.forEach((s, k) => { s[a] = k < meio ? 0 : 1; });
+  const sons = mapa.notas.filter(n => !n.dupla && longeOuro(n.t)).map((n, i) => ({ t: n.t, d: n.d || 0, g: n.g ?? 1, f: n.f ?? .5, p: n.p, q: n.q, i })).sort((a, b) => a.t - b.t);
+  const toques = [];
+  const curta = (t, d) => {   // o segurar termina antes do próximo dourado
+    const o = ouros.find(o => o > t && o < t + d + .25); if (o !== undefined) d = Math.max(0, o - .25 - t);
+    return d < .25 ? 0 : d;
   };
-  for (const L of frases.values()) {
-    parte(L, 'mao');
-    for (const m of [0, 1]) { const M = L.filter(s => s.mao === m); if (M.length) parte(M, 'dedo'); }
-  }
-  // distribui respeitando as mãos
-  const livre = [0, 0], ult = [-1, -1], rep = [0, 0], toques = [];
-  for (const s of sons) {
-    let m = s.mao;
-    if (s.t < livre[m]) m = 1 - m;
-    if (s.t < livre[m]) continue;
-    let k = s.dedo;
-    if (ult[m] === k && rep[m] >= 1) k = 1 - k;
-    rep[m] = ult[m] === k ? rep[m] + 1 : 0; ult[m] = k;
-    let d = s.d;
-    const o = ouros.find(o => o > s.t && o < s.t + d + .25); if (o !== undefined) d = Math.max(0, o - .25 - s.t);
-    if (d < .25) d = 0;
-    toques.push({ t: s.t, d, f: s.f, maos: m ? [[], [2 + k]] : [[k], []] });
-    livre[m] = s.t + d + N.folga;
-  }
-  // acordes nos sons mais fortes (mais frequentes quanto mais difícil)
-  const ocupada = (m, a, b) => toques.some(q => q.maos[m].length && q.t < b && q.t + q.d > a);
-  const quer = Math.round(toques.length * N.acordes), feitos = [];
-  for (const q of [...toques].sort((a, b) => b.f - a.f || a.t - b.t)) {
-    if (feitos.length >= quer) break;
-    if (feitos.some(u => Math.abs(u - q.t) < Math.max(1, batida * 2))) continue;
-    const m = q.maos[0].length ? 0 : 1, outra = 1 - m, k = q.maos[m][0];
-    const outraLivre = !ocupada(outra, q.t - N.folga, q.t + q.d + N.folga);
-    const n = feitos.length;
-    let tipo = dificuldade === 'normal' ? 'cruzado' : dificuldade === 'medio' ? ['cruzado', 'mesmo'][n % 2] : ['cruzado', 'mesmo', 'quatro'][n % 3];
-    if (tipo !== 'mesmo' && !outraLivre) { if (dificuldade === 'normal') continue; tipo = 'mesmo'; }
-    if (tipo !== 'cruzado') q.maos[m] = m ? [2, 3] : [0, 1];
-    if (tipo === 'cruzado') q.maos[outra] = [3 - k];
-    if (tipo === 'quatro') q.maos[outra] = outra ? [2, 3] : [0, 1];
-    feitos.push(q.t);
+  if (sons.length && sons.every(s => s.q !== undefined)) {
+    // faixas separadas (--separar): cada instrumento já tem a sua faixa, e o mapa já respeita os dedões
+    const juntos = new Map();
+    for (const s of sons) {
+      const chave = s.t + '|' + s.d;
+      if (!juntos.has(chave)) { juntos.set(chave, { t: s.t, d: curta(s.t, s.d), f: s.f, maos: [[], []] }); toques.push(juntos.get(chave)); }
+      const M = juntos.get(chave).maos[s.q >> 1]; M.push(s.q); M.sort();
+    }
+  } else distribuir();
+
+  function distribuir() {
+    // graves no dedão esquerdo, agudos no direito: comparação dentro de cada frase de 2 compassos, para as duas mãos trabalharem
+    const frases = new Map();
+    for (const s of sons) { const k = Math.floor(fconta(s.t + .03, mapa.batidas) / 8); if (!frases.has(k)) frases.set(k, []); frases.get(k).push(s); }
+    const parte = (L, a, b) => {
+      const iguais = L.every(s => Math.abs(s.g - L[0].g) < 1e-6);
+      const ord = [...L].sort((x, y) => iguais ? x.p - y.p || x.i - y.i : y.g - x.g || x.i - y.i), meio = Math.ceil(L.length / 2);
+      ord.forEach((s, k) => { s[a] = k < meio ? 0 : 1; });
+    };
+    for (const L of frases.values()) {
+      parte(L, 'mao');
+      for (const m of [0, 1]) { const M = L.filter(s => s.mao === m); if (M.length) parte(M, 'dedo'); }
+    }
+    // distribui respeitando as mãos
+    const livre = [0, 0], ult = [-1, -1], rep = [0, 0];
+    for (const s of sons) {
+      let m = s.mao;
+      if (s.t < livre[m]) m = 1 - m;
+      if (s.t < livre[m]) continue;
+      let k = s.dedo;
+      if (ult[m] === k && rep[m] >= 1) k = 1 - k;
+      rep[m] = ult[m] === k ? rep[m] + 1 : 0; ult[m] = k;
+      const d = curta(s.t, s.d);
+      toques.push({ t: s.t, d, f: s.f, maos: m ? [[], [2 + k]] : [[k], []] });
+      livre[m] = s.t + d + N.folga;
+    }
+    // acordes nos sons mais fortes (mais frequentes quanto mais difícil)
+    const ocupada = (m, a, b) => toques.some(q => q.maos[m].length && q.t < b && q.t + q.d > a);
+    const quer = Math.round(toques.length * N.acordes), feitos = [];
+    for (const q of [...toques].sort((a, b) => b.f - a.f || a.t - b.t)) {
+      if (feitos.length >= quer) break;
+      if (feitos.some(u => Math.abs(u - q.t) < Math.max(1, batida * 2))) continue;
+      const m = q.maos[0].length ? 0 : 1, outra = 1 - m, k = q.maos[m][0];
+      const outraLivre = !ocupada(outra, q.t - N.folga, q.t + q.d + N.folga);
+      const n = feitos.length;
+      let tipo = dificuldade === 'normal' ? 'cruzado' : dificuldade === 'medio' ? ['cruzado', 'mesmo'][n % 2] : ['cruzado', 'mesmo', 'quatro'][n % 3];
+      if (tipo !== 'mesmo' && !outraLivre) { if (dificuldade === 'normal') continue; tipo = 'mesmo'; }
+      if (tipo !== 'cruzado') q.maos[m] = m ? [2, 3] : [0, 1];
+      if (tipo === 'cruzado') q.maos[outra] = [3 - k];
+      if (tipo === 'quatro') q.maos[outra] = outra ? [2, 3] : [0, 1];
+      feitos.push(q.t);
+    }
   }
   for (const o of ouros) toques.push({ t: o, d: 0, f: 1, ouro: true, maos: [[0, 1], [2, 3]] });
   toques.sort((a, b) => a.t - b.t);
