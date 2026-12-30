@@ -124,6 +124,7 @@ function envelopeInstrumento(L, q, fps, instrumento) {
 // porSegundo = teto de botões; lado = respiro no mesmo lado
 const NIVEIS = {
   normal: { limiar: .14, viz: 3, colados: batida => Math.min(Math.max(.19, batida * .36), .3), porSegundo: 2.5, lado: .15 },
+  medio: { limiar: .1, viz: 2, colados: batida => Math.min(Math.max(.14, batida * .25), .2), porSegundo: 4, lado: .13 },
   dificil: { limiar: .06, viz: 2, colados: batida => Math.min(Math.max(.1, batida * .18), .13), porSegundo: 6, lado: .11 },
 };
 

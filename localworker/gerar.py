@@ -90,8 +90,8 @@ def main():
     a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra"], default="tudo",
                    help="qual instrumento os botões acompanham")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
-    a.add_argument("--dificuldade", choices=["normal", "dificil"], default="normal",
-                   help="modo botoes: dificil cria bem mais botões (até 6 por segundo)")
+    a.add_argument("--dificuldade", choices=["normal", "medio", "dificil"], default="normal",
+                   help="modo botoes: até 2,5 (normal), 4 (medio) ou 6 (dificil) botões por segundo")
     a.add_argument("--saida", default="saida"); a.add_argument("--fps", type=int, default=30); a.add_argument("--crf", type=int, default=22)
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")

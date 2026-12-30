@@ -14,7 +14,7 @@ Opções:
 - --info                 mostra BPM, energia e momentos dourados, sem gerar vídeo
 - --bpm 92               força o andamento, se a detecção errar
 - --dourados 12.5,40,71   escolhe os momentos dourados à mão (o padrão é automático)
-- --dificuldade normal|dificil      no modo botões, difícil cria bem mais botões (até 6 por segundo)
+- --dificuldade normal|medio|dificil   no modo botões: até 2,5, 4 ou 6 botões por segundo
 - --seguir tudo|bateria|baixo|guitarra   qual som os botões acompanham (padrão: tudo)
 - --som musica|picos   musica (padrão): vídeo com a música; picos: sem música, só um estalo em cada momento dourado, para alinhar no Instagram
 - --capa --nome "SONG" --banda "BAND"   só gera a capa (saida/capa.png); --slogan muda o slogan

@@ -74,6 +74,7 @@ def envelope_instrumento(S, f, fps, instrumento):
 # por_segundo = teto de botões; lado = respiro no mesmo lado
 NIVEIS = dict(
     normal=dict(limiar=.14, viz=3, colados=lambda batida: min(max(.19, batida * .36), .3), por_segundo=2.5, lado=.15),
+    medio=dict(limiar=.1, viz=2, colados=lambda batida: min(max(.14, batida * .25), .2), por_segundo=4, lado=.13),
     dificil=dict(limiar=.06, viz=2, colados=lambda batida: min(max(.1, batida * .18), .13), por_segundo=6, lado=.11))
 
 def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal"):
