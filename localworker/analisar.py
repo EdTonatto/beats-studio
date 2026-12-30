@@ -200,6 +200,26 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo"):
     escolhidos = escolhidos[:int(dur * 2.5)]                       # limite para continuar jogável
     todos = sorted(set(escolhidos) | {k for k in certos if 1.5 <= at[k] <= dur - .6})
 
+    # Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
+    # Nas frases "som", a metade mais grave vai para a esquerda e a mais aguda para a direita.
+    DESENHOS = dict(alternado=[0, 1], pares=[0, 0, 1, 1], espelho=[0, 1, 1, 0], trio=[0, 0, 1, 0, 1, 1])
+    ORDEM = ["som", "alternado", "som", "pares", "som", "espelho", "som", "trio"]
+    tempos = np.array(beats) / fps
+    frases = {}
+    for k in todos:
+        if k not in certos: frases.setdefault(int(np.searchsorted(tempos, ataques[k]["t"] + .03, "right")) // 8, []).append(k)
+    lados = {}
+    for n_frase, (_, ks) in enumerate(sorted(frases.items())):
+        tipo = ORDEM[n_frase % len(ORDEM)]
+        if seguir != "tudo" and .35 <= sum(ataques[k]["g"] > ataques[k]["a"] for k in ks) / len(ks) <= .65:
+            for k in ks: lados[k] = 0 if ataques[k]["g"] > ataques[k]["a"] else 1   # o instrumento já separa os lados
+        elif tipo == "som":
+            graves = sorted(ks, key=lambda k: (-ataques[k]["g"] / (ataques[k]["a"] + .05), k))[:(len(ks) + n_frase // 2 % 2) // 2]
+            for k in ks: lados[k] = 0 if k in graves else 1
+        else:
+            vira = n_frase // 3 % 2
+            for i, k in enumerate(ks): lados[k] = DESENHOS[tipo][i % len(DESENHOS[tipo])] ^ vira
+
     notas, livre, ult_hold, lado, rep = [], [0, 0], -9, 0, 0
     pulados = set()
     for n, k in enumerate(todos):
@@ -210,9 +230,9 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo"):
                 notas.append(dict(t=round(float(t), 3), p=p, d=0, dupla=True))
                 livre[p] = t + .2
             continue
-        novo = 0 if c["g"] > c["a"] * 1.05 else 1
+        novo = lados[k]
         rep = rep + 1 if novo == lado else 0
-        if rep >= 3: novo, rep = 1 - novo, 0
+        if rep >= 3: novo, rep = 1 - novo, 0                  # no máximo 3 seguidos do mesmo lado
         lado = novo
         # segurar: nota marcante, o som continua e o que vem logo depois é fraco
         hold = 0

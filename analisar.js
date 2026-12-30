@@ -231,14 +231,41 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo' }
   escolhidos = escolhidos.slice(0, Math.floor(dur * 2.5));          // limite para continuar jogável
   const todos = [...new Set([...escolhidos, ...[...certos].filter(k => ataques[k].t >= 1.5 && ataques[k].t <= dur - .6)])].sort((a, c) => a - c);
 
+  // Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
+  // Nas frases "som", a metade mais grave vai para a esquerda e a mais aguda para a direita.
+  const DESENHOS = { alternado: [0, 1], pares: [0, 0, 1, 1], espelho: [0, 1, 1, 0], trio: [0, 0, 1, 0, 1, 1] };
+  const ORDEM = ['som', 'alternado', 'som', 'pares', 'som', 'espelho', 'som', 'trio'];
+  const frases = new Map(), lados = new Map();
+  for (const k of todos) {
+    if (certos.has(k)) continue;
+    let n = 0; while (n < beats.length && beats[n] / fps <= ataques[k].t + .03) n++;
+    const fr = Math.floor(n / 8);
+    if (!frases.has(fr)) frases.set(fr, []);
+    frases.get(fr).push(k);
+  }
+  [...frases.keys()].sort((a, c) => a - c).forEach((chave, nFrase) => {
+    const ks = frases.get(chave), tipo = ORDEM[nFrase % ORDEM.length];
+    const parteGrave = ks.filter(k => ataques[k].g > ataques[k].a).length / ks.length;
+    if (seguir !== 'tudo' && parteGrave >= .35 && parteGrave <= .65) {
+      for (const k of ks) lados.set(k, ataques[k].g > ataques[k].a ? 0 : 1);   // o instrumento já separa os lados
+    } else if (tipo === 'som') {
+      const peso = k => ataques[k].g / (ataques[k].a + .05);
+      const graves = new Set([...ks].sort((a, c) => peso(c) - peso(a) || a - c).slice(0, Math.floor((ks.length + Math.floor(nFrase / 2) % 2) / 2)));
+      for (const k of ks) lados.set(k, graves.has(k) ? 0 : 1);
+    } else {
+      const vira = Math.floor(nFrase / 3) % 2;
+      ks.forEach((k, i) => lados.set(k, DESENHOS[tipo][i % DESENHOS[tipo].length] ^ vira));
+    }
+  });
+
   const notas = [], livre = [0, 0], pulados = new Set(); let ultHold = -9, lado = 0, rep = 0;
   todos.forEach((k, n) => {
     if (pulados.has(k)) return;
     const c = ataques[k], t = c.t;
     if (certos.has(k)) { for (const p of [0, 1]) { notas.push({ t: r3(t), p, d: 0, dupla: true }); livre[p] = t + .2; } return; }
-    let novo = c.g > c.a * 1.05 ? 0 : 1;
+    let novo = lados.get(k);
     rep = novo === lado ? rep + 1 : 0;
-    if (rep >= 3) { novo = 1 - novo; rep = 0; }
+    if (rep >= 3) { novo = 1 - novo; rep = 0; }                 // no máximo 3 seguidos do mesmo lado
     lado = novo;
     // segurar: nota marcante, o som continua e o que vem logo depois é fraco
     let hold = 0; const d = batida * 1.5;
