@@ -42,7 +42,7 @@ No fim do arquivo, depois de `TEMAS.nome={...}`, vem o bloco (modelos: `temas/pr
 | `atos` | climas `{ceu, topo, nevoa, chao, luz}`; muda a cada dourado | 5 |
 | `pintaPista(x, w, h)`, `pintaChao(x, w, h)` | ladrilhos de 1024x1024 que se repetem e correm com a música: material, desgaste, rachadura, marca, símbolo da história. Escuros. Use `K.P` (os pintores já repetem sem emenda) | 4 camadas |
 | `pintaCeu(x, w, h, ato, i)` | céu de 1600x640 de cada clima: degradê, nuvens ou estrelas, astro, silhuetas ao longe | 4 camadas |
-| `notas: {bumbo, baixo, caixa, prato, melodia, ouro}` | um objeto por tipo de som, `(M, c, e)`, raio 1, base em y = 0. `c` = `{nota, luz, fosco}` da faixa. O objeto lembra o som E o tema (bumbo = pneu, reator, caveira) e se mexe | 5 sons |
+| `notas: {bumbo, baixo, caixa, prato, melodia, ouro}` | um objeto por tipo de som, `(M, c, e)`, raio 1, base em y = 0. `c` = `{nota, luz, fosco}` da faixa. O objeto lembra o som E o tema (bumbo = pneu, reator, caveira) e se mexe. `voz`, `guitarra` e `teclado` (do `--seguir otimizado`) já têm um botão pronto; faça o do tema se a música for puxada por eles | 5 sons |
 | `borda(M, l, k, e)` | mureta da pista, uma peça a cada 1,6 | 2 variações |
 | `elenco` | quem está dos dois lados `(M, v, l, e)`: gente, criaturas, bichos e objetos com cara, silhuetas bem diferentes. `v` muda corpo, roupa e dança; `e.perto` diz se vale desenhar detalhe | 6 |
 | `multidao` | a fileira de trás, mais simples | |

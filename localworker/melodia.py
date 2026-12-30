@@ -178,7 +178,7 @@ def notas_melodia(y, faixas, batidas, ouros, batida, dur, seguir, dificuldade, d
     for i, (t, v, q, k) in enumerate(escolhidos):
         if i in fora: continue
         nota = dict(t=round(float(t), 3), p=q // 2, d=round(float(segura.get(i, 0.0)), 3), dupla=False)
-        if dedoes: nota.update(g=1, f=round(float(v), 3), q=int(q))
+        if dedoes: nota.update(g=1, f=round(float(v), 3), q=int(q), som=dict(voz="voz", guitarra="guitarra", teclado="teclado", piano="teclado", bumbo="bumbo", caixa="caixa", baixo="baixo").get(k, "melodia"))
         notas.append(nota)
         contagem[k] = contagem.get(k, 0) + 1
     notas.sort(key=lambda n: (n["t"], n["p"]))

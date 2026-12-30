@@ -216,10 +216,11 @@ function motorFaixas(canvas, D, fabrica) {
     for (let i = fconta(t, D.beats); i < D.beats.length; i++) { const z = -(D.beats[i] - t) * VEL; if (z < ZMIN) break; poe(bloco, mul(T(0, .018, z), S(LP, .012, i % 4 ? .025 : .07)), m.batida); }
     // marca que cada som deixa na pista
     for (let i = fconta(t, D.tempos) - 1; i >= 0 && t - D.tempos[i] < .7; i--) {
-      const q = D.toques[i], k = (t - q.t) / .7; for (const c of [...q.maos[0], ...q.maos[1]]) { const som = q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia', z = (som === 'bumbo' || q.ouro ? 3.6 : som === 'baixo' ? 2.9 : 2.3) * (.3 + .7 * fsm(k * 1.4)); poe(plano, mul(T(XL(c), .05 + .004 * c, 0), RX(-Math.PI / 2), RZ(som === 'prato' || som === 'melodia' ? k * 1.5 : c), S(z)), m.marca[som][q.ouro ? 4 : c], { alfa: 1.5 * (1 - k) ** 1.6 }); }
+      const q = D.toques[i], k = (t - q.t) / .7; for (const c of [...q.maos[0], ...q.maos[1]]) { const som = q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia', z = (som === 'bumbo' || q.ouro ? 3.6 : som === 'baixo' ? 2.9 : 2.3) * (.3 + .7 * fsm(k * 1.4)); poe(plano, mul(T(XL(c), .05 + .004 * c, 0), RX(-Math.PI / 2), RZ(som === 'prato' || som === 'melodia' ? k * 1.5 : c), S(z)), m.marca[base(som)][q.ouro ? 4 : c], { alfa: 1.5 * (1 - k) ** 1.6 }); }
     }
   }
 
+  const base = som => TD[som] ? som : 'melodia';   // voz, guitarra e teclado têm botão próprio e deixam a marca da melodia
   function notas(t, bat, e) {
     for (let c = 0; c < 4; c++) {   // os quatro botões: poço de metal, luzes em volta e miolo que afunda
       const s = estado(c, t), aceso = s.segura ? 1 : Math.exp(-Math.max(0, s.e - (s.u?.d || 0)) * 9), mola = 1 + .1 * aceso + .02 * bat, M = mul(T(XL(c), 0, 0), S(.45 * mola, .45, .45 * mola)), cor = m.cor[c];
@@ -243,13 +244,13 @@ function motorFaixas(canvas, D, fabrica) {
             const z2 = Math.max(ZMIN, -(q.t + q.d - t) * VEL);
             if (z - z2 > .05) {   // rastro de segurar: a onda do som correndo por dentro
               poe(bloco, mul(T(XL(c), .07, (z + z2) / 2), S(.52, .1, z - z2)), m.rastro[c]); for (const x of [-.27, .27]) poe(bloco, mul(T(XL(c) + x, .1, (z + z2) / 2), S(.05, .12, z - z2)), cor.luz);
-              for (let a = z; a > z2 + .02; a -= 1.1) { const b = Math.max(z2, a - 1.1); poe(plano, mul(T(XL(c), .135, (a + b) / 2), RX(-Math.PI / 2), S(.5, a - b, 1)), m.onda[som][c], { alfa: 1.3, desl: [0, -(t * 1.8) % 1] }); }
+              for (let a = z; a > z2 + .02; a -= 1.1) { const b = Math.max(z2, a - 1.1); poe(plano, mul(T(XL(c), .135, (a + b) / 2), RX(-Math.PI / 2), S(.5, a - b, 1)), m.onda[base(som)][c], { alfa: 1.3, desl: [0, -(t * 1.8) % 1] }); }
               poe(aro, mul(T(XL(c), .14, z2), RX(Math.PI / 2), S(.24)), cor.nota);
             }
           }
           const s = .46 * nasce, M = mul(T(XL(c), .03, z), S(s, s * .92, s));
           poe(aro, mul(M, T(0, .06, 0), RX(Math.PI / 2), S(1.07, 1.07, 1.3)), cor.luz);
-          NOTAS[som](M, cor, { ...e, perto: z > -11, v: c % 2, i: Math.round(q.t * 100), giro: t * 2 + q.t });
+          (NOTAS[som] || NOTAS.melodia)(M, cor, { ...e, perto: z > -11, v: c % 2, i: Math.round(q.t * 100), giro: t * 2 + q.t });
           if (z > -12) poe(plano, mul(T(XL(c), .03, z), RX(-Math.PI / 2), S(1.5 * nasce)), m.halo[q.ouro ? 4 : c], { alfa: .35 + .25 * bat });
         }
       }
@@ -283,7 +284,7 @@ function motorFaixas(canvas, D, fabrica) {
     for (let i = fconta(t, D.tempos) - 1; i >= 0 && t - D.tempos[i] < 1.2; i--) {
       const q = D.toques[i], e = t - q.t; if (e > .9) continue;
       for (const c of [...q.maos[0], ...q.maos[1]]) {
-        const [x, y] = naTela([XL(c), .2, 0]), cor = q.ouro ? Th.ouro : Th.cores[c], f = q.ouro ? 1.45 : 1, som = q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia', H = n => hash(i * 7 + c, n);
+        const [x, y] = naTela([XL(c), .2, 0]), cor = q.ouro ? Th.ouro : Th.cores[c], f = q.ouro ? 1.45 : 1, som = q.ouro ? 'ouro' : base(q.sons?.[c] || q.som || 'melodia'), H = n => hash(i * 7 + c, n);
         clarao(x, y, 95 * f, cor, .9 * Math.exp(-e * 8));
         if (som === 'bumbo' || som === 'ouro') for (const [atraso, l] of [[0, 9], [.08, 4]]) { const k = (e - atraso) / .42; if (k > 0 && k < 1) { g.globalAlpha = 1 - k; g.strokeStyle = cor; g.lineWidth = l * (1 - k) + 1; g.beginPath(); g.ellipse(x, y, (34 + 120 * fsm(k)) * f, (18 + 56 * fsm(k)) * f, 0, 0, FTAU); g.stroke(); } }
         if (som === 'caixa') for (let n = 0; n < 16; n++) { const a = -Math.PI * (n + .5 * H(n)) / 15, k = e / .22; if (k > 1) break; const r0 = 28 + 90 * k, r1 = r0 + 55 * (1 - k) * (.5 + H(n + 20)); g.globalAlpha = 1 - k; g.strokeStyle = n % 2 ? '#fff' : cor; g.lineWidth = 4 * (1 - k) + .5; g.beginPath(); g.moveTo(x + r0 * Math.cos(a), y + r0 * .8 * Math.sin(a)); g.lineTo(x + r1 * Math.cos(a), y + r1 * .8 * Math.sin(a)); g.stroke(); }
@@ -301,7 +302,7 @@ function motorFaixas(canvas, D, fabrica) {
     for (let c = 0; c < 4; c++) {   // segurando: chama no botão
       const s = estado(c, t); if (!s.segura) continue; const [x, y] = naTela([XL(c), .25, 0]);
       clarao(x, y, 62 + 8 * Math.sin(t * 38), Th.cores[c], .85);
-      for (let n = 0; n < 16; n++) { const p = (t * 2.6 + hash(n, c)) % 1, px = x + (hash(n, c + 9) - .5) * 70, py = y - 130 * p; g.globalAlpha = 1 - p; g.fillStyle = n % 3 ? Th.cores[c] : '#fff'; if (s.u.som === 'melodia' && n % 3 === 0) notinha(px, py, 5, .2); else { g.beginPath(); g.arc(px, py, 3.5 * (1 - p) + 1, 0, FTAU); g.fill(); } }
+      for (let n = 0; n < 16; n++) { const p = (t * 2.6 + hash(n, c)) % 1, px = x + (hash(n, c + 9) - .5) * 70, py = y - 130 * p; g.globalAlpha = 1 - p; g.fillStyle = n % 3 ? Th.cores[c] : '#fff'; if (base(s.u.som) === 'melodia' && n % 3 === 0) notinha(px, py, 5, .2); else { g.beginPath(); g.arc(px, py, 3.5 * (1 - p) + 1, 0, FTAU); g.fill(); } }
       g.globalAlpha = 1;
     }
     g.restore();
