@@ -52,3 +52,41 @@ Para publicar um tema na página e na versão Python:
 
 Depois faça commit e push. A lista da página vem de `temas/lista.json` (anéis: `temas-aneis/lista.json`; setas: `temas-setas/lista.json`). Na página, um tema também pode ser carregado direto pelo formulário.
 Um tema é um programa JavaScript: carregue só os que você criou ou em que confia.
+
+## Baixar o MP3 de um vídeo do YouTube
+O script `localworker/download_mp3.py` salva o áudio de um vídeo em MP3 (192 kbps).
+Precisa de Python 3.10 ou mais novo, da biblioteca `yt-dlp`, do FFmpeg (conversão para MP3) e do Deno (o `yt-dlp` usa para acessar o YouTube).
+Rode os comandos na pasta do repositório.
+
+### Windows (PowerShell)
+    winget install Gyan.FFmpeg
+    winget install DenoLand.Deno
+
+Feche e abra o terminal, depois:
+
+    py -m pip install -U "yt-dlp[default]"
+    py localworker\download_mp3.py "LINK_DO_VIDEO" -o musicas
+
+### Mac (com [Homebrew](https://brew.sh))
+    brew install python ffmpeg deno
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -U "yt-dlp[default]"
+    python localworker/download_mp3.py "LINK_DO_VIDEO" -o musicas
+
+### Linux (Ubuntu/Debian)
+    sudo apt update
+    sudo apt install python3-venv ffmpeg curl unzip
+    curl -fsSL https://deno.land/install.sh | sh
+
+Feche e abra o terminal, depois:
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -U "yt-dlp[default]"
+    python localworker/download_mp3.py "LINK_DO_VIDEO" -o musicas
+
+### Depois
+- No Mac e no Linux, rode `source .venv/bin/activate` em cada terminal novo antes de usar o script.
+- Se um download parar de funcionar, atualize o `yt-dlp` com o mesmo comando `pip install -U`.
+- Baixe só o que você tem permissão para baixar: os termos do YouTube restringem downloads.
