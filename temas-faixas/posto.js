@@ -27,9 +27,9 @@ TEMAS_FAIXAS.posto = K => {
   const gauss = (x, s) => Math.exp(-x * x / (s * s));
   const rugas = (v, a) => {   // relevo: sulcos nas juntas, nó saltado e a borda de pele em volta da unha
     const dorso = gauss(a, 1.1), palm = gauss(PI - abs(a), 1.1);
-    let r = .035 * gauss(v - .66, .05) * dorso + .022 * gauss(v - .812, .012) * gauss(a, .9) + .014 * gauss(abs(a) - .98, .16) * gauss(v - .9, .07);
-    for (const [y, c, f] of dobras) r -= f * .5 * gauss(v - y - c * a * a - .0022 * sin(a * 9 + y * 90), .0042) * dorso;
-    for (const y of [.652, .672, .365]) r -= .022 * gauss(v - y - .008 * sin(a * 2), .0045) * palm;
+    let r = .01 * gauss(v - .66, .07) * dorso + .012 * gauss(v - .812, .012) * gauss(a, .9) + .009 * gauss(abs(a) - .98, .16) * gauss(v - .9, .07);
+    for (const [y, c, f] of dobras) r -= f * .13 * gauss(v - y - c * a * a - .0022 * sin(a * 9 + y * 90), .0055) * dorso;
+    for (const y of [.652, .672, .365]) r -= .007 * gauss(v - y - .008 * sin(a * 2), .006) * palm;
     return r;
   };
   const pintaPele = lado => textura(1024, 1024, (x, w, h) => {
@@ -40,7 +40,7 @@ TEMAS_FAIXAS.posto = K => {
     for (let i = 0; i < 520; i++) mancha(rnd(i, 301) * w, rnd(i, 302) * h, 8 + 34 * rnd(i, 303), 6 + 24 * rnd(i, 304), ['#714634', '#a87a60', '#985444', '#82583e'][i % 4], .16 + .2 * rnd(i, 305));
     mancha(X0(PI), h * .78, w * .24, h * .3, '#c98a66', .75);                                    // polpa mais clara e rosada
     mancha(X0(PI), h * .93, w * .17, h * .09, '#c46a58', .5);
-    mancha(X0(0), h * .66, w * .2, h * .06, '#8a3e2c', .6); mancha(X0(0), h * .815, w * .17, h * .028, '#b0604c', .6);   // nó e cutícula avermelhados
+    mancha(X0(0), h * .66, w * .2, h * .06, '#8a3e2c', .28); mancha(X0(0), h * .815, w * .17, h * .028, '#b0604c', .6);   // nó e cutícula avermelhados
     for (let i = 0; i < 9000; i++) { x.globalAlpha = .1 + .22 * rnd(i, 311); x.fillStyle = i % 3 ? '#5a2e1c' : '#dca07a'; const s = 1 + 2.2 * rnd(i, 312); x.beginPath(); x.ellipse(rnd(i, 313) * w, rnd(i, 314) * h, s, s * .8, 0, 0, 7); x.fill(); }
     x.lineCap = 'round';
     const risco = (pts, larg, cor, a) => volta(() => { x.globalAlpha = a; x.strokeStyle = cor; x.lineWidth = larg; x.beginPath(); pts.forEach(([px, py], i) => x[i ? 'lineTo' : 'moveTo'](px, py)); x.stroke(); });
@@ -51,9 +51,9 @@ TEMAS_FAIXAS.posto = K => {
         const m = 1 - ((u + u2) / 2) ** 2; risco([pt(u), pt(u2)], larg * (.25 + m), '#55291a', forte * (.25 + .75 * m));
         const c = [pt(u), pt(u2)].map(([px, py]) => [px, py - larg * 1.6]); risco(c, larg * .7, '#d69a76', forte * .4 * m); }
     };
-    dobras.slice(0, 5).forEach(([y, c, f], i) => vinco(y, c, 1.35 - i * .12, 3 + f * 70, .8, 0, i * 2.3));
-    for (let i = 0; i < 26; i++) vinco(.6 + .12 * rnd(i, 331), .006 * (rnd(i, 332) - .5), .12 + .22 * rnd(i, 333), 1.6, .45, (rnd(i, 334) - .5) * 1.8, i);
-    for (const [y, s] of [[.652, 1], [.672, 4], [.365, 6]]) vinco(y, .002, 1.2, 4.5, .6, PI, s);
+    dobras.slice(0, 5).forEach(([y, c, f], i) => vinco(y, c, .95 - i * .1, 2 + f * 36, .34, 0, i * 2.3));
+    for (let i = 0; i < 14; i++) vinco(.6 + .12 * rnd(i, 331), .006 * (rnd(i, 332) - .5), .12 + .22 * rnd(i, 333), 1.4, .2, (rnd(i, 334) - .5) * 1.4, i);
+    for (const [y, s] of [[.652, 1], [.672, 4], [.365, 6]]) vinco(y, .002, 1, 3, .28, PI, s);
     for (let i = 1; i < 16; i++) { const pts = []; for (let q = 0; q <= 26; q++) { const g = q / 26 * PI * 2; pts.push([X0(PI) + i * 9 * cos(g), h * .915 + i * 6.5 * sin(g)]); } risco(pts, 1.4, '#8a4a34', .24); }   // digital
     x.globalAlpha = 1;
   });
@@ -182,7 +182,8 @@ TEMAS_FAIXAS.posto = K => {
       for (const s of [-1, 1]) { for (let k = 0; k <= 16; k++) { const u = k / 16; poe(G.bolinha, mul(B, T(s * (1.35 + .85 * sin(u * PI)), .8 + 2 * u - .9 * sin(u * PI), .2), S(.13)), borracha); } poe(mole, mul(B, T(s * 1.5, 2.95, .2), RZ(-s * (.6 + .2 * vai(e))), S(.32, .8, .28)), CROMO); }
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const h = 2.4 + ((k * 7) % 3); poe(bloco, mul(M, T(s * (3.4 + k * 1.7), h / 2, 0), S(1.5, h, 1)), parede); for (let j = 0; j < 4; j++) for (let q = 0; q < 3; q++) if ((j * 3 + q + k) % 4) poe(bloco, mul(M, T(s * (3.4 + k * 1.7) + (q - 1) * .42, .5 + j * h / 5, .52), S(.24, .28, .03)), janela); }
     },
-    mao: a => dedao('humano', a, {   // mão de piloto: pele com poros e dobras, unha natural, luva de couro cortada, anel e corrente de ouro
+    mao: a => dedao('humano', { ...a, junta: a.junta.map((p, i) => p + (a.base[i] + (a.ponta[i] - a.base[i]) * .55 - p) * .72 + [0, .07, 0][i]) }, {
+      perfil: [[0, .7], [.33, .54], [.5, .46], [.655, .435], [.76, .395], [.88, .385], [.96, .33], [1, .24]],   // mão de piloto: pele com poros e dobras, unha natural, luva de couro cortada, anel e corrente de ouro
       pele: peles[a.lado < 0 ? 0 : 1], palma, unha, rugas, fino: true, manga: luva, punho: OURO, mangaAte: .43, anel: OURO, pedraAnel: lz[a.lado < 0 ? 0 : 3],
       enfeite: (t, l) => { for (let k = 0; k < 22; k++) poe(G.bolinha, mul(t.pele(.26, k * .2856, 1.24), S(.075, .05, .075)), OURO); for (let k = 0; k < 5; k++) poe(G.bolinha, mul(t.pele(.31 + k * .022, .55 * (k % 2 ? 1 : -1), 1.27), S(.035)), CROMO); },
     }),
