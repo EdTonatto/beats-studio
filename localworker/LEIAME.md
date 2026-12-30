@@ -32,4 +32,4 @@ Arquivos:
 
 ## Presets 3D de setas por década e gênero
 
-`anos70`, `rock80`, `rock90`, `dance90`, `pop2000`, `punk2000` e `edm` (o dos anos 80 pop é o `beco`). A base comum fica em `presets3d.js`, na raiz; cada tema em `temas-setas/` só define cores, cenário, personagem e mascotes.
+`anos70`, `rock80`, `rock90`, `dance90`, `pop2000`, `punk2000`, `edm` (o dos anos 80 pop é o `beco`), `rock60`, `rap90`, `trap`, `funk`, `reggaeton`, `kpop`, `sertanejo`, `samba` e `reggae`. A base comum fica em `presets3d.js`, na raiz; cada tema em `temas-setas/` só define cores, cenário, personagem e mascotes.

@@ -114,6 +114,7 @@ const presetSetas = (ctx, config) => {
     if (c === 'faixa') { poe(G.rosca, mul(C0, T(0, .2, -.02), RX(PI / 2 - .16), S(.45, .45, .9)), m.chapeu); poe(G.estrela, mul(C0, T(0, .27, .44), RX(-.3), S(.07, .07, .05)), m.ouro); }
     else if (c === 'gorro') { const M = mul(C0, T(0, .19, -.05), RX(-.3)); poe(cab.bone, mul(M, S(1.04, 1.2, 1.04)), m.chapeu); poe(G.rosca, mul(M, RX(PI / 2), S(.5, .5, 1)), m.detalhe); }
     else if (c === 'viseira') { poe(G.rosca, mul(C0, T(0, .21, -.02), RX(PI / 2 - .12), S(.475, .475, .6)), m.chapeu); poe(cab.aba, mul(C0, T(0, .22, .41), RX(PI / 2 + .1), S(1.25, 1.1, 1)), m.acess); }
+    else if (c === 'vaqueiro' || c === 'palheta') { const v = c === 'vaqueiro', M = mul(C0, T(0, .3, -.04), RX(-.14), RZ(v ? .04 : -.1)); poe(me.disco, mul(M, S(v ? .7 : .6, .24, v ? .6 : .54)), m.chapeu); poe(cab.bone, mul(M, S(v ? .84 : .88, v ? .95 : .7, v ? .84 : .88)), m.chapeu); poe(G.rosca, mul(M, T(0, .07, 0), RX(PI / 2), S(.415, .415, .5)), m.detalhe); if (v) poe(G.estrela, mul(M, T(0, .1, .41), S(.07, .07, .05)), m.ouro); }
     else if (c === 'bone') { const M = mul(C0, T(0, .17, -.03), RX(-.2), RZ(.07)); poe(cab.bone, M, m.chapeu); poe(G.rosca, mul(M, RX(PI / 2), S(.482, .482, .42)), m.detalhe); poe(cab.aba, mul(M, T(0, .02, -.44), RX(-PI / 2 - .12)), m.detalhe); poe(G.estrela, mul(M, T(0, .15, .462), RX(-.42), S(.09, .09, .05)), m.ouro); }
   }
   function dancarino(t, P, giro, cara) {

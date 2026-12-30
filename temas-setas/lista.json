@@ -9,5 +9,14 @@
   {"id": "dance90", "nome": "90s (dance e eurodance)"},
   {"id": "pop2000", "nome": "2000s (pop e hip hop)"},
   {"id": "punk2000", "nome": "2000s (nu metal e pop punk)"},
-  {"id": "edm", "nome": "2010s e 2020s (EDM e pop)"}
+  {"id": "edm", "nome": "2010s e 2020s (EDM e pop)"},
+  {"id": "rock60", "nome": "50s e 60s (rock'n'roll e twist)"},
+  {"id": "rap90", "nome": "90s (hip hop e rap)"},
+  {"id": "trap", "nome": "Trap e rap atual (2010s e 2020s)"},
+  {"id": "funk", "nome": "Funk brasileiro"},
+  {"id": "reggaeton", "nome": "Reggaeton e latino"},
+  {"id": "kpop", "nome": "K-pop"},
+  {"id": "sertanejo", "nome": "Sertanejo e forró"},
+  {"id": "samba", "nome": "Samba e pagode"},
+  {"id": "reggae", "nome": "Reggae"}
 ]
