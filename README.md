@@ -24,6 +24,17 @@ Na página: seção **2. VISUAL**, Modo "Anéis". No Python:
 O motor é o `aneis.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas-aneis/`.
 O som vai dentro do vídeo, porque o efeito se perde se a música for trocada pela do Instagram.
 
+## Modo setas (dança)
+Quatro direções sobem até os alvos no ritmo e um dançarino faz o passo de cada seta, para quem assiste copiar.
+Grave vira baixo ou esquerda, agudo vira cima ou direita, nota longa vira rastro para segurar, momento dourado vira pulo (duas setas juntas).
+Na página: seção **2. VISUAL**, Modo "Setas de dança". No Python:
+
+    python localworker/gerar.py musica.mp3 --modo setas --tema disco --trecho auto --semente 7
+
+O motor é o `setas.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas-setas/` (`TEMAS_SETAS.nome`).
+Valem as mesmas opções do modo botões: `--som picos|musica`, `--seguir`, `--dourados`, `--bpm`, capa.
+Um tema de setas só precisa das cores; o resto (cenário, palco, alvo, seta, rastro, faísca, dançarino, textos e final) é opcional. Modelos: `temas-setas/neon.js` e `temas-setas/disco.js`.
+
 ## Capa (thumbnail)
 Na página, depois de montar a prévia: seção **4. CAPA** e botão **GERAR CAPA**. No Python:
 
@@ -36,5 +47,5 @@ Para publicar um tema na página e na versão Python:
 
     python localworker/publicar_tema.py caminho/nome.js "Nome na lista (gênero)"
 
-Depois faça commit e push. A lista da página vem de `temas/lista.json`. Na página, um tema também pode ser carregado direto pelo formulário.
+Depois faça commit e push. A lista da página vem de `temas/lista.json` (anéis: `temas-aneis/lista.json`; setas: `temas-setas/lista.json`). Na página, um tema também pode ser carregado direto pelo formulário.
 Um tema é um programa JavaScript: carregue só os que você criou ou em que confia.

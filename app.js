@@ -24,7 +24,18 @@ async function criarMotor(tema, codigoTema, mapa, intro) {
   return { canvas, ...motorFeito };
 }
 
-const aneis = () => $('modo').value === 'aneis';
+const aneis = () => $('modo').value === 'aneis', setas = () => $('modo').value === 'setas', suave = () => $('modo').value !== 'botoes';
+
+// Modo setas (dança): mesmo setas.js e mesmos temas do gerador em Python.
+async function criarSetas(tema, codigoTema, mapa, opcoes) {
+  const motor = await texto('setas.js');
+  const canvas = document.createElement('canvas');
+  const n = JSON.stringify(tema);
+  return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_SETAS={};\n${codigoTema}\n${motor}\n
+    if(!TEMAS_SETAS[${n}])throw new Error('Esse arquivo não define o tema de setas '+${n});
+    const D=planejarSetas(mapa,opcoes), m=motorSetas(canvas,D,TEMAS_SETAS[${n}]);
+    return {canvas,D,desenhar:m.desenhar,capa:m.capa};`)(mapa, opcoes, canvas);
+}
 
 // Modo anéis: mesmo aneis.js e mesmos temas do gerador em Python.
 async function criarAneis(tema, codigoTema, mapa, opcoes) {
@@ -55,7 +66,7 @@ async function somAneis(p, dur) {
 
 function pintar(t) {
   projeto.desenhar(t);
-  const g = tela.getContext('2d'); g.imageSmoothingEnabled = aneis(); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+  const g = tela.getContext('2d'); g.imageSmoothingEnabled = suave(); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
 }
 
 async function decodificar(arquivo) {
@@ -97,14 +108,15 @@ function ocupar(sim) {
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
 }
 
-// temas publicados de cada modo (temas/lista.json e temas-aneis/lista.json)
-const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)' };
+// temas publicados de cada modo (temas/lista.json, temas-aneis/lista.json e temas-setas/lista.json)
+const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)', setas: 'Automático (neon)' };
+const LISTAS = { botoes: 'temas/lista.json', aneis: 'temas-aneis/lista.json', setas: 'temas-setas/lista.json' };
 function trocarModo() {
   parar(); projeto = null; ocupar(false); $('baixar').hidden = $('baixar-capa').hidden = true; $('arquivo-tema').value = '';
   const modo = $('modo').value;
-  for (const e of document.querySelectorAll('[data-modo]')) e.hidden = e.dataset.modo !== modo;
+  for (const e of document.querySelectorAll('[data-modo]')) e.hidden = !e.dataset.modo.split(' ').includes(modo);
   $('trecho').options[0].text = modo === 'aneis' ? 'Automático (35 a 50 s)' : 'Automático (60 a 90 s)';
-  texto(modo === 'aneis' ? 'temas-aneis/lista.json' : 'temas/lista.json')
+  texto(LISTAS[modo])
     .then(j => $('tema').replaceChildren(new Option(AUTOMATICO[modo], 'auto'), ...JSON.parse(j).map(t => new Option(t.nome, t.id))))
     .catch(e => console.error(e));
 }
@@ -125,9 +137,9 @@ $('capa').onclick = () => {
   try {
     try { localStorage.setItem('slogan', $('slogan').value); } catch {}
     projeto.capa({ musica: $('nome-musica').value, banda: $('nome-banda').value, slogan: $('slogan').value });
-    const g = tela.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+    const g = tela.getContext('2d'); g.imageSmoothingEnabled = suave(); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
     const grande = document.createElement('canvas'); grande.width = 1080; grande.height = 1920;
-    const x = grande.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(projeto.canvas, 0, 0, 1080, 1920);
+    const x = grande.getContext('2d'); x.imageSmoothingEnabled = suave(); x.drawImage(projeto.canvas, 0, 0, 1080, 1920);
     grande.toBlob(blob => {
       const a = $('baixar-capa'); if (a.href) URL.revokeObjectURL(a.href);
       a.href = URL.createObjectURL(blob); a.download = `${projeto.nome}-capa.png`; a.textContent = `Baixar ${a.download}`; a.hidden = false;
@@ -176,6 +188,19 @@ $('montar').onclick = async () => {
       projeto.som = await somAneis(projeto, dur);
       pintar(1);
       diz(`Pronto. ${mapa.bpm} BPM, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nA música abre em: ${motor.D.open.map(o => o.a.toFixed(1)).join(', ')} s do vídeo.\nEste modo leva o som dentro do MP4: não troque pela música do Instagram.`);
+      return ocupar(false);
+    }
+    if (setas()) {
+      let tema = $('tema').value === 'auto' ? 'neon' : $('tema').value, codigo;
+      if (meu) {
+        codigo = await meu.text(); tema = (codigo.match(/TEMAS_SETAS\.(\w+)\s*=/) || [])[1];
+        if (!tema) throw new Error('Esse arquivo não parece um tema de setas (faltou TEMAS_SETAS.nome = …).');
+      } else codigo = await texto(`temas-setas/${tema}.js`);
+      diz('Montando a coreografia…'); await new Promise(r => setTimeout(r, 30));
+      const motor = await criarSetas(tema, codigo, mapa, { semente: Number($('semente').value) || 7 });
+      projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
+      pintar(Math.min(motor.D.tempos[0] ?? 3, dur / 2));
+      diz(`Pronto. ${mapa.bpm} BPM, ${motor.D.setas.length} setas, ${motor.D.passos.length} passos, ${motor.D.dourados.length} pulos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${motor.D.dourados.map(v => v.toFixed(1)).join(', ')} s.`);
       return ocupar(false);
     }
     let tema = $('tema').value, codigo;
@@ -234,7 +259,7 @@ async function exportar(p, progresso) {
     const dados = new Uint8Array(c.byteLength); c.copyTo(dados); quadros.push({ dados, chave: c.type === 'key', ts: c.timestamp });
   } });
   ve.configure(cfgV);
-  const grande = new OffscreenCanvas(1080, 1920), g = grande.getContext('2d'); g.imageSmoothingEnabled = aneis();
+  const grande = new OffscreenCanvas(1080, 1920), g = grande.getContext('2d'); g.imageSmoothingEnabled = suave();
   const total = Math.floor(p.dur * FPS);
   for (let i = 0; i < total; i++) {
     if (erro) throw erro;

@@ -60,6 +60,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
     <select id="modo">
       <option value="botoes">Botões (estilo Guitar Hero)</option>
       <option value="aneis">Anéis (a bola presa abafa a música)</option>
+      <option value="setas">Setas de dança (quatro direções, copie os passos)</option>
     </select>
     <label for="tema">Tema</label>
     <select id="tema">
@@ -70,9 +71,9 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </select>
     <label for="arquivo-tema">Ou carregue um tema criado pelo Claude (NOME.js). Use só arquivos em que você confia.</label>
     <input type="file" id="arquivo-tema" accept=".js">
-    <div class="par" data-modo="aneis" hidden>
+    <div class="par" data-modo="aneis setas" hidden>
       <div><label for="semente">Semente (o mesmo número dá o mesmo vídeo)</label><input type="number" id="semente" min="1" value="7"></div>
-      <div><label for="abrir">Aberturas (s do vídeo)</label><input id="abrir" placeholder="automático"></div>
+      <div data-modo="aneis"><label for="abrir">Aberturas (s do vídeo)</label><input id="abrir" placeholder="automático"></div>
     </div>
     <div class="par" data-modo="botoes">
       <div><label for="t1">Abertura, linha 1 (inglês)</label><input id="t1" maxlength="14" placeholder="padrão do tema"></div>
@@ -81,8 +82,8 @@ a[hidden],[data-modo][hidden]{display:none!important}
   </fieldset>
   <fieldset>
     <legend>3. AJUSTES (opcional)</legend>
-    <div data-modo="botoes">
-    <label for="seguir">Botões seguem</label>
+    <div data-modo="botoes setas">
+    <label for="seguir">Botões e setas seguem</label>
     <select id="seguir">
       <option value="tudo">Todos os sons</option>
       <option value="bateria">Bateria</option>
@@ -90,17 +91,17 @@ a[hidden],[data-modo][hidden]{display:none!important}
       <option value="guitarra">Guitarra e melodia</option>
     </select>
     </div>
-    <div data-modo="botoes">
+    <div data-modo="botoes setas">
     <label for="som">Som do vídeo</label>
     <select id="som">
       <option value="picos">Só picos para alinhar no Instagram (sem música)</option>
       <option value="musica">Com a música</option>
     </select>
     </div>
-    <p data-modo="botoes" style="color:var(--suave);font-size:13px;margin-top:6px">Na prévia a música sempre toca, para você conferir. No modo de picos, o MP4 leva só os estalos.</p>
+    <p data-modo="botoes setas" style="color:var(--suave);font-size:13px;margin-top:6px">Na prévia a música sempre toca, para você conferir. No modo de picos, o MP4 leva só os estalos.</p>
     <div class="par">
       <div><label for="bpm">BPM, se a batida sair errada</label><input type="number" id="bpm" min="50" max="220" placeholder="automático"></div>
-      <div data-modo="botoes"><label for="dourados">Dourados (s, separados por vírgula)</label><input id="dourados" placeholder="automático"></div>
+      <div data-modo="botoes setas"><label for="dourados">Dourados (s, separados por vírgula)</label><input id="dourados" placeholder="automático"></div>
     </div>
   </fieldset>
   <fieldset>

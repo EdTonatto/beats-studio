@@ -15,10 +15,12 @@ if not re.fullmatch(r"[a-z][a-z0-9_]*", nome) or nome in ("auto", "comum"):
 codigo = origem.read_text(encoding="utf-8")
 if re.search(rf"TEMAS_ANEIS\.{nome}\s*=", codigo):     # tema do modo anéis: uma cópia só, usada pela página e pelo Python
     pastas = [raiz / "temas-aneis"]
+elif re.search(rf"TEMAS_SETAS\.{nome}\s*=", codigo):   # tema do modo setas (dança): também uma cópia só
+    pastas = [raiz / "temas-setas"]
 elif re.search(rf"TEMAS\.{nome}\s*=", codigo):
     pastas = [raiz / "temas", raiz / "localworker" / "temas"]
 else:
-    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=... ou TEMAS_ANEIS.{nome}=...")
+    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=..., TEMAS_ANEIS.{nome}=... ou TEMAS_SETAS.{nome}=...")
 for destino in (p / origem.name for p in pastas):
     if origem != destino:
         shutil.copyfile(origem, destino)

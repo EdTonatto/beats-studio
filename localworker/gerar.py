@@ -99,8 +99,8 @@ def main():
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
     a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
-    a.add_argument("--modo", choices=["botoes", "aneis"], default="botoes", help="botoes (dois botões) ou aneis (bola presa em anéis)")
-    a.add_argument("--semente", type=int, default=7, help="modo aneis: o mesmo número dá o mesmo vídeo")
+    a.add_argument("--modo", choices=["botoes", "aneis", "setas"], default="botoes", help="botoes (dois botões), aneis (bola presa em anéis) ou setas (dança, quatro direções)")
+    a.add_argument("--semente", type=int, default=7, help="modos aneis e setas: o mesmo número dá o mesmo vídeo")
     a.add_argument("--abrir", help="modo aneis: segundos (dentro do trecho) em que a música abre, ex.: 16,32")
     a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
@@ -115,6 +115,9 @@ def main():
     if o.modo == "aneis":
         import aneis
         return aneis.gerar(o)
+    if o.modo == "setas" and not o.info:
+        import setas
+        return setas.gerar(o)
     y = carregar(o.musica, o.inicio, o.duracao)
     mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir)
     if o.info: return info(o, y, mapa)
