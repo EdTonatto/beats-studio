@@ -48,6 +48,8 @@ Na página: Modo "4 faixas". No Python:
 
 O motor é o `faixas.js` e cada visual é um arquivo em `temas-faixas/`. Como é 3D, precisa de placa de vídeo para renderizar rápido.
 
+Para separar graves e agudos, use `--seguir batida` (na página: "Bumbo e caixa"): o dedão esquerdo toca só o bumbo e o direito só a caixa, na grade da música.
+
 ## Capa (thumbnail)
 Na página, depois de montar a prévia: seção **4. CAPA** e botão **GERAR CAPA**. No Python:
 

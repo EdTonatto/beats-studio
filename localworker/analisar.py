@@ -354,6 +354,38 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
     contagem = {nome: sum(1 for a in escolhidos if a["k"] == k) for k, nome in enumerate(("bumbo", "caixa", "baixo", "voz e melodia")) if k in trilhas}
     return notas, sorted(o for o in escolhidos_ouro if 1.5 <= o <= dur - .6), contagem
 
+def notas_batida(y, S, f, batidas, ouros, batida, dur):
+    """--seguir batida: cada botão é um bumbo (grave, esquerda) ou uma caixa/palma (agudo, direita), na grade de
+    semicolcheias. Nada é inventado: sem bumbo nem caixa, não há botão."""
+    bumbos = achar_bumbos(y, S, f, batidas); caixas = achar_caixas(y, S, f, bumbos)
+    bt = np.array(batidas)
+    grade = np.concatenate([a + (b - a) * np.arange(4) / 4 for a, b in zip(bt[:-1], bt[1:])])
+    perto = lambda t: int(np.argmin(np.abs(grade - t)))
+    dif = [t - grade[perto(t)] for t, _ in bumbos]
+    desvio = float(np.median([d for d in dif if abs(d) < .06] or [0.0]))   # o quanto o golpe vem antes ou depois da grade
+    casas = {}   # (posição na grade, lado) -> força
+    for lado, L in enumerate((bumbos, caixas)):
+        for t, v in L:
+            k = perto(t - desvio)
+            if abs(t - desvio - grade[k]) < .04: casas[(k, lado)] = max(v, casas.get((k, lado), 0))
+    ev = [(float(grade[k] + desvio), k, lado, v) for (k, lado), v in sorted(casas.items())]
+    ev = [e for e in ev if 1.5 <= e[0] <= dur - .6]
+    if len(ev) < max(4, dur * .15):
+        raise SystemExit("Achei poucos bumbos e caixas neste trecho: use outra opção em --seguir.")
+    certos = []
+    for o in ouros:   # o dourado cai no golpe mais próximo
+        cand = [e[0] for e in ev if abs(e[0] - o) < .6 * batida]
+        t = min(cand, key=lambda t: abs(t - o)) if cand else float(o)
+        if 1.5 <= t <= dur - .6 and all(abs(t - c) > 1 for c in certos): certos.append(t)
+    notas = [dict(t=round(t, 3), p=p, d=0, dupla=True) for t in certos for p in (0, 1)]
+    for t, k, lado, v in ev:
+        if any(abs(t - c) < .2 for c in certos): continue
+        meio, parte = (k // 4 // 2) % 2, k % 4   # qual das duas faixas do lado: muda a cada 2 batidas
+        via = meio if lado == 0 else 2 + (0 if parte == 3 else 1 if parte == 2 else meio)
+        notas.append(dict(t=round(t, 3), p=lado, d=0, dupla=False, g=float(1 - lado), f=round(float(v), 3), q=via))
+    notas.sort(key=lambda n: (n["t"], n["p"]))
+    return notas, sorted(certos)
+
 def envelope_instrumento(S, f, fps, instrumento):
     """Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som."""
     nb = int(6000 * N / SR)
@@ -476,6 +508,9 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     if faixas is not None:   # --separar: os botões vêm das faixas separadas
         notas, ouros, contagem = notas_separadas(faixas, batidas_finas(beats, fps), ouros, batida, bpm, dur, seguir, vias, dificuldade, dedoes=livres)
         return fechar(notas, ouros, faixas=contagem)
+
+    if seguir == "batida":
+        return fechar(*notas_batida(y, S, f, batidas_finas(beats, fps), ouros, batida, dur))
 
     # ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
     def achar(env):

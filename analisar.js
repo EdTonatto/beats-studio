@@ -278,6 +278,47 @@ function acharMarcantes(L, q, fps) {
 }
 
 // Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som.
+// na mixagem: caixas e palmas, pelo golpe no médio
+function acharCaixas(y, L, q, fps, bumbos) {
+  const bandas = [[180, 300], [300, 800], [800, 2500]].map(([a, b]) => binsDe(a, b, N / 2 + 1));
+  const B = L.map(l => bandas.map(ks => { let s = 0; for (const k of ks) { const m = Math.expm1(l[k]) / 10; s += m * m; } return Math.sqrt(s); }));
+  const sobe = new Float64Array(q);
+  for (let i = 2; i < q; i++) for (let b = 0; b < 3; b++) sobe[i] += Math.max(0, B[i][b] - B[i - 2][b]);
+  const p99 = pct(sobe, 99) + 1e-9, cand = [];
+  for (let i = 4; i < q - 8; i++) if (sobe[i] > .1 * p99 && sobe[i] === maxDe(sobe, i - 6, i + 7)) cand.push(i);
+  if (!cand.length) return [];
+  const amp = cand.map(i => { let s = 0; for (let b = 0; b < 3; b++) s += Math.max(0, Math.max(B[i][b], B[i + 1][b], B[i + 2][b], B[i + 3][b]) - Math.min(B[i - 3][b], B[i - 2][b])); return s; });
+  const t = cand.map(i => tempoFino(y, i)), com = t.map(x => bumbos.some(b => Math.abs(b.t - x) < .05));
+  const fortes = [...amp].sort((a, c) => a - c).slice(-Math.max(4, Math.floor(cand.length / 5))), ref = pct(fortes, 50);
+  const juntos = amp.filter((_, k) => com[k]), vaza = juntos.length ? pct(juntos, 20) : 0;   // quanto o próprio bumbo aparece no médio
+  return t.map((x, k) => ({ t: x, v: Math.min(1, amp[k] / ref), ok: amp[k] > .45 * ref && (!com[k] || amp[k] > vaza + .3 * ref) })).filter(c => c.ok);
+}
+
+// seguir "batida": cada botão é um bumbo (grave, esquerda) ou uma caixa (agudo, direita), na grade de semicolcheias
+function notasBatida(y, L, q, fps, batidas, ouros, batida, dur) {
+  const bumbos = acharBumbos(y, L, q, fps, batidas), caixas = acharCaixas(y, L, q, fps, bumbos);
+  const grade = []; for (let n = 0; n < batidas.length - 1; n++) for (let j = 0; j < 4; j++) grade.push(batidas[n] + (batidas[n + 1] - batidas[n]) * j / 4);
+  const perto = t => { let m = 0; for (let j = 1; j < grade.length; j++) if (Math.abs(grade[j] - t) < Math.abs(grade[m] - t)) m = j; return m; };
+  const dif = bumbos.map(b => b.t - grade[perto(b.t)]).filter(d => Math.abs(d) < .06), desvio = dif.length ? pct(dif, 50) : 0;
+  const casas = new Map();
+  [bumbos, caixas].forEach((lista, lado) => { for (const { t, v } of lista) { const k = perto(t - desvio); if (Math.abs(t - desvio - grade[k]) < .04) casas.set(k * 2 + lado, Math.max(v, casas.get(k * 2 + lado) || 0)); } });
+  const ev = [...casas.keys()].sort((a, c) => a - c).map(ch => ({ t: grade[ch >> 1] + desvio, k: ch >> 1, lado: ch & 1, v: casas.get(ch) })).filter(e => e.t >= 1.5 && e.t <= dur - .6);
+  if (ev.length < Math.max(4, dur * .15)) throw new Error('Achei poucos bumbos e caixas neste trecho: escolha outra opção em "Botões e setas seguem".');
+  const certos = [];
+  for (const o of ouros) {   // o dourado cai no golpe mais próximo
+    let m = null; for (const e of ev) if (Math.abs(e.t - o) < .6 * batida && (m === null || Math.abs(e.t - o) < Math.abs(m - o))) m = e.t;
+    const t = m === null ? o : m; if (t >= 1.5 && t <= dur - .6 && certos.every(c => Math.abs(t - c) > 1)) certos.push(t);
+  }
+  const notas = []; for (const t of certos) for (const p of [0, 1]) notas.push({ t: r3(t), p, d: 0, dupla: true });
+  for (const e of ev) {
+    if (certos.some(c => Math.abs(e.t - c) < .2)) continue;
+    const meio = Math.floor(e.k / 8) % 2, parte = e.k % 4;   // qual das duas faixas do lado: muda a cada 2 batidas
+    notas.push({ t: r3(e.t), p: e.lado, d: 0, dupla: false, g: 1 - e.lado, f: r3(e.v), q: e.lado === 0 ? meio : 2 + (parte === 3 ? 0 : parte === 2 ? 1 : meio) });
+  }
+  notas.sort((a, c) => a.t - c.t || a.p - c.p);
+  return { notas, ouros: certos.sort((a, c) => a - c) };
+}
+
 function envelopeInstrumento(L, q, fps, instrumento) {
   const nb = Math.floor(6000 * N / SR), [lo, hi] = FAIXAS[instrumento], bins = [];
   for (let k = 0; k < nb; k++) { const f = k * SR / N; if (f >= lo && f < hi) bins.push(k); }
@@ -384,6 +425,12 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   const batida = 60 / bpm, fortes = cand.filter(c => c.forte);
   let ouros = momentosDourados(L, rms, beats, fortes.map(c => c.s), fortes.map(c => c.g), fps, dur);
   if (dourados && dourados.length) ouros = dourados;   // escolhidos à mão
+
+  if (seguir === 'batida') {
+    const r = notasBatida(y, L, q, fps, batidasFinas(beats, fps), ouros, batida, dur), passoE = Math.floor(fps / 10);
+    return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
+      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)) };
+  }
 
   // ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
   const achar = env => {
