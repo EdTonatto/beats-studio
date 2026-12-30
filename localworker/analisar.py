@@ -505,6 +505,10 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
                     passo_energia=float(passo/fps), notas=notas,
                     dourados=[round(float(o), 3) for o in ouros],
                     tons=[tom_de(y, o) for o in ouros], **mais)
+    if faixas is not None and seguir in ("guitarra", "otimizado"):
+        from melodia import notas_melodia
+        notas, ouros, contagem = notas_melodia(y, faixas, batidas_finas(beats, fps), ouros, batida, dur, seguir, dificuldade, livres)
+        return fechar(notas, ouros, faixas=contagem)
     if faixas is not None:   # --separar: os botões vêm das faixas separadas
         notas, ouros, contagem = notas_separadas(faixas, batidas_finas(beats, fps), ouros, batida, bpm, dur, seguir, vias, dificuldade, dedoes=livres)
         return fechar(notas, ouros, faixas=contagem)

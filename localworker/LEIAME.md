@@ -46,9 +46,14 @@ Sem `--separar` tudo funciona como antes. Com ele, o Demucs separa bateria, baix
     python gerar.py musica.mp3 --modo faixas --separar   # 4 faixas (dois dedões): bumbo e baixo no esquerdo, caixa e melodia no direito
     python gerar.py musica.mp3 --modo setas --separar    # setas: bumbo (baixo), caixa (cima), baixo (esquerda), voz e melodia (direita)
     python gerar.py musica.mp3 --separar --seguir bumbo  # só o bumbo, tirado da faixa de bateria
+    python gerar.py musica.mp3 --separar --seguir guitarra   # só a guitarra: riffs e solos (botoes ou faixas)
+    python gerar.py musica.mp3 --seguir otimizado            # a IA escolhe o que destacar (já separa sozinho)
 
 - Precisa de Python 3.10 ou mais novo. A instalação é grande (traz o PyTorch) e o modelo é baixado no primeiro uso.
 - Sem placa de vídeo a separação demora mais. As faixas ficam guardadas em `saida/`, e repetir o mesmo trecho não separa de novo.
 - No modo 4 faixas cada instrumento tem a sua faixa, e baixo e voz que continuam soando viram nota de segurar.
+- **Otimizado** (botoes ou faixas): a mão esquerda segue os graves (bumbo e baixo) e a direita segue quem se destaca a cada 2 compassos (guitarra, voz ou teclado), ou a caixa quando ninguém se destaca. O gerador mostra a escolha de cada parte.
+- `otimizado` e `guitarra` usam outro modelo, o `htdemucs_6s` (baixado no primeiro uso). O Demucs o chama de experimental: a guitarra sai razoável, o piano mal.
+- Nota que continua soando vira nota de segurar.
 - Não vale para o modo anéis. A página ainda não separa faixas.
 

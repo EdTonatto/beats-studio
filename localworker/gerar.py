@@ -87,8 +87,8 @@ def main():
     a.add_argument("musica"); a.add_argument("--tema", default="auto"); a.add_argument("--titulo")
     a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
     a.add_argument("--dourados", help="segundos dos momentos dourados, se quiser escolher à mão")
-    a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes", "batida"], default="tudo",
-                   help="qual instrumento os botões acompanham; batida = bumbo (esquerda) e caixa (direita), sem toque inventado")
+    a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes", "batida", "otimizado"], default="tudo",
+                   help="qual instrumento os botões acompanham; batida = bumbo (esquerda) e caixa (direita), sem toque inventado; otimizado = separa com IA e escolhe sozinho o que destacar a cada parte")
     a.add_argument("--separar", action="store_true",
                    help="separa a música em faixas com o Demucs (IA local) antes de marcar os botões; botoes: bumbo e caixa; setas e faixas: bumbo, caixa, baixo e voz/melodia")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
@@ -109,8 +109,10 @@ def main():
     a.add_argument("--abrir", help="modo aneis: segundos (dentro do trecho) em que a música abre, ex.: 16,32")
     a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
+    if o.seguir == "otimizado": o.separar = True   # este modo depende das faixas separadas
     if o.separar and o.modo == "aneis": raise SystemExit("--separar vale só para os modos botoes, setas e faixas.")
-    if o.separar and o.seguir not in ("tudo", "bumbo"): raise SystemExit("Com --separar, --seguir aceita só tudo (padrão) ou bumbo.")
+    if o.separar and o.seguir not in ("tudo", "bumbo", "guitarra", "otimizado"): raise SystemExit("Com --separar, --seguir aceita tudo (padrão), bumbo, guitarra ou otimizado.")
+    if o.separar and o.seguir in ("guitarra", "otimizado") and o.modo == "setas": raise SystemExit("--seguir guitarra (com --separar) e otimizado valem só para os modos botoes e faixas.")
     sugestao = None
     if o.info or o.trecho == "auto":
         inteira = carregar(o.musica)
@@ -131,8 +133,8 @@ def main():
     y = carregar(o.musica, o.inicio, o.duracao)
     faixas = None
     if o.separar:
-        from separar import separar
-        faixas = separar(o.musica, o.inicio, o.duracao, o.saida)
+        from separar import separar, modelo_para
+        faixas = separar(o.musica, o.inicio, o.duracao, o.saida, nome=modelo_para(o.seguir))
     mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas,
                     vias=4 if o.modo in ("setas", "faixas") else 2, livres=o.modo == "faixas")
     if faixas is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)

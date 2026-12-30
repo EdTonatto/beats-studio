@@ -6,8 +6,11 @@ então gerar de novo o mesmo trecho não separa outra vez."""
 import hashlib, os, subprocess, numpy as np
 from analisar import SR
 
-MODELO, TAXA = "htdemucs", 44100
-FAIXAS = ("drums", "bass", "other", "vocals")
+MODELO, TAXA = "htdemucs", 44100                  # bateria, baixo, voz e o resto
+COM_GUITARRA = "htdemucs_6s"                      # separa também guitarra e piano (experimental)
+
+def modelo_para(seguir):
+    return COM_GUITARRA if seguir in ("guitarra", "otimizado") else MODELO
 
 def ler_estereo(caminho, inicio, duracao):
     """O mesmo trecho que o analisar.carregar lê, mas em 44,1 kHz estéreo, que é o que o modelo espera."""
@@ -22,13 +25,13 @@ def reamostrar(y, n):
     r = np.frombuffer(subprocess.run(cmd, input=y.astype(np.float32).tobytes(), stdout=subprocess.PIPE, check=True).stdout, dtype=np.float32)
     return np.pad(r[:n], (0, max(0, n - len(r))))
 
-def carregar_modelo():
+def carregar_modelo(nome=MODELO):
     try:
         from demucs.pretrained import get_model
     except ImportError:
         raise SystemExit('Para --separar, instale antes o Demucs:  pip install "demucs>=4.1"')
     try:
-        return get_model(MODELO)
+        return get_model(nome)
     except Exception as e:
         raise SystemExit(f"Não consegui baixar o modelo do Demucs (precisa de internet no primeiro uso).\nDetalhe: {e}")
 
@@ -45,20 +48,20 @@ def rodar(modelo, mix):
     out = out * desvio + media
     return {nome: out[i].mean(0).cpu().numpy() for i, nome in enumerate(modelo.sources)}
 
-def separar(caminho, inicio=0, duracao=None, saida="saida", modelo=None):
+def separar(caminho, inicio=0, duracao=None, saida="saida", modelo=None, nome=MODELO):
     """Faixas do trecho, mono, na taxa da análise e alinhadas com analisar.carregar(caminho, inicio, duracao)."""
     from analisar import carregar
     n = len(carregar(caminho, inicio, duracao))
     st = os.stat(caminho)
-    chave = hashlib.sha1(f"{os.path.abspath(caminho)}|{st.st_size}|{st.st_mtime_ns}|{inicio}|{duracao}|{MODELO}".encode()).hexdigest()[:16]
+    chave = hashlib.sha1(f"{os.path.abspath(caminho)}|{st.st_size}|{st.st_mtime_ns}|{inicio}|{duracao}|{nome}".encode()).hexdigest()[:16]
     guardado = os.path.join(saida, f"faixas_{chave}.npz")
     if modelo is None and os.path.exists(guardado):
         with np.load(guardado) as z:
-            return {k: z[k] for k in FAIXAS}
+            return {k: z[k] for k in z.files}
     print("separando as faixas com o Demucs (sem placa de vídeo, pode demorar alguns minutos)...", flush=True)
     proprio = modelo is None
-    faixas = rodar(carregar_modelo() if proprio else modelo, ler_estereo(caminho, inicio, duracao))
-    faixas = {k: reamostrar(faixas[k], n) for k in FAIXAS}
+    faixas = rodar(carregar_modelo(nome) if proprio else modelo, ler_estereo(caminho, inicio, duracao))
+    faixas = {k: reamostrar(v, n) for k, v in faixas.items()}
     if proprio:
         os.makedirs(saida, exist_ok=True); np.savez(guardado, **faixas)
     return faixas
