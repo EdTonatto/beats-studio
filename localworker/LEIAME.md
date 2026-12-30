@@ -36,3 +36,17 @@ Arquivos:
 ## Presets 3D de setas por década e gênero
 
 `anos70`, `rock80`, `rock90`, `dance90`, `pop2000`, `punk2000`, `edm` (o dos anos 80 pop é o `beco`), `rock60`, `rap90`, `trap`, `funk`, `reggaeton`, `kpop`, `sertanejo`, `samba` e `reggae`. A base comum fica em `presets3d.js`, na raiz; cada tema em `temas-setas/` só define cores, cenário, personagem e mascotes.
+
+## Separar as faixas (opcional, com IA no seu computador)
+
+Sem `--separar` tudo funciona como antes. Com ele, o Demucs separa bateria, baixo, voz e o resto antes de marcar os botões.
+
+    pip install "demucs>=4.1"
+    python gerar.py musica.mp3 --separar                 # botões: bumbo à esquerda, caixa à direita
+    python gerar.py musica.mp3 --modo setas --separar    # setas: bumbo (baixo), caixa (cima), baixo (esquerda), voz e melodia (direita)
+    python gerar.py musica.mp3 --separar --seguir bumbo  # só o bumbo, tirado da faixa de bateria
+
+- Precisa de Python 3.10 ou mais novo. A instalação é grande (traz o PyTorch) e o modelo é baixado no primeiro uso.
+- Sem placa de vídeo a separação demora mais. As faixas ficam guardadas em `saida/`, e repetir o mesmo trecho não separa de novo.
+- Não vale para o modo anéis. A página ainda não separa faixas.
+

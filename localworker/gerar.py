@@ -89,6 +89,8 @@ def main():
     a.add_argument("--dourados", help="segundos dos momentos dourados, se quiser escolher à mão")
     a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes"], default="tudo",
                    help="qual instrumento os botões acompanham")
+    a.add_argument("--separar", action="store_true",
+                   help="separa a música em faixas com o Demucs (IA local) antes de marcar os botões; botoes: bumbo e caixa; setas: bumbo, caixa, baixo e voz/melodia")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
     a.add_argument("--dificuldade", choices=["normal", "medio", "dificil"], default="normal",
                    help="modo botoes: até 2,5 (normal), 4 (medio) ou 6 (dificil) botões por segundo")
@@ -107,6 +109,8 @@ def main():
     a.add_argument("--abrir", help="modo aneis: segundos (dentro do trecho) em que a música abre, ex.: 16,32")
     a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
+    if o.separar and o.modo == "aneis": raise SystemExit("--separar vale só para os modos botoes e setas.")
+    if o.separar and o.seguir not in ("tudo", "bumbo"): raise SystemExit("Com --separar, --seguir aceita só tudo (padrão) ou bumbo.")
     sugestao = None
     if o.info or o.trecho == "auto":
         inteira = carregar(o.musica)
@@ -122,7 +126,12 @@ def main():
         import setas
         return setas.gerar(o)
     y = carregar(o.musica, o.inicio, o.duracao)
-    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade)
+    faixas = None
+    if o.separar:
+        from separar import separar
+        faixas = separar(o.musica, o.inicio, o.duracao, o.saida)
+    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas)
+    if faixas is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     if o.info: return info(o, y, mapa)
     tema = escolher_tema(y, mapa) if o.tema == "auto" else o.tema
     if tema not in temas(): raise SystemExit(f"Tema '{tema}' não existe. Temas: {', '.join(temas())}")

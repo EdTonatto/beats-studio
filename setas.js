@@ -26,6 +26,11 @@ function planejarSetas(mapa, { semente = 7 } = {}) {
       for (const c of sorte() < .7 ? [0, 3] : [1, 2]) { setas.push({ t: n.t, c, d: 0, ouro: true }); livre[c] = n.t + .2; }
       ult = -1; rep = 0; tUlt = n.t; continue;
     }
+    if (n.q !== undefined) {   // faixas separadas: cada instrumento tem a sua seta
+      if (n.t < livre[n.q]) continue;
+      setas.push({ t: n.t, c: n.q, d: n.d || 0, ouro: false, faixa: true }); livre[n.q] = n.t + (n.d || 0) + .12; ult = -1; rep = 0; tUlt = n.t;
+      continue;
+    }
     const opc = n.p === 0 ? [1, 0] : [2, 3], troca = c => c === opc[0] ? opc[1] : opc[0];
     let c = sorte() < .6 ? opc[0] : opc[1];
     if (c === ult && (rep >= 1 || n.t - tUlt < .3)) c = troca(c);
@@ -43,7 +48,7 @@ function planejarSetas(mapa, { semente = 7 } = {}) {
   const passos = [];
   for (const s of setas) {
     const p = passos[passos.length - 1];
-    if (p && Math.abs(p.t - s.t) < .01) { p.pose = 4; p.ouro = p.ouro || s.ouro; continue; }
+    if (p && Math.abs(p.t - s.t) < .01) { if (!s.faixa) p.pose = 4; p.ouro = p.ouro || s.ouro; continue; }   // duas faixas juntas não são pulo
     passos.push({ t: s.t, pose: s.c, d: s.d, ouro: s.ouro });
   }
   const fim = setas.length ? Math.max(...setas.map(s => s.t + s.d)) : dur;

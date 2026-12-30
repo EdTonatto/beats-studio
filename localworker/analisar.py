@@ -231,6 +231,88 @@ def achar_marcantes(S, f, fps):
     nota /= np.percentile(nota, 95) + 1e-9
     return [(i, float(v)) for i, v in zip(cand, nota) if v > .3]
 
+def espectro_de(y):
+    q = 1 + len(y) // HOP; pad = np.pad(y, (N // 2, N)); win = np.hanning(N)
+    return np.array([np.abs(np.fft.rfft(pad[i*HOP:i*HOP+N] * win)) for i in range(q)])
+
+def soando(y, q):
+    """Quadros em que a faixa separada está tocando de verdade (e não só com o vazamento das outras)."""
+    pad = np.pad(y, (N // 2, N)); rms = np.array([np.sqrt(np.mean(pad[i*HOP:i*HOP+N] ** 2)) for i in range(q)])
+    perto = np.array([rms[i:i+8].max() for i in range(q)])
+    return perto > max(.08 * np.percentile(rms, 98), 1e-3)
+
+def achar_caixas(y, S, f, bumbos):
+    """Na faixa só de bateria: caixas e palmas, pelo golpe no médio (o prato quase não tem médio)."""
+    q, fps = len(S), SR / HOP
+    B = np.stack([np.sqrt((S[:, (f >= a) & (f < b)] ** 2).sum(1)) for a, b in ((180, 300), (300, 800), (800, 2500))], 1)
+    sobe = np.zeros(q); sobe[2:] = np.maximum(0, B[2:] - B[:-2]).sum(1)
+    p99 = np.percentile(sobe, 99) + 1e-9
+    cand = [i for i in range(4, q - 8) if sobe[i] > .1 * p99 and sobe[i] == sobe[max(0, i-6):i+7].max()]
+    if not cand: return []
+    amp = np.array([np.maximum(0, B[i:i+4].max(0) - np.minimum(B[i-3], B[i-2])).sum() for i in cand])
+    t = np.array([tempo_fino(y, i) for i in cand])
+    tb = np.array([x for x, _ in bumbos] or [-99.0])
+    com_bumbo = np.array([np.abs(tb - x).min() < .05 for x in t])
+    ref = np.median(np.sort(amp)[-max(4, len(cand) // 5):])
+    vaza = np.percentile(amp[com_bumbo], 20) if com_bumbo.any() else 0   # quanto o próprio bumbo aparece no médio
+    ok = (amp > .45 * ref) & (~com_bumbo | (amp > vaza + .3 * ref))
+    return [(float(x), float(min(1.0, a / ref))) for x, a, o in zip(t, amp, ok) if o]
+
+# faixas do modo separado: 0 bumbo, 1 caixa, 2 baixo, 3 voz e melodia
+SETA_DA_FAIXA = (1, 2, 0, 3)                      # nas setas: baixo, cima, esquerda, direita
+
+def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, dificuldade):
+    """Botões a partir das faixas separadas. vias=2 (botões): bumbo à esquerda, caixa à direita.
+    vias=4 (setas): bumbo, caixa, baixo e voz/melodia, cada um na sua seta."""
+    fps, f = SR / HOP, np.fft.rfftfreq(N, 1 / SR)
+    bateria = faixas["drums"].astype(np.float32)
+    S = espectro_de(bateria); vivo = soando(bateria, len(S))
+    quadro = lambda t: max(0, min(len(S) - 1, int(round(t * fps))))
+    bumbos = [(t, v) for t, v in achar_bumbos(bateria, S, f, batidas) if vivo[quadro(t)]]
+    trilhas = {0: bumbos}
+    if seguir != "bumbo":
+        trilhas[1] = [(t, v) for t, v in achar_caixas(bateria, S, f, bumbos) if vivo[quadro(t)]]
+        if vias == 4:
+            for k, y in ((2, faixas["bass"]), (3, faixas["vocals"] + faixas["other"])):
+                y = y.astype(np.float32); Sx = espectro_de(y); ok = soando(y, len(Sx))
+                trilhas[k] = [(max(0.0, tempo_fino(y, i)), min(1.0, v)) for i, v in achar_marcantes(Sx, f, fps) if ok[i]]
+    ataques = [dict(t=t, v=v, k=k) for k, l in trilhas.items() for t, v in l]
+    if len(ataques) < max(4, dur * .15):
+        raise SystemExit("Achei poucos toques nas faixas separadas deste trecho: gere sem --separar.")
+    for a in ataques:                             # golpes juntos viram um toque duplo no mesmo instante
+        if a["k"]:
+            junto = [b["t"] for b in ataques if b["k"] < a["k"] and abs(b["t"] - a["t"]) < .035]
+            if junto: a["t"] = junto[0]
+
+    escolhidos_ouro = []                          # o dourado cai no bumbo ou na caixa mais próximos
+    for o in ouros:
+        perto = [a["t"] for a in ataques if a["k"] < 2 and abs(a["t"] - o) < .6 * batida]
+        escolhidos_ouro.append(min(perto, key=lambda t: abs(t - o)) if perto else float(o))
+
+    nivel = NIVEIS[dificuldade]
+    folga = nivel["colados"](batida)              # respiro entre toques da mesma faixa
+    teto = dict(normal=3.5, medio=4.5, dificil=6)[dificuldade]
+    respiro = max(folga * 1.5, batida * .45, .22)
+    peso = (1.3, 1.2, 1.0, .9)                    # quando não cabe tudo: bateria primeiro
+    escolhidos = []
+    for a in sorted(ataques, key=lambda a: (-peso[a["k"]] * a["v"], a["t"], a["k"])):
+        t = a["t"]
+        if len(escolhidos) >= int(dur * teto): break
+        if t < 1.5 or t > dur - .6 or any(abs(t - o) < respiro for o in escolhidos_ouro): continue
+        juntos = [b for b in escolhidos if abs(b["t"] - t) < .001]
+        if len(juntos) >= 2 or any(b["k"] == a["k"] and abs(b["t"] - t) < folga for b in escolhidos): continue
+        if any(.001 <= abs(b["t"] - t) < .11 for b in escolhidos): continue   # nem quase junto
+        escolhidos.append(a)
+
+    notas = [dict(t=round(float(o), 3), p=p, d=0, dupla=True) for o in escolhidos_ouro if 1.5 <= o <= dur - .6 for p in (0, 1)]
+    for a in escolhidos:
+        nota = dict(t=round(float(a["t"]), 3), p=a["k"] % 2, d=0, dupla=False)
+        if vias == 4: nota["q"] = SETA_DA_FAIXA[a["k"]]
+        notas.append(nota)
+    notas.sort(key=lambda n: (n["t"], n["p"]))
+    contagem = {nome: sum(1 for a in escolhidos if a["k"] == k) for k, nome in enumerate(("bumbo", "caixa", "baixo", "voz e melodia")) if k in trilhas}
+    return notas, sorted(o for o in escolhidos_ouro if 1.5 <= o <= dur - .6), contagem
+
 def envelope_instrumento(S, f, fps, instrumento):
     """Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som."""
     nb = int(6000 * N / SR)
@@ -261,7 +343,7 @@ NIVEIS = dict(
     medio=dict(limiar=.1, viz=2, colados=lambda batida: min(max(.14, batida * .25), .2), por_segundo=4, lado=.13),
     dificil=dict(limiar=.06, viz=2, colados=lambda batida: min(max(.1, batida * .18), .13), por_segundo=6, lado=.11))
 
-def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal"):
+def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal", faixas=None, vias=2):
     nivel = NIVEIS[dificuldade]
     fps = SR / HOP
     pad = np.pad(y, (N // 2, N))
@@ -341,6 +423,18 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     ouros = momentos_dourados(L, f, rms, beats, [c["s"] for c in cand if c["forte"]],
                               [c["g"] for c in cand if c["forte"]], fps, dur)
     if dourados: ouros = [float(v) for v in dourados]   # escolhidos à mão
+
+    def fechar(notas, ouros, **mais):
+        passo = int(fps / 10)
+        return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),
+                    batidas=batidas_finas(beats, fps),
+                    energia=[round(float(v), 3) for v in energia[::passo]],
+                    passo_energia=float(passo/fps), notas=notas,
+                    dourados=[round(float(o), 3) for o in ouros],
+                    tons=[tom_de(y, o) for o in ouros], **mais)
+    if faixas is not None:   # --separar: os botões vêm das faixas separadas
+        notas, ouros, contagem = notas_separadas(faixas, batidas_finas(beats, fps), ouros, batida, bpm, dur, seguir, vias, dificuldade)
+        return fechar(notas, ouros, faixas=contagem)
 
     # ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
     def achar(env):
@@ -491,13 +585,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         notas.append(dict(t=round(float(t), 3), p=lado, d=hold, dupla=False))
         livre[lado] = t + hold + nivel["lado"]
 
-    passo = int(fps / 10)
-    return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),
-                batidas=batidas_finas(beats, fps),
-                energia=[round(float(v), 3) for v in energia[::passo]],
-                passo_energia=float(passo/fps), notas=notas,
-                dourados=[round(float(o), 3) for o in ouros],
-                tons=[tom_de(y, o) for o in ouros])
+    return fechar(notas, ouros)
 
 def escolher_tema(y, mapa):
     S = np.abs(np.fft.rfft(y[:SR*120]))
