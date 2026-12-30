@@ -1,5 +1,6 @@
 [
   {"id": "neon", "nome": "Neon (fliperama, qualquer música)"},
   {"id": "disco", "nome": "Disco (pop, dance)"},
-  {"id": "blefe", "nome": "Blefe (pop, cassino)"}
+  {"id": "blefe", "nome": "Blefe (pop, cassino)"},
+  {"id": "beco", "nome": "Beco (pop/rock anos 80)"}
 ]
