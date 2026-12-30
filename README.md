@@ -116,6 +116,10 @@ Campo "Botões e setas seguem" na página, `--seguir` no Python: `tudo`, `bateri
 
 A separação é feita por processamento de sinal, sem IA, e pode errar em músicas com o baixo muito forte: confira de ouvido.
 
+## Marca d'água
+
+Todo vídeo leva `@tntt.beats` logo abaixo da barra de progresso, em qualquer tema e modo (`desenharMarca`, em `popup.js`). O tema não precisa fazer nada. A capa não leva a marca.
+
 ## Popup "curtir e seguir"
 
 Aparece uma vez (3 s), logo depois do primeiro dourado a partir de 45% do vídeo. Na página, campo "Popup"; no Python, `--popup follow|subscribe|nao` (padrão `follow`).

@@ -69,3 +69,7 @@ Cuidados: a pista fica mais escura e calma que os botões; cores claras estouram
 ## Conferência
 
 Fotos em seis momentos: começo, antes do 1º dourado, logo depois dele, depois do 2º, depois do 3º e um portal passando. Em todas: as laterais estão cheias? os botões continuam fáceis de ler? as cores mudaram de um ato para outro?
+
+## Marca d'água (todos os modos)
+
+O motor escreve `@tntt.beats` logo abaixo da barra de progresso. O tema não desenha a marca nem cobre esse espaço com texto próprio.
