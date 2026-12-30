@@ -90,6 +90,8 @@ def main():
     a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra"], default="tudo",
                    help="qual instrumento os botões acompanham")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
+    a.add_argument("--dificuldade", choices=["normal", "dificil"], default="normal",
+                   help="modo botoes: dificil cria bem mais botões (até 6 por segundo)")
     a.add_argument("--saida", default="saida"); a.add_argument("--fps", type=int, default=30); a.add_argument("--crf", type=int, default=22)
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")
@@ -119,7 +121,7 @@ def main():
         import setas
         return setas.gerar(o)
     y = carregar(o.musica, o.inicio, o.duracao)
-    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir)
+    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade)
     if o.info: return info(o, y, mapa)
     tema = escolher_tema(y, mapa) if o.tema == "auto" else o.tema
     if tema not in temas(): raise SystemExit(f"Tema '{tema}' não existe. Temas: {', '.join(temas())}")

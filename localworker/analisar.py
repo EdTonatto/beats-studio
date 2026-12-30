@@ -70,7 +70,14 @@ def envelope_instrumento(S, f, fps, instrumento):
     centro = (parte[:, banda] * fb).sum(1) / (som + 1e-9)
     return e, parte, centro
 
-def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo"):
+# limiar = força mínima de um som; viz = vizinhança do pico (quadros); colados = folga mínima (s) entre botões;
+# por_segundo = teto de botões; lado = respiro no mesmo lado
+NIVEIS = dict(
+    normal=dict(limiar=.14, viz=3, colados=lambda batida: min(max(.19, batida * .36), .3), por_segundo=2.5, lado=.15),
+    dificil=dict(limiar=.06, viz=2, colados=lambda batida: min(max(.1, batida * .18), .13), por_segundo=6, lado=.11))
+
+def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal"):
+    nivel = NIVEIS[dificuldade]
     fps = SR / HOP
     pad = np.pad(y, (N // 2, N))
     q = 1 + len(y) // HOP
@@ -142,9 +149,10 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo"):
     # ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
     def achar(env):
         lista = []
+        v = nivel["viz"]
         for i in range(3, q - 3):
-            if env[i] > .14 and env[i] == env[i-3:i+4].max() and energia[i] > .06:
-                if lista and i - lista[-1]["i"] < 4: continue
+            if env[i] > nivel["limiar"] and env[i] == env[i-v:i+v+1].max() and energia[i] > .06:
+                if lista and i - lista[-1]["i"] < v + 1: continue
                 lo, hi = max(0, i-2), min(q, i+3)
                 lista.append(dict(i=i, t=i/fps, s=float(env[i]), g=float(grave[lo:hi].max()), a=float(agudo[lo:hi].max())))
         return lista
@@ -189,15 +197,16 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo"):
     ouros = sorted(float(at[k]) for k in certos)
 
     # escolhe do mais forte para o mais fraco, sem deixar dois botões colados
-    folga = min(max(.19, batida * .36), .3)
+    folga = nivel["colados"](batida)
+    respiro = max(folga * 1.5, .22)
     escolhidos = []
     for k in sorted(range(len(ataques)), key=lambda k: (-ataques[k]["nota"], k)):
         t = ataques[k]["t"]
         if t < 1.5 or t > dur - .6 or k in certos: continue
-        if any(abs(t - o) < folga * 1.5 for o in ouros): continue   # respiro em volta do dourado
+        if any(abs(t - o) < respiro for o in ouros): continue   # respiro em volta do dourado
         if any(abs(t - ataques[j]["t"]) < folga for j in escolhidos): continue
         escolhidos.append(k)
-    escolhidos = escolhidos[:int(dur * 2.5)]                       # limite para continuar jogável
+    escolhidos = escolhidos[:int(dur * nivel["por_segundo"])]                       # limite para continuar jogável
     todos = sorted(set(escolhidos) | {k for k in certos if 1.5 <= at[k] <= dur - .6})
 
     # Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
@@ -247,7 +256,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo"):
             lado = 1 - lado
             if t < livre[lado]: continue
         notas.append(dict(t=round(float(t), 3), p=lado, d=hold, dupla=False))
-        livre[lado] = t + hold + .15
+        livre[lado] = t + hold + nivel["lado"]
 
     passo = int(fps / 10)
     return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),

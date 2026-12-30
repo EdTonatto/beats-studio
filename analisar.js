@@ -120,7 +120,15 @@ function envelopeInstrumento(L, q, fps, instrumento) {
   return { e, parte, centro };
 }
 
-export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo' } = {}) {
+// limiar = força mínima de um som; viz = vizinhança do pico (quadros); colados = folga mínima (s) entre botões;
+// porSegundo = teto de botões; lado = respiro no mesmo lado
+const NIVEIS = {
+  normal: { limiar: .14, viz: 3, colados: batida => Math.min(Math.max(.19, batida * .36), .3), porSegundo: 2.5, lado: .15 },
+  dificil: { limiar: .06, viz: 2, colados: batida => Math.min(Math.max(.1, batida * .18), .13), porSegundo: 6, lado: .11 },
+};
+
+export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', dificuldade = 'normal' } = {}) {
+  const nivel = NIVEIS[dificuldade];
   const fps = SR / HOP, { q, L, rms } = espectro(y), dur = y.length / SR;
   const env = (lo, hi) => {
     const e = new Float64Array(q);
@@ -173,8 +181,9 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo' }
   const achar = env => {
     const lista = [];
     for (let i = 3; i < q - 3; i++) {
-      if (!(env[i] > .14 && env[i] === maxDe(env, i - 3, i + 4) && energia[i] > .06)) continue;
-      if (lista.length && i - lista[lista.length - 1].i < 4) continue;
+      const v = nivel.viz;
+      if (!(env[i] > nivel.limiar && env[i] === maxDe(env, i - v, i + v + 1) && energia[i] > .06)) continue;
+      if (lista.length && i - lista[lista.length - 1].i < v + 1) continue;
       lista.push({ i, t: i / fps, s: env[i], g: maxDe(grave, i - 2, i + 3), a: maxDe(agudo, i - 2, i + 3) });
     }
     return lista;
@@ -219,16 +228,16 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo' }
   ouros = [...certos].map(k => ataques[k].t).sort((a, c) => a - c);
 
   // escolhe do mais forte para o mais fraco, sem deixar dois botões colados
-  const folga = Math.min(Math.max(.19, batida * .36), .3);
+  const folga = nivel.colados(batida), respiro = Math.max(folga * 1.5, .22);
   let escolhidos = [];
   for (const k of ataques.map((_, k) => k).sort((a, c) => ataques[c].nota - ataques[a].nota || a - c)) {
     const t = ataques[k].t;
     if (t < 1.5 || t > dur - .6 || certos.has(k)) continue;
-    if (ouros.some(o => Math.abs(t - o) < folga * 1.5)) continue;   // respiro em volta do dourado
+    if (ouros.some(o => Math.abs(t - o) < respiro)) continue;   // respiro em volta do dourado
     if (escolhidos.some(j => Math.abs(t - ataques[j].t) < folga)) continue;
     escolhidos.push(k);
   }
-  escolhidos = escolhidos.slice(0, Math.floor(dur * 2.5));          // limite para continuar jogável
+  escolhidos = escolhidos.slice(0, Math.floor(dur * nivel.porSegundo));          // limite para continuar jogável
   const todos = [...new Set([...escolhidos, ...[...certos].filter(k => ataques[k].t >= 1.5 && ataques[k].t <= dur - .6)])].sort((a, c) => a - c);
 
   // Lado de cada botão: muda de desenho a cada frase de 2 compassos, para não repetir sempre a mesma sequência.
@@ -276,7 +285,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo' }
     }
     if (t < livre[lado]) { lado = 1 - lado; if (t < livre[lado]) return; }
     notas.push({ t: r3(t), p: lado, d: hold, dupla: false });
-    livre[lado] = t + hold + .15;
+    livre[lado] = t + hold + nivel.lado;
   });
 
   const passo = Math.floor(fps / 10);

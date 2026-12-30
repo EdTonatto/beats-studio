@@ -103,7 +103,7 @@ function parar() {
 
 function ocupar(sim) {
   ocupado = sim;
-  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'modo']) $(id).disabled = sim;
+  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'dificuldade', 'modo']) $(id).disabled = sim;
   $('capa').disabled = sim || !projeto;
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
 }
@@ -171,7 +171,7 @@ $('montar').onclick = async () => {
     $('inicio').value = +inicio.toFixed(2); $('duracao').value = +dur.toFixed(1);
     diz('Analisando a batida…'); await new Promise(r => setTimeout(r, 30));
     const y = inteira.subarray(Math.round(inicio * SR), Math.round((inicio + dur) * SR));
-    const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value });
+    const mapa = analisar(y, { bpmFixo, dourados, seguir: $('seguir').value, dificuldade: $('modo').value === 'botoes' ? $('dificuldade').value : 'normal' });
 
     const meu = $('arquivo-tema').files[0];
     if (aneis()) {
