@@ -9,7 +9,7 @@ FPS, TAXA = 30, 48000
 def temas():
     return sorted(f[:-3] for f in os.listdir(os.path.join(RAIZ, "temas-aneis")) if f.endswith(".js"))
 
-def pagina(p, tema, mapa, semente, abrir):
+def pagina(p, tema, mapa, semente, abrir, popup="nao"):
     from gerar import abrir as navegador
     br = navegador(p); pg = br.new_page(viewport=dict(width=540, height=960)); erros = []
     pg.on("pageerror", lambda e: erros.append(str(e)))
@@ -19,19 +19,21 @@ def pagina(p, tema, mapa, semente, abrir):
     D = pg.evaluate("""([mapa, opc, tema]) => { window.D = planejar(mapa, opc);
         window.M = motorAneis(document.getElementById('c'), D, TEMAS_ANEIS[tema]); return D; }""", [mapa, dict(semente=semente, abrir=abrir), tema])
     if erros: raise RuntimeError("Erro no motor: " + erros[0])
+    from gerar import por_popup
+    por_popup(pg, popup, [v["a"] for v in D["open"]], D["dur"], "aneis")
     return br, pg, D
 
 def quadro(pg, t):
-    return base64.b64decode(pg.evaluate("t => (M.desenhar(t), document.getElementById('c').toDataURL('image/jpeg', .93).split(',')[1])", t))
+    return base64.b64decode(pg.evaluate("t => (M.desenhar(t), comPopup(document.getElementById('c'), t, true).toDataURL('image/jpeg', .93).split(',')[1])", t))
 
 def parte(args):
     from playwright.sync_api import sync_playwright
-    tema, mapa, semente, abrir, i0, i1, arq, crf = args
+    tema, mapa, semente, abrir, i0, i1, arq, crf, popup = args
     ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-",
         "-vf", "scale=1080:1920:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
         "-maxrate", "12M", "-bufsize", "24M", arq], stdin=subprocess.PIPE)
     with sync_playwright() as p:
-        br, pg, _ = pagina(p, tema, mapa, semente, abrir)
+        br, pg, _ = pagina(p, tema, mapa, semente, abrir, popup)
         for i in range(i0, i1): ff.stdin.write(quadro(pg, (i + .5) / FPS))
         br.close()
     ff.stdin.close()
@@ -60,7 +62,7 @@ def gerar(o, sugestao=None):
     abrir = [float(v) for v in o.abrir.split(",")] if o.abrir else []
     nome = o.nome or os.path.splitext(os.path.basename(o.musica))[0]
     with sync_playwright() as p:
-        br, pg, D = pagina(p, tema, mapa, o.semente, abrir)
+        br, pg, D = pagina(p, tema, mapa, o.semente, abrir, o.popup)
         print(f"BPM {mapa['bpm']} | tema {tema} | semente {o.semente} | abre em: {', '.join(f'{v['a']:.2f}' for v in D['open'])} s", flush=True)
         if o.capa or o.nome:
             png = pg.evaluate("i => (M.capa(i), document.getElementById('c').toDataURL().split(',')[1])", dict(musica=nome, banda=o.banda, slogan=o.slogan))
@@ -75,7 +77,7 @@ def gerar(o, sugestao=None):
     total, n = int(dur * FPS), max(1, min(8, os.cpu_count() or 2))
     arqs = [os.path.abspath(os.path.join(o.saida, f"parte{i}.mp4")) for i in range(n)]
     with Pool(n) as pool:
-        pool.map(parte, [(tema, mapa, o.semente, abrir, total * i // n, total * (i + 1) // n, arqs[i], o.crf) for i in range(n)], chunksize=1)
+        pool.map(parte, [(tema, mapa, o.semente, abrir, total * i // n, total * (i + 1) // n, arqs[i], o.crf, o.popup) for i in range(n)], chunksize=1)
     lista = os.path.join(o.saida, "partes.txt")
     with open(lista, "w", encoding="utf-8") as f: f.writelines(f"file '{os.path.basename(a)}'\n" for a in arqs)
     mp4 = os.path.join(o.saida, "video.mp4")

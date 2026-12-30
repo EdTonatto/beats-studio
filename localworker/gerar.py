@@ -9,6 +9,11 @@ def abrir(p):
     try: return p.chromium.launch(channel="chrome")
     except Exception: return p.chromium.launch()
 
+def por_popup(pg, tipo, dourados, dur, modo):
+    """Carrega o popup.js na página e devolve em que segundo ele entra (None = sem popup)."""
+    pg.add_script_tag(path=os.path.join(os.path.dirname(AQUI), "popup.js"))
+    return pg.evaluate("a => configurarPopup(...a)", [tipo, dourados, dur, modo])
+
 def pagina(p, html):
     b = abrir(p); pg = b.new_page(viewport=dict(width=540, height=960)); erros = []
     pg.on("pageerror", lambda e: erros.append(str(e)))
@@ -19,15 +24,16 @@ def pagina(p, html):
 def trecho(a):
     """Desenha os quadros [ini, fim) e grava um pedaço do vídeo."""
     from playwright.sync_api import sync_playwright
-    html, arq, ini, fim, fps, crf = a
+    html, arq, ini, fim, fps, crf, popup = a
     tmp = arq[:-4] + "_tmp.mp4"
     ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "image2pipe", "-c:v", "png", "-framerate", str(fps), "-i", "-",
         "-vf", "scale=1080:1920:flags=neighbor,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-maxrate", "12M", "-bufsize", "24M",
         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", tmp], stdin=subprocess.PIPE)
     with sync_playwright() as p:
         b, pg = pagina(p, html)
+        por_popup(pg, *popup)
         for i in range(ini, fim):   # meio do quadro: o acerto aparece no quadro mais perto do som, e não sempre no seguinte
-            ff.stdin.write(base64.b64decode(pg.evaluate(f"quadro({(i + .5) / fps})")))
+            ff.stdin.write(base64.b64decode(pg.evaluate("t => (desenhar(t), comPopup(document.getElementById('c'), t, false).toDataURL('image/png').slice(22))", (i + .5) / fps)))
             if (i - ini) % 300 == 0: print(f"  quadro {i} de {ini}-{fim}", flush=True)
         b.close()
     ff.stdin.close()
@@ -101,6 +107,8 @@ def main():
     a.add_argument("--som", choices=["musica", "efeitos", "picos"], default="musica",
                    help="musica (padrão): com a música; efeitos: sem música, só o som dos dourados; picos: sem música, só estalos para alinhar")
     a.add_argument("--efeito", choices=["dourado", "nenhum"], default="dourado", help="som especial no acerto dourado, junto com a música")
+    a.add_argument("--popup", choices=["follow", "subscribe", "nao"], default="follow",
+                   help="popup curtir e seguir, uma vez, logo depois de um dourado no meio do vídeo")
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
     a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
@@ -157,13 +165,14 @@ def main():
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             b, pg = pagina(p, html)
+            por_popup(pg, o.popup, mapa["dourados"], mapa["duracao"], "botoes")
             for s in o.foto.split(","):
-                open(os.path.join(o.saida, f"foto_{s}.png"), "wb").write(base64.b64decode(pg.evaluate(f"quadro({float(s)})")))
+                open(os.path.join(o.saida, f"foto_{s}.png"), "wb").write(base64.b64decode(pg.evaluate("t => (desenhar(t), comPopup(document.getElementById('c'), t, false).toDataURL('image/png').slice(22))", float(s))))
             b.close()
         return
     total, n = int(mapa["duracao"] * o.fps), max(1, min(8, (os.cpu_count() or 2)))
     cortes = [total * i // n for i in range(n + 1)]
-    partes = [(html, os.path.abspath(os.path.join(o.saida, f"parte{i}.mp4")), cortes[i], cortes[i+1], o.fps, o.crf) for i in range(n)]
+    partes = [(html, os.path.abspath(os.path.join(o.saida, f"parte{i}.mp4")), cortes[i], cortes[i+1], o.fps, o.crf, (o.popup, mapa["dourados"], mapa["duracao"], "botoes")) for i in range(n)]
     with Pool(n) as pool: arqs = pool.map(trecho, partes, chunksize=1)
     lista = os.path.join(o.saida, "partes.txt")
     with open(lista, "w", encoding="utf-8") as f: f.writelines(f"file '{os.path.basename(x)}'\n" for x in arqs)

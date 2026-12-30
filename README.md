@@ -115,3 +115,7 @@ Campo "Botões e setas seguem" na página, `--seguir` no Python: `tudo`, `bateri
 - `marcantes`: os sons que se destacam (naipes, viradas, entradas), com menos botões e mais fortes.
 
 A separação é feita por processamento de sinal, sem IA, e pode errar em músicas com o baixo muito forte: confira de ouvido.
+
+## Popup "curtir e seguir"
+
+Aparece uma vez (3 s), logo depois do primeiro dourado a partir de 45% do vídeo. Na página, campo "Popup"; no Python, `--popup follow|subscribe|nao` (padrão `follow`).

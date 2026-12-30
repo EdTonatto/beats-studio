@@ -78,9 +78,17 @@ async function somAneis(p, dur) {
   return ctx.startRendering();
 }
 
+// momento do popup: depende dos dourados (nos anéis, das aberturas da música)
+const momento = p => momentoPopup(p.D?.open ? p.D.open.map(o => o.a) : p.mapa.dourados, p.dur);
+function popup(g, p, t, largura) {
+  if ($('popup').value === 'nao') return;
+  desenharPopup(g, t, momento(p), $('popup').value, $('modo').value, largura / 1080);
+}
+
 function pintar(t) {
   projeto.desenhar(t);
   const g = tela.getContext('2d'); g.imageSmoothingEnabled = suave(); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+  popup(g, projeto, t, tela.width);
 }
 
 async function decodificar(arquivo) {
@@ -330,7 +338,8 @@ async function exportar(p, progresso) {
   const total = Math.floor(p.dur * FPS);
   for (let i = 0; i < total; i++) {
     if (erro) throw erro;
-    p.desenhar((i + .5) / FPS); g.drawImage(p.canvas, 0, 0, 1080, 1920);
+    p.desenhar((i + .5) / FPS); g.imageSmoothingEnabled = suave(); g.drawImage(p.canvas, 0, 0, 1080, 1920);
+    popup(g, p, (i + .5) / FPS, 1080);
     const q = new VideoFrame(grande, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     ve.encode(q, { keyFrame: i % 60 === 0 }); q.close();
     if (i % 5 === 0) { progresso(i / total, i); pintar(i / FPS); await respira(); }

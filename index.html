@@ -113,6 +113,12 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </select>
     </div>
     <p data-modo="botoes setas faixas" style="color:var(--suave);font-size:13px;margin-top:6px">Na prévia a música sempre toca, para você conferir. Nas opções sem música, o MP4 leva só o efeito ou só os estalos.</p>
+    <label for="popup">Popup "curtir e seguir" (aparece sozinho, uma vez, no meio do vídeo)</label>
+    <select id="popup">
+      <option value="follow">Follow (TikTok e Reels)</option>
+      <option value="subscribe">Subscribe (YouTube Shorts)</option>
+      <option value="nao">Sem popup</option>
+    </select>
     <div class="par">
       <div><label for="bpm">BPM, se a batida sair errada</label><input type="number" id="bpm" min="50" max="220" placeholder="automático"></div>
       <div data-modo="botoes setas faixas"><label for="dourados">Dourados (s, separados por vírgula)</label><input id="dourados" placeholder="automático"></div>
@@ -144,6 +150,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
   <a id="baixar-capa" hidden style="display:block;color:var(--ciano);font-weight:700;margin-top:12px"></a>
 </div>
 </main>
+<script src="popup.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
