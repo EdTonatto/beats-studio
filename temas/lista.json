@@ -17,5 +17,6 @@
   {"id": "espera", "nome": "Espera (disco, dance-pop)"},
   {"id": "sinuca", "nome": "Sinuca (pop rock anos 80)"},
   {"id": "cera", "nome": "Cera (synth-pop, indie)"},
-  {"id": "fenda", "nome": "Fenda (nu metal, metal)"}
+  {"id": "fenda", "nome": "Fenda (nu metal, metal)"},
+  {"id": "deserto", "nome": "Deserto (metal alternativo)"}
 ]
