@@ -1,5 +1,6 @@
 // Modo "4 faixas" (dois dedões), usado pela página e pelo gerador em Python. O tema vem de temas-faixas/NOME.js.
-// Quatro faixas descem em 3D; o dedão esquerdo cuida das faixas 0 e 1 (sons graves), o direito das 2 e 3 (agudos).
+// Quatro faixas descem em 3D; o dedão esquerdo cuida das faixas 0 e 1, o direito das 2 e 3.
+// A distribuição é feita com os graves à esquerda; com mapa.graves 'direita' (o padrão da página e do Python) ela sai espelhada.
 // Tudo é função do tempo, do mapa da música e da semente: os mesmos dados dão o mesmo vídeo.
 const FW = 540, FH = 960, FTAU = Math.PI * 2;
 const NIVEL_F = { normal: { folga: .22, acordes: .05 }, medio: { folga: .16, acordes: .14 }, dificil: { folga: .11, acordes: .24 } };
@@ -73,6 +74,10 @@ function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
   }
   for (const o of ouros) toques.push({ t: o, d: 0, f: 1, ouro: true, maos: [[0, 1], [2, 3]] });
   toques.sort((a, b) => a.t - b.t);
+  if (mapa.graves === 'direita') for (const q of toques) {   // graves no dedão direito: espelha as quatro faixas
+    q.maos = [q.maos[1], q.maos[0]].map(m => m.map(c => 3 - c).sort());
+    if (q.sons) q.sons = Object.fromEntries(Object.entries(q.sons).map(([c, som]) => [3 - c, som]));
+  }
   const notas = [];
   for (const q of toques) for (const m of [0, 1]) for (const c of q.maos[m]) notas.push({ t: q.t, d: q.d, c, ouro: !!q.ouro, som: q.ouro ? 'ouro' : q.sons?.[c] || q.som || 'melodia' });
   const fim = toques.length ? Math.max(...toques.map(q => q.t + q.d)) : dur;
@@ -372,7 +377,7 @@ function motorFaixas(canvas, D, fabrica) {
   function desenhar(t) {
     const { bat, go, ato, tela } = cena3d(t);
     g.save();
-    { const c = [0, 1].map(c => estado(c, t)).filter(s => s.u?.som === 'bumbo' && s.e < .16).map(s => s.e); if (c.length) g.translate(0, 3.5 * (1 - Math.min(...c) / .16)); }   // o bumbo empurra a câmera
+    { const c = [0, 1, 2, 3].map(c => estado(c, t)).filter(s => s.u?.som === 'bumbo' && s.e < .16).map(s => s.e); if (c.length) g.translate(0, 3.5 * (1 - Math.min(...c) / .16)); }   // o bumbo empurra a câmera
     if (go < .35) { const s = 7 * (1 - go / .35); g.translate((hash(t * 30 | 0, 1) - .5) * s, (hash(t * 30 | 0, 2) - .5) * s); }
     g.drawImage(tela, 0, 0, FW, FH);
     g.save(); g.globalCompositeOperation = 'screen'; const q = g.createLinearGradient(0, 0, 0, 230); q.addColorStop(0, mistCor(ato.topo, '#000000', .55)); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(-10, -10, FW + 20, 240); g.restore();

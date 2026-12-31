@@ -230,7 +230,8 @@ function fita(n,t,c){const a=Math.max(0,(n.t-t)/ANTES),b=Math.min(2.2,(n.t+n.d-t
   soma(.45+.3*bat,()=>poli(lados[0].concat(lados[1].reverse()),CORES[c][0]));
   soma(.9,()=>{for(let i=0;i<4;i++){const y=y1+mod(t*1.7+i/4,1)*(y2-y1),{s,z}=pos(y),x=X(u,z,t)+onda(y);elipse(x,y,30*s*larg,9*s,'#fff')}})}
 
-const NOT=M.notas.map((n,i)=>({...n,i,c:n.dupla?2:n.p}));
+// a análise marca grave = 0 e agudo = 1; com M.graves 'direita' os lados saem espelhados
+const NOT=M.notas.map((n,i)=>{const p=M.graves==='direita'?1-n.p:n.p;return {...n,i,p,c:n.dupla?2:p}});
 function notas(t,p){for(const c of [0,1])deita(BASE[c],PISTA[c],.04,-.052,MEIA+8,0,t);
   for(let i=NOT.length-1;i>=0;i--){const n=NOT[i],dt=n.t-t,z=dt/ANTES;if(z>2.2||dt+n.d<-.12)continue;
     g.globalAlpha=suave((2.2-z)/.5);if(n.d)fita(n,t,n.c);

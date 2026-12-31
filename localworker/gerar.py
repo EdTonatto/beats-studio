@@ -94,9 +94,11 @@ def main():
     a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
     a.add_argument("--dourados", help="segundos dos momentos dourados, se quiser escolher à mão")
     a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes", "batida", "otimizado"], default="tudo",
-                   help="qual instrumento os botões acompanham; batida = bumbo (esquerda) e caixa (direita), sem toque inventado; otimizado = separa com IA e escolhe sozinho o que destacar a cada parte")
+                   help="qual instrumento os botões acompanham; batida = só bumbo e caixa, um de cada lado, sem toque inventado; otimizado = separa com IA e escolhe sozinho o que destacar a cada parte")
     a.add_argument("--separar", action="store_true",
                    help="separa a música em faixas com o Demucs (IA local) antes de marcar os botões; botoes: bumbo e caixa; setas e faixas: bumbo, caixa, baixo e voz/melodia")
+    a.add_argument("--graves", choices=["direita", "esquerda"], default="direita",
+                   help="lado dos sons graves (padrão: direita, com os agudos à esquerda); vale para botoes, faixas e setas")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
     a.add_argument("--dificuldade", choices=["normal", "medio", "dificil"], default="normal",
                    help="modos botoes e faixas: até 2,5 (normal), 4 (medio) ou 6 (dificil) botões por segundo")
@@ -144,6 +146,7 @@ def main():
         faixas = separar(o.musica, o.inicio, o.duracao, o.saida, nome=modelo_para(o.seguir))
     mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas,
                     vias=4 if o.modo in ("setas", "faixas") else 2, livres=o.modo == "faixas")
+    mapa["graves"] = o.graves
     if faixas is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     if o.info: return info(o, y, mapa)
     tema = escolher_tema(y, mapa) if o.tema == "auto" else o.tema

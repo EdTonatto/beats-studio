@@ -43,6 +43,8 @@ function planejarSetas(mapa, { semente = 7 } = {}) {
     rep = c === ult ? rep + 1 : 0; ult = c; tUlt = n.t;
     setas.push({ t: n.t, c, d: n.d || 0, ouro: false }); livre[c] = n.t + (n.d || 0) + .15;
   }
+  // graves à direita: espelha esquerda e direita; baixo e cima ficam como estão
+  if (mapa.graves === 'direita') for (const s of setas) if (s.c === 0 || s.c === 3) s.c = 3 - s.c;
   setas.sort((a, b) => a.t - b.t || a.c - b.c);
   // passos do dançarino: um por instante (o pulo junta as duas setas)
   const passos = [];

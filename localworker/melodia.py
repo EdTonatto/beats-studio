@@ -1,5 +1,6 @@
 """Modos sobre as faixas do htdemucs_6s (botoes e faixas).
 
+(Lados descritos com os graves à esquerda; com --graves direita, o padrão, o motor espelha tudo ao desenhar.)
 otimizado: a mão esquerda segue os graves (bumbo; o baixo preenche) e a direita segue quem se destaca a cada 2
            compassos (guitarra, voz ou teclado), ou a caixa quando ninguém se destaca.
 guitarra:  só a guitarra, nas duas mãos: a nota mais aguda vai mais para a direita.

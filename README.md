@@ -24,9 +24,13 @@ Na página: seção **2. VISUAL**, Modo "Anéis". No Python:
 O motor é o `aneis.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas-aneis/`.
 O som vai dentro do vídeo, porque o efeito se perde se a música for trocada pela do Instagram.
 
+## Lado dos sons
+Nos modos botões, 4 faixas e setas, os graves ficam à direita e os agudos à esquerda. Para o contrário: campo "Lado dos sons" na página ou `--graves esquerda` no Python.
+No modo botões sem separar as faixas, o desenho dos lados varia a cada 2 compassos e nem sempre segue o som. O modo anéis não tem lados.
+
 ## Modo setas (dança)
 Quatro direções sobem até os alvos no ritmo e um dançarino faz o passo de cada seta, para quem assiste copiar.
-Grave vira baixo ou esquerda, agudo vira cima ou direita, nota longa vira rastro para segurar, momento dourado vira pulo (duas setas juntas).
+Grave vira baixo ou direita, agudo vira cima ou esquerda, nota longa vira rastro para segurar, momento dourado vira pulo (duas setas juntas).
 Na página: seção **2. VISUAL**, Modo "Setas de dança". No Python:
 
     python localworker/gerar.py musica.mp3 --modo setas --tema disco --trecho auto --semente 7
@@ -39,7 +43,7 @@ Tema em 3D (modelo: `temas-setas/blefe.js`): usa o `palco3d.js`, um motor WebGL2
 O tema chama `palco3d()` e define `cena3d(estado)`. O 3D precisa de placa de vídeo para ser rápido; sem ela, cada quadro leva alguns segundos.
 
 ## Modo 4 faixas (dois dedões)
-Quatro faixas em 3D; o dedão esquerdo toca as duas da esquerda (sons graves) e o direito as duas da direita (agudos).
+Quatro faixas em 3D; o dedão direito toca as duas da direita (sons graves) e o esquerdo as duas da esquerda (agudos).
 Enquanto um dedão segura uma faixa, a outra do mesmo lado fica vazia; duas do mesmo lado só saem juntas, com o dedão deitado.
 Dificuldade: normal (quase sempre uma nota), médio e difícil (mais toques com 2 e 4 ao mesmo tempo). O dourado aperta as 4.
 Na página: Modo "4 faixas". No Python:
@@ -48,7 +52,7 @@ Na página: Modo "4 faixas". No Python:
 
 O motor é o `faixas.js` e cada visual é um arquivo em `temas-faixas/`. Como é 3D, precisa de placa de vídeo para renderizar rápido.
 
-Para separar graves e agudos, use `--seguir batida` (na página: "Bumbo e caixa"): o dedão esquerdo toca só o bumbo e o direito só a caixa, na grade da música.
+Para separar graves e agudos, use `--seguir batida` (na página: "Bumbo e caixa"): o dedão direito toca só o bumbo e o esquerdo só a caixa, na grade da música.
 
 Cada botão tem a aparência do som que está tocando (bumbo, baixo, caixa, prato ou melodia; detecção aproximada). As peças prontas dos temas estão em `kitfaixas.js`, e o mínimo exigido de cada tema, em `PADRAO.md`.
 
