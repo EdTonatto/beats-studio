@@ -107,6 +107,13 @@ Feche e abra o terminal, depois:
 - Se um download parar de funcionar, atualize o `yt-dlp` com o mesmo comando `pip install -U`.
 - Baixe só o que você tem permissão para baixar: os termos do YouTube restringem downloads.
 
+### Baixar o vídeo em MP4
+`localworker/download_mp4.py` funciona igual e salva o vídeo com som (H.264 + AAC quando o YouTube oferece, em geral até 1080p). Mesma instalação; troque só o nome do script:
+
+    python localworker/download_mp4.py "LINK_DO_VIDEO" -o videos
+
+No Windows, use `py localworker\download_mp4.py`.
+
 ## Botões e setas seguem
 
 Campo "Botões e setas seguem" na página, `--seguir` no Python: `tudo`, `bateria`, `baixo`, `guitarra`, `bumbo` ou `marcantes`.
