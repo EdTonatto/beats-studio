@@ -19,5 +19,6 @@
   {"id": "cera", "nome": "Cera (synth-pop, indie)"},
   {"id": "fenda", "nome": "Fenda (nu metal, metal)"},
   {"id": "deserto", "nome": "Deserto (metal alternativo)"},
-  {"id": "rebanho", "nome": "Rebanho (heavy metal)"}
+  {"id": "rebanho", "nome": "Rebanho (heavy metal)"},
+  {"id": "espadas", "nome": "Espadas (rock, metal, faroeste)"}
 ]
