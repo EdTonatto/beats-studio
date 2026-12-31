@@ -18,5 +18,6 @@
   {"id": "sinuca", "nome": "Sinuca (pop rock anos 80)"},
   {"id": "cera", "nome": "Cera (synth-pop, indie)"},
   {"id": "fenda", "nome": "Fenda (nu metal, metal)"},
-  {"id": "deserto", "nome": "Deserto (metal alternativo)"}
+  {"id": "deserto", "nome": "Deserto (metal alternativo)"},
+  {"id": "rebanho", "nome": "Rebanho (heavy metal)"}
 ]
