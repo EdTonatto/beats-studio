@@ -1,4 +1,4 @@
-// Modo "setas" (dança), usado pela página e pelo gerador em Python. O tema vem de temas-setas/NOME.js.
+// Modo "setas" (dança), usado pela página e pelo gerador em Python. O tema vem de temas/setas/NOME.js.
 // Quatro direções sobem até os alvos no ritmo; um dançarino faz o passo de cada seta, para quem assiste copiar.
 // Tudo é função do tempo, do mapa da música e da semente: os mesmos dados dão o mesmo vídeo.
 const W = 540, H = 960, CX = 270, TAU = Math.PI * 2;

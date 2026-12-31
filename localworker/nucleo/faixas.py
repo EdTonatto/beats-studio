@@ -2,11 +2,11 @@
 import base64, os, subprocess
 from analisar import carregar, analisar
 
-RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FPS = 30
 
 def temas():
-    return sorted(f[:-3] for f in os.listdir(os.path.join(RAIZ, "temas-faixas")) if f.endswith(".js"))
+    return sorted(f[:-3] for f in os.listdir(os.path.join(RAIZ, "temas", "faixas")) if f.endswith(".js"))
 
 def pagina(p, tema, mapa, semente, dificuldade, codigo=None, popup="nao"):
     from gerar import abrir as navegador
@@ -14,7 +14,7 @@ def pagina(p, tema, mapa, semente, dificuldade, codigo=None, popup="nao"):
     pg.on("pageerror", lambda e: erros.append(str(e)))
     pg.set_content('<meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas></body>')
     ler = lambda *n: open(os.path.join(RAIZ, *n), encoding="utf-8").read()
-    pg.add_script_tag(content="const TEMAS_FAIXAS={};\n" + ler("palco3d.js") + "\n" + ler("kitfaixas.js") + "\n" + (codigo or ler("temas-faixas", tema + ".js")) + "\n" + ler("faixas.js"))
+    pg.add_script_tag(content="const TEMAS_FAIXAS={};\n" + ler("motor", "palco3d.js") + "\n" + ler("motor", "kitfaixas.js") + "\n" + (codigo or ler("temas", "faixas", tema + ".js")) + "\n" + ler("motor", "faixas.js"))
     D = pg.evaluate("""([mapa, opc, tema]) => { window.D = planejarFaixas(mapa, opc);
         window.M = motorFaixas(document.getElementById('c'), D, TEMAS_FAIXAS[tema]); return {toques: D.toques, notas: D.notas.length, dourados: D.dourados}; }""",
         [mapa, dict(semente=semente, dificuldade=dificuldade), tema])

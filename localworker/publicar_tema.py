@@ -1,4 +1,4 @@
-"""Publica um tema no repositório: na página (temas/) e na versão Python (localworker/temas/).
+"""Publica um tema em temas/MODO/ (uma cópia só, usada pela página e pelo Python).
 
     python localworker/publicar_tema.py caminho/NOME.js "Nome na lista (gênero)"
 
@@ -18,14 +18,14 @@ nome = origem.stem
 if not re.fullmatch(r"[a-z][a-z0-9_]*", nome) or nome in ("auto", "comum"):
     sys.exit(f"Nome de tema inválido: {nome} (use letras minúsculas, números e _)")
 codigo = origem.read_text(encoding="utf-8")
-if re.search(rf"TEMAS_ANEIS\.{nome}\s*=", codigo):     # tema do modo anéis: uma cópia só, usada pela página e pelo Python
-    pastas = [raiz / "temas-aneis"]
-elif re.search(rf"TEMAS_SETAS\.{nome}\s*=", codigo):   # tema do modo setas (dança): também uma cópia só
-    pastas = [raiz / "temas-setas"]
-elif re.search(rf"TEMAS_FAIXAS\.{nome}\s*=", codigo):    # tema do modo 4 faixas (dois dedões): uma cópia só
-    pastas = [raiz / "temas-faixas"]
+if re.search(rf"TEMAS_ANEIS\.{nome}\s*=", codigo):
+    pasta = raiz / "temas" / "aneis"
+elif re.search(rf"TEMAS_SETAS\.{nome}\s*=", codigo):
+    pasta = raiz / "temas" / "setas"
+elif re.search(rf"TEMAS_FAIXAS\.{nome}\s*=", codigo):
+    pasta = raiz / "temas" / "faixas"
 elif re.search(rf"TEMAS\.{nome}\s*=", codigo):
-    pastas = [raiz / "temas", raiz / "localworker" / "temas"]
+    pasta = raiz / "temas" / "botoes"
 else:
     sys.exit(f"O arquivo precisa definir TEMAS.{nome}=..., TEMAS_ANEIS.{nome}=... TEMAS_SETAS.{nome}=... ou TEMAS_FAIXAS.{nome}=...")
 # padrão cheio: cada modo tem as peças que deixam o vídeo preenchido e variado
@@ -34,7 +34,7 @@ tem = lambda k: re.search(rf"\b{k}\s*[:(=,}}]", sem_comentario)
 if "TEMAS_FAIXAS" in codigo:
     falta = [k for k in ("atos", "elenco", "marcos", "portal", "voadores", "horizonte", "mao", "borda", "notas", "pintaPista", "pintaChao", "pintaCeu") if not tem(k)]
     if not falta:   # abre o tema de verdade e conta as peças, os botões por som e as superfícies com textura
-        sys.path.insert(0, str(raiz / "localworker"))
+        sys.path[:0] = [str(raiz / "localworker"), str(raiz / "localworker" / "nucleo")]
         try:
             from faixas import conferir
             falta = conferir(nome, codigo)
@@ -49,10 +49,10 @@ else:
     falta = [k for k in ("atos", "plateia", "marcos", "arco", "voadores") if not tem(k)]
 if falta and not incompleto:
     sys.exit(f"O tema {nome} ainda não segue o padrão cheio. Falta: {', '.join(falta)}. Veja PADRAO.md.")
-for destino in (p / origem.name for p in pastas):
-    if origem != destino:
-        shutil.copyfile(origem, destino)
-lista = pastas[0] / "lista.json"
+destino = pasta / origem.name
+if origem != destino:
+    shutil.copyfile(origem, destino)
+lista = pasta / "lista.json"
 temas = [t for t in json.loads(lista.read_text(encoding="utf-8")) if t["id"] != nome]
 temas.append({"id": nome, "nome": rotulo})
 lista.write_text("[\n" + ",\n".join("  " + json.dumps(t, ensure_ascii=False) for t in temas) + "\n]\n", encoding="utf-8")

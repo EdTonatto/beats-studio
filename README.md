@@ -4,8 +4,12 @@ Gerador de vídeos verticais de ritmo, com dois botões, a partir de uma música
 
 | Onde | O que é |
 |---|---|
-| raiz | Página web (GitHub Pages): tudo roda no navegador |
-| `localworker/` | Versão em Python, que renderiza no seu computador (veja o `LEIAME.md` de lá) |
+| `index.html` | Página web (GitHub Pages): tudo roda no navegador. Fica na raiz porque o Pages a procura ali |
+| `pagina/` | Código só da página: interface, análise da música, separação por IA e exportação em MP4 |
+| `motor/` | Desenho dos vídeos, usado pela página e pelo Python: um arquivo por modo (`botoes.js`, `faixas.js`, `aneis.js`, `setas.js`) e as peças comuns |
+| `temas/` | Um tema por arquivo, numa pasta por modo (`botoes/`, `faixas/`, `aneis/`, `setas/`), cada uma com a sua `lista.json` |
+| `localworker/` | Versão em Python, que renderiza no seu computador (veja o `LEIAME.md` de lá). Os comandos ficam aqui e os módulos internos em `nucleo/` |
+| `PADRAO.md` | O que todo tema precisa ter |
 
 ## Publicar a página
 Settings > Pages > "Deploy from a branch", branch `main`, pasta `/ (root)`.
@@ -21,7 +25,7 @@ Na página: seção **2. VISUAL**, Modo "Anéis". No Python:
 
     python localworker/gerar.py musica.mp3 --modo aneis --tema poker --trecho auto --semente 7
 
-O motor é o `aneis.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas-aneis/`.
+O motor é o `motor/aneis.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas/aneis/`.
 O som vai dentro do vídeo, porque o efeito se perde se a música for trocada pela do Instagram.
 
 ## Modo setas (dança)
@@ -31,11 +35,11 @@ Na página: seção **2. VISUAL**, Modo "Setas de dança". No Python:
 
     python localworker/gerar.py musica.mp3 --modo setas --tema disco --trecho auto --semente 7
 
-O motor é o `setas.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas-setas/` (`TEMAS_SETAS.nome`).
+O motor é o `motor/setas.js` (um só, para a página e o Python) e cada visual é um arquivo em `temas/setas/` (`TEMAS_SETAS.nome`).
 Valem as mesmas opções do modo botões: `--som musica|efeitos|picos`, `--efeito dourado|nenhum`, `--seguir`, `--dourados`, `--bpm`, capa.
-Um tema de setas só precisa das cores; o resto (cenário, palco, alvo, seta, rastro, faísca, dançarino, textos e final) é opcional. Modelos em 2D: `temas-setas/neon.js` e `temas-setas/disco.js`.
+Um tema de setas só precisa das cores; o resto (cenário, palco, alvo, seta, rastro, faísca, dançarino, textos e final) é opcional. Modelos em 2D: `temas/setas/neon.js` e `temas/setas/disco.js`.
 
-Tema em 3D (modelo: `temas-setas/blefe.js`): usa o `palco3d.js`, um motor WebGL2 próprio, sem bibliotecas, com malhas, materiais, luzes, sombra, reflexo, dançarina articulada e bichinhos.
+Tema em 3D (modelo: `temas/setas/blefe.js`): usa o `motor/palco3d.js`, um motor WebGL2 próprio, sem bibliotecas, com malhas, materiais, luzes, sombra, reflexo, dançarina articulada e bichinhos.
 O tema chama `palco3d()` e define `cena3d(estado)`. O 3D precisa de placa de vídeo para ser rápido; sem ela, cada quadro leva alguns segundos.
 
 ## Modo 4 faixas (dois dedões)
@@ -46,11 +50,11 @@ Na página: Modo "4 faixas". No Python:
 
     python localworker/gerar.py musica.mp3 --modo faixas --tema neon --dificuldade medio --trecho auto
 
-O motor é o `faixas.js` e cada visual é um arquivo em `temas-faixas/`. Como é 3D, precisa de placa de vídeo para renderizar rápido.
+O motor é o `motor/faixas.js` e cada visual é um arquivo em `temas/faixas/`. Como é 3D, precisa de placa de vídeo para renderizar rápido.
 
 Para separar graves e agudos, use `--seguir batida` (na página: "Bumbo e caixa"): o dedão esquerdo toca só o bumbo e o direito só a caixa, na grade da música.
 
-Cada botão tem a aparência do som que está tocando (bumbo, baixo, caixa, prato ou melodia; detecção aproximada). As peças prontas dos temas estão em `kitfaixas.js`, e o mínimo exigido de cada tema, em `PADRAO.md`.
+Cada botão tem a aparência do som que está tocando (bumbo, baixo, caixa, prato ou melodia; detecção aproximada). As peças prontas dos temas estão em `motor/kitfaixas.js`, e o mínimo exigido de cada tema, em `PADRAO.md`.
 
 ## Capa (thumbnail)
 Na página, depois de montar a prévia: seção **4. CAPA** e botão **GERAR CAPA**. No Python:
@@ -66,7 +70,7 @@ Para publicar um tema na página e na versão Python:
 
 Todo tema segue o padrão cheio descrito em `PADRAO.md`; o script recusa o que estiver incompleto.
 
-Depois faça commit e push. A lista da página vem de `temas/lista.json` (anéis: `temas-aneis/lista.json`; setas: `temas-setas/lista.json`). Na página, um tema também pode ser carregado direto pelo formulário.
+Depois faça commit e push. A lista da página vem de `temas/botoes/lista.json` (anéis: `temas/aneis/lista.json`; setas: `temas/setas/lista.json`). Na página, um tema também pode ser carregado direto pelo formulário.
 Um tema é um programa JavaScript: carregue só os que você criou ou em que confia.
 
 ## Baixar o MP3 de um vídeo do YouTube
@@ -125,7 +129,7 @@ A separação é feita por processamento de sinal, sem IA, e pode errar em músi
 
 ## Marca d'água
 
-Todo vídeo leva `@tntt.beats` logo abaixo da barra de progresso, em qualquer tema e modo (`desenharMarca`, em `popup.js`). O tema não precisa fazer nada. A capa não leva a marca.
+Todo vídeo leva `@tntt.beats` logo abaixo da barra de progresso, em qualquer tema e modo (`desenharMarca`, em `motor/popup.js`). O tema não precisa fazer nada. A capa não leva a marca.
 
 ## Popup "curtir e seguir"
 
@@ -135,6 +139,6 @@ Aparece uma vez (3 s), logo depois do primeiro dourado a partir de 45% do vídeo
 
 Em "Botões e setas seguem", marque **Separar as faixas com IA** (com Todos os sons, Bumbo ou Guitarra e melodia) ou escolha **Otimizado**, que já separa sozinho. Vale nos modos botões, setas e 4 faixas, com as mesmas regras da versão em Python.
 
-- Tudo roda no navegador (`separador.js`, ONNX Runtime Web): a música não é enviada. No primeiro uso ele baixa o modelo `htdemucs_6s` (285 MB, licença MIT, do Hugging Face) e guarda no navegador.
+- Tudo roda no navegador (`pagina/separador.js`, ONNX Runtime Web): a música não é enviada. No primeiro uso ele baixa o modelo `htdemucs_6s` (285 MB, licença MIT, do Hugging Face) e guarda no navegador.
 - Usa a placa de vídeo quando o navegador tem WebGPU (Chrome ou Edge). Sem ela, usa o processador e pode levar vários minutos: prefira um trecho curto.
 - Trocar de modo, tema ou dificuldade no mesmo trecho não separa de novo.

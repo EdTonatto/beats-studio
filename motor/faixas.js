@@ -1,4 +1,4 @@
-// Modo "4 faixas" (dois dedões), usado pela página e pelo gerador em Python. O tema vem de temas-faixas/NOME.js.
+// Modo "4 faixas" (dois dedões), usado pela página e pelo gerador em Python. O tema vem de temas/faixas/NOME.js.
 // Quatro faixas descem em 3D; o dedão esquerdo cuida das faixas 0 e 1 (sons graves), o direito das 2 e 3 (agudos).
 // Tudo é função do tempo, do mapa da música e da semente: os mesmos dados dão o mesmo vídeo.
 const FW = 540, FH = 960, FTAU = Math.PI * 2;

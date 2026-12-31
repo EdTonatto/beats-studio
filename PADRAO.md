@@ -2,9 +2,9 @@
 
 Todo tema precisa parecer um lugar habitado: laterais cheias, algo grande no horizonte, coisas no ar, reação à batida e mudança de clima ao longo da música. A pista e os botões continuam limpos e legíveis.
 
-## Modo botões (`temas/NOME.js`)
+## Modo botões (`temas/botoes/NOME.js`)
 
-No fim do arquivo, depois de `TEMAS.nome={...}`, vem o bloco (modelos: `temas/praia.js`, `temas/casulo.js`, `temas/contagem.js`):
+No fim do arquivo, depois de `TEMAS.nome={...}`, vem o bloco (modelos: `temas/botoes/praia.js`, `temas/botoes/casulo.js`, `temas/botoes/contagem.js`):
 
     /* ---------- padrão cheio: ... ---------- */
     (()=>{const {E,cx,li,gente,bicho,portal}=KIT;Object.assign(TEMAS.nome,{atos,plateia,marcos,arco,voadores,giro})})();
@@ -20,21 +20,21 @@ No fim do arquivo, depois de `TEMAS.nome={...}`, vem o bloco (modelos: `temas/pr
 
 `d(a,c)`: base em 0,0 e altura negativa; `a` = 0 ou 1 (dois quadros, alternados na batida: braços, boca, luzes); `c` = variação de cor (0 a 2 na plateia e nos voadores, 0 ou 1 nos marcos). O desenho tem de caber em `w` por `h`. O motor cuida de pulo, balanço, distância, sombra, fogos no dourado e desempenho.
 
-`KIT` (em `temas/comum.js`): `gente`, `bicho`, `predio`, `portal`, `lampadas`, `asas`, `cx` (caixa), `li` (linha com contorno), `olhos`, `boca` e `E` (cor do contorno).
+`KIT` (em `temas/botoes/comum.js`): `gente`, `bicho`, `predio`, `portal`, `lampadas`, `asas`, `cx` (caixa), `li` (linha com contorno), `olhos`, `boca` e `E` (cor do contorno).
 
-## Modo anéis (`temas-aneis/NOME.js`)
+## Modo anéis (`temas/aneis/NOME.js`)
 
-`cenario(t, al, bat, D)` atrás dos anéis, suave para não competir com eles, e `moldura(t, al, bat, D)` na frente, só nos cantos e nas laterais abaixo de y=600, sem cobrir o centro nem o placar (x de 150 a 390, y de 790 a 910). Modelo: `temas-aneis/poker.js`.
+`cenario(t, al, bat, D)` atrás dos anéis, suave para não competir com eles, e `moldura(t, al, bat, D)` na frente, só nos cantos e nas laterais abaixo de y=600, sem cobrir o centro nem o placar (x de 150 a 390, y de 790 a 910). Modelo: `temas/aneis/poker.js`.
 
-## Modo setas (`temas-setas/NOME.js`)
+## Modo setas (`temas/setas/NOME.js`)
 
-- Preset 3D (`presetSetas`): `cheio: { formacao, pedestal, varal, publico }`, com uma combinação que ainda não exista. Opções no `presets3d.js`.
+- Preset 3D (`presetSetas`): `cheio: { formacao, pedestal, varal, publico }`, com uma combinação que ainda não exista. Opções no `motor/presets3d.js`.
 - 3D próprio: público, pelo menos seis mascotes, algo pendurado ou voando e luzes que mudam a cada dourado.
-- 2D: cenário com fundo, laterais e figuras dançando em duas profundidades. Modelo: `temas-setas/disco.js`.
+- 2D: cenário com fundo, laterais e figuras dançando em duas profundidades. Modelo: `temas/setas/disco.js`.
 
-## Modo 4 faixas (`temas-faixas/NOME.js`)
+## Modo 4 faixas (`temas/faixas/NOME.js`)
 
-`TEMAS_FAIXAS.nome = K => ({...})`, em 3D, com as peças do `palco3d.js` e do `kitfaixas.js` (nada de pixel art, nada de forma lisa e de uma cor só). Modelos: `posto.js`, `neon.js` e `alem.js`. O `publicar_tema.py` abre o tema, desenha quadros, conta as peças e recusa o que estiver simples.
+`TEMAS_FAIXAS.nome = K => ({...})`, em 3D, com as peças do `motor/palco3d.js` e do `motor/kitfaixas.js` (nada de pixel art, nada de forma lisa e de uma cor só). Modelos: `posto.js`, `neon.js` e `alem.js`. O `publicar_tema.py` abre o tema, desenha quadros, conta as peças e recusa o que estiver simples.
 
 | Peça | O que é | Mínimo |
 |---|---|---|

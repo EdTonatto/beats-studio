@@ -14,7 +14,7 @@ const diz = (m, erro) => { $('estado').textContent = m; $('estado').className = 
 
 // O motor e os temas são os mesmos do gerador em Python.
 async function criarMotor(tema, codigoTema, mapa, intro) {
-  const [comum, motor] = await Promise.all([texto('temas/comum.js'), texto('motor.js')]);
+  const [comum, motor] = await Promise.all([texto('temas/botoes/comum.js'), texto('motor/botoes.js')]);
   const canvas = document.createElement('canvas');
   const doc = { getElementById: () => canvas, createElement: n => document.createElement(n) };
   const n = JSON.stringify(tema);
@@ -30,7 +30,7 @@ const faixas = () => $('modo').value === 'faixas';
 
 // Modo 4 faixas (dois dedões): mesmo faixas.js e mesmos temas do gerador em Python.
 async function criarFaixas(tema, codigoTema, mapa, opcoes) {
-  const [motor, palco, kit] = await Promise.all([texto('faixas.js'), texto('palco3d.js'), texto('kitfaixas.js')]);
+  const [motor, palco, kit] = await Promise.all([texto('motor/faixas.js'), texto('motor/palco3d.js'), texto('motor/kitfaixas.js')]);
   const canvas = document.createElement('canvas');
   const n = JSON.stringify(tema);
   return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_FAIXAS={};\n${palco}\n${kit}\n${codigoTema}\n${motor}\n
@@ -43,7 +43,7 @@ const aneis = () => $('modo').value === 'aneis', setas = () => $('modo').value =
 
 // Modo setas (dança): mesmo setas.js e mesmos temas do gerador em Python.
 async function criarSetas(tema, codigoTema, mapa, opcoes) {
-  const [motor, palco, base] = await Promise.all([texto('setas.js'), texto('palco3d.js'), texto('presets3d.js')]);
+  const [motor, palco, base] = await Promise.all([texto('motor/setas.js'), texto('motor/palco3d.js'), texto('motor/presets3d.js')]);
   const canvas = document.createElement('canvas');
   const n = JSON.stringify(tema);
   return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_SETAS={};\n${palco}\n${base}\n${codigoTema}\n${motor}\n
@@ -54,7 +54,7 @@ async function criarSetas(tema, codigoTema, mapa, opcoes) {
 
 // Modo anéis: mesmo aneis.js e mesmos temas do gerador em Python.
 async function criarAneis(tema, codigoTema, mapa, opcoes) {
-  const motor = await texto('aneis.js');
+  const motor = await texto('motor/aneis.js');
   const canvas = document.createElement('canvas');
   const n = JSON.stringify(tema);
   return new Function('mapa', 'opcoes', 'canvas', `const TEMAS_ANEIS={};\n${codigoTema}\n${motor}\n
@@ -182,9 +182,9 @@ async function faixasDoTrecho(arquivo, inicio, dur, n) {
 const resumoFaixas = m => !m.faixas ? '' : `\nToques por faixa: ${Object.entries(m.faixas).map(([k, n]) => `${k} ${n}`).join(', ')}.` +
   (m.partes ? `\nEm destaque: ${m.partes.map(p => `${Math.round(p.inicio)}-${Math.round(p.fim)} s ${p.quem}`).join(', ')}.` : '') + (m.aviso ? `\n${m.aviso}` : '');
 
-// temas publicados de cada modo (temas/lista.json, temas-aneis/lista.json e temas-setas/lista.json)
+// temas publicados de cada modo (temas/MODO/lista.json)
 const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)', setas: 'Automático (neon)', faixas: 'Automático (neon)' };
-const LISTAS = { botoes: 'temas/lista.json', aneis: 'temas-aneis/lista.json', setas: 'temas-setas/lista.json', faixas: 'temas-faixas/lista.json' };
+const LISTAS = { botoes: 'temas/botoes/lista.json', aneis: 'temas/aneis/lista.json', setas: 'temas/setas/lista.json', faixas: 'temas/faixas/lista.json' };
 function trocarModo() {
   parar(); projeto = null; ocupar(false); $('baixar').hidden = $('baixar-capa').hidden = true; $('arquivo-tema').value = '';
   const modo = $('modo').value;
@@ -257,7 +257,7 @@ $('montar').onclick = async () => {
       if (meu) {
         codigo = await meu.text(); tema = (codigo.match(/TEMAS_ANEIS\.(\w+)\s*=/) || [])[1];
         if (!tema) throw new Error('Esse arquivo não parece um tema de anéis (faltou TEMAS_ANEIS.nome = …).');
-      } else codigo = await texto(`temas-aneis/${tema}.js`);
+      } else codigo = await texto(`temas/aneis/${tema}.js`);
       diz('Montando os anéis…'); await new Promise(r => setTimeout(r, 30));
       const abrir = $('abrir').value.split(/[,; ]+/).filter(Boolean).map(Number).filter(Number.isFinite);
       const motor = await criarAneis(tema, codigo, mapa, { semente: Number($('semente').value) || 7, abrir });
@@ -272,7 +272,7 @@ $('montar').onclick = async () => {
       if (meu) {
         codigo = await meu.text(); tema = (codigo.match(/TEMAS_FAIXAS\.(\w+)\s*=/) || [])[1];
         if (!tema) throw new Error('Esse arquivo não parece um tema de 4 faixas (faltou TEMAS_FAIXAS.nome = …).');
-      } else codigo = await texto(`temas-faixas/${tema}.js`);
+      } else codigo = await texto(`temas/faixas/${tema}.js`);
       diz('Montando as 4 faixas…'); await new Promise(r => setTimeout(r, 30));
       const motor = await criarFaixas(tema, codigo, mapa, { semente: Number($('semente').value) || 7, dificuldade: $('dificuldade').value });
       projeto = { ...motor, mapa: { ...mapa, dourados: motor.D.dourados }, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
@@ -286,7 +286,7 @@ $('montar').onclick = async () => {
       if (meu) {
         codigo = await meu.text(); tema = (codigo.match(/TEMAS_SETAS\.(\w+)\s*=/) || [])[1];
         if (!tema) throw new Error('Esse arquivo não parece um tema de setas (faltou TEMAS_SETAS.nome = …).');
-      } else codigo = await texto(`temas-setas/${tema}.js`);
+      } else codigo = await texto(`temas/setas/${tema}.js`);
       diz('Montando a coreografia…'); await new Promise(r => setTimeout(r, 30));
       const motor = await criarSetas(tema, codigo, mapa, { semente: Number($('semente').value) || 7 });
       projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
@@ -302,7 +302,7 @@ $('montar').onclick = async () => {
       if (!tema) throw new Error('Esse arquivo não parece um tema (faltou TEMAS.nome = …).');
     } else {
       if (tema === 'auto') tema = temaAutomatico(y, mapa.bpm);
-      codigo = await texto(`temas/${tema}.js`);
+      codigo = await texto(`temas/botoes/${tema}.js`);
     }
     diz('Desenhando o cenário…'); await new Promise(r => setTimeout(r, 30));
     const t1 = $('t1').value.trim(), t2 = $('t2').value.trim();

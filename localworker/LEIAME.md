@@ -10,7 +10,7 @@ Saída: saida/video.mp4 (1080x1920, 30 fps) e saida/video.html (o código do ví
 
 Opções:
 - --trecho auto          escolhe sozinho o começo e a duração (mínimo 60 s; mude com --minimo)
-- --tema nome            qualquer arquivo da pasta temas/ (auto escolhe entre inferno, neon e praia)
+- --tema nome            qualquer arquivo da pasta ../temas/botoes/ (auto escolhe entre inferno, neon e praia)
 - --info                 mostra BPM, energia e momentos dourados, sem gerar vídeo
 - --bpm 92               força o andamento, se a detecção errar
 - --dourados 12.5,40,71   escolhe os momentos dourados à mão (o padrão é automático)
@@ -23,19 +23,20 @@ Opções:
 - --foto 5,12.3           só desenha esses segundos em PNG, para testar rápido
 - --crf 22                qualidade: menor = melhor e mais pesado
 
-- --modo aneis             bola presa em anéis (temas em ../temas-aneis/; auto = neon)
+- --modo aneis             bola presa em anéis (temas em ../temas/aneis/; auto = neon)
 - --semente 7              modo anéis: o mesmo número dá o mesmo vídeo
 - --abrir 16,32            modo anéis: escolhe quando a música abre (segundos do trecho)
-- --modo setas             dança com quatro setas e um dançarino (temas em ../temas-setas/; auto = neon); --semente muda a coreografia; o tema blefe é em 3D (WebGL2) e fica bem mais lento sem placa de vídeo
+- --modo setas             dança com quatro setas e um dançarino (temas em ../temas/setas/; auto = neon); --semente muda a coreografia; o tema blefe é em 3D (WebGL2) e fica bem mais lento sem placa de vídeo
 
 Arquivos:
-- analisar.py: batida, botões e momentos dourados
-- motor.js: pista em perspectiva, botões, impacto, efeito dourado, placar
-- temas/: um arquivo por tema (céu, chão, borda, cenário, ícones e quem aperta); _comum.js tem as peças compartilhadas
+- gerar.py, publicar_tema.py, download_mp3.py e download_mp4.py: os comandos
+- nucleo/: módulos usados pelos comandos (analisar.py: batida, botões e momentos dourados; um arquivo por modo; separar.py: IA)
+- ../motor/: o desenho dos vídeos, o mesmo da página (botoes.js: pista em perspectiva, botões, impacto, efeito dourado, placar)
+- ../temas/botoes/: um arquivo por tema (céu, chão, borda, cenário, ícones e quem aperta); comum.js tem as peças compartilhadas
 
 ## Presets 3D de setas por década e gênero
 
-`anos70`, `rock80`, `rock90`, `dance90`, `pop2000`, `punk2000`, `edm` (o dos anos 80 pop é o `beco`), `rock60`, `rap90`, `trap`, `funk`, `reggaeton`, `kpop`, `sertanejo`, `samba` e `reggae`. A base comum fica em `presets3d.js`, na raiz; cada tema em `temas-setas/` só define cores, cenário, personagem e mascotes.
+`anos70`, `rock80`, `rock90`, `dance90`, `pop2000`, `punk2000`, `edm` (o dos anos 80 pop é o `beco`), `rock60`, `rap90`, `trap`, `funk`, `reggaeton`, `kpop`, `sertanejo`, `samba` e `reggae`. A base comum fica em `motor/presets3d.js`; cada tema em `temas/setas/` só define cores, cenário, personagem e mascotes.
 
 ## Separar as faixas (opcional, com IA no seu computador)
 

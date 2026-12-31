@@ -1,4 +1,4 @@
-// Modo "anéis", usado pela página e pelo gerador em Python. O tema vem de temas-aneis/NOME.js.
+// Modo "anéis", usado pela página e pelo gerador em Python. O tema vem de temas/aneis/NOME.js.
 // Tudo é função do tempo, do mapa da música e da semente: os mesmos dados dão o mesmo vídeo.
 const W = 540, H = 960, CX = 270, CY = 500, R0 = 80, SP = 7.5, PASSO = 1.5, VISIVEIS = 66, TAU = Math.PI * 2, TOTAL = 5000;
 const clamp = x => Math.min(1, Math.max(0, x)), sm = x => { x = clamp(x); return x * x * (3 - 2 * x); };

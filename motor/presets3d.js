@@ -1,4 +1,4 @@
-// Base comum dos presets 3D do modo setas (por década e gênero). Cada preset em temas-setas/NOME.js chama presetSetas(ctx, A => config)
+// Base comum dos presets 3D do modo setas (por década e gênero). Cada preset em temas/setas/NOME.js chama presetSetas(ctx, A => config)
 // e define só o que muda: fundo, cenário, figurino, mascotes das setas, figurantes, objetos da frente, cores e textos.
 const presetSetas = (ctx, config) => {
   const { g, W, H, CX, TAU, hash, pulso, sm, clamp, D, palco3d } = ctx;

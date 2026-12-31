@@ -1,9 +1,11 @@
-"""Uso: python gerar.py musica.mp3 [--tema auto|nome de um arquivo em temas/] [--titulo "LINE 1|LINE 2"]
+"""Uso: python gerar.py musica.mp3 [--tema auto|nome de um arquivo em ../temas/MODO/] [--titulo "LINE 1|LINE 2"]
        [--trecho auto] [--inicio 0] [--duracao 60] [--dourados 12.5,40] [--saida pasta]"""
 import argparse, base64, json, os, subprocess, sys, time
 from multiprocessing import Pool
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.dirname(AQUI)   # motor/ e temas/ são os mesmos da página
+sys.path.insert(1, os.path.join(AQUI, "nucleo"))
 
 def abrir(p):
     try: return p.chromium.launch(channel="chrome")
@@ -11,7 +13,7 @@ def abrir(p):
 
 def por_popup(pg, tipo, dourados, dur, modo):
     """Carrega o popup.js na página e devolve em que segundo ele entra (None = sem popup)."""
-    pg.add_script_tag(path=os.path.join(os.path.dirname(AQUI), "popup.js"))
+    pg.add_script_tag(path=os.path.join(RAIZ, "motor", "popup.js"))
     return pg.evaluate("a => configurarPopup(...a)", [tipo, dourados, dur, modo])
 
 def pagina(p, html):
@@ -45,7 +47,7 @@ EXIGE = """nevoa nevoaMax amb vinheta cores destaque barra intro unidade elogios
 prepara ceu neblina nObjetos objeto poste particula apertador""".split()
 
 def temas():
-    return sorted(f[:-3] for f in os.listdir(os.path.join(AQUI, "temas")) if f.endswith(".js") and f[0] != "_")
+    return sorted(f[:-3] for f in os.listdir(os.path.join(RAIZ, "temas", "botoes")) if f.endswith(".js") and f != "comum.js")
 
 def info(o, y, mapa):
     """Resumo da música, para escolher o clima do tema."""
@@ -59,7 +61,7 @@ def info(o, y, mapa):
         energia_ao_longo=[round(float(e[i:i+n].mean()), 2) for i in range(0, len(e), n)]), ensure_ascii=False, indent=1))
 
 def montar_html(o, mapa, tema, destino):
-    ler = lambda n: open(os.path.join(AQUI, n), encoding="utf-8").read()
+    ler = lambda n: open(os.path.join(RAIZ, n), encoding="utf-8").read()
     tit = ""
     if o.titulo:
         l = (o.titulo.split("|") + [""])[:2]
@@ -69,11 +71,11 @@ def montar_html(o, mapa, tema, destino):
 <style>body{{margin:0;background:#000;display:grid;place-items:center;height:100vh}}canvas{{height:100vh;image-rendering:pixelated}}</style>
 <canvas id="c"></canvas>
 <script>const DADOS={json.dumps(dict(tema=tema, mapa=mapa))};</script>
-<script>{ler('temas/_comum.js')}
-{ler('temas/' + tema + '.js')}
+<script>{ler('temas/botoes/comum.js')}
+{ler('temas/botoes/' + tema + '.js')}
 {tit}</script>
 <script>const FALTA={json.dumps(EXIGE)}.filter(k=>TEMAS[DADOS.tema][k]===undefined);if(FALTA.length)throw new Error("o tema não define: "+FALTA.join(", "));</script>
-<script>{ler('motor.js')}
+<script>{ler('motor/botoes.js')}
 if(!navigator.webdriver){{const t0=performance.now();(function f(){{desenhar(((performance.now()-t0)/1000)%M.duracao);requestAnimationFrame(f)}})()}}</script>""")
 
 def faixa_picos(tempos, dur, taxa=48000):

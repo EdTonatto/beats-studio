@@ -1,4 +1,4 @@
-// Efeito sonoro do acerto dourado (mesmas contas do localworker/efeitos.py).
+// Efeito sonoro do acerto dourado (mesmas contas do localworker/nucleo/efeitos.py).
 // Um sopro que sobe antes, a pancada grave no acerto e um acorde de sinos afinado na nota da música, com brilhos nos dois lados.
 const TAU = 2 * Math.PI, ANTES = .4, DEPOIS = 1.8;
 const sorteio = s => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
