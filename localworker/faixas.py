@@ -1,6 +1,6 @@
 """Modo 4 faixas (dois dedões) no computador: usa o mesmo faixas.js e os mesmos temas da página."""
 import base64, os, subprocess
-from analisar import carregar, analisar
+from analisar import carregar, analisar, reservar_cta
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FPS = 30
@@ -64,6 +64,7 @@ def gerar(o):
         stems = separar(o.musica, o.inicio, o.duracao, o.saida, nome=modelo_para(o.seguir))
     mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, stems, vias=4, livres=True)
     mapa["graves"] = o.graves
+    reservar_cta(mapa, o.cta)
     if stems is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     nome = o.nome or os.path.splitext(os.path.basename(o.musica))[0]
     with sync_playwright() as p:

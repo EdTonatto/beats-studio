@@ -75,6 +75,17 @@ function desenharMarca(g, t, modo, escala = 1) {
 const CTA_DUR = 3.5;
 const CTA_TEXTOS = { en: ['Liked it?', 'Which song do you want next?', 'COMMENT BELOW'], pt: ['Gostou?', 'Qual música você quer ver agora?', 'COMENTA AÍ'] };
 const CTA = { idioma: 'en', dur: 0 };
+// o cartão só entra com a tela sem botão: tira os toques do fim e encurta o "segurar" que passaria por baixo dele
+function reservarCTA(mapa, idioma) {
+  const dur = mapa.duracao; if (!CTA_TEXTOS[idioma] || dur < 10) return mapa;
+  const fim = dur - CTA_DUR - .3;
+  mapa.notas = mapa.notas.filter(n => n.t <= fim);
+  for (const n of mapa.notas) if (n.d && n.t + n.d > fim) n.d = fim - n.t >= .3 ? Math.round((fim - n.t) * 1000) / 1000 : 0;
+  const fica = mapa.dourados.map(o => o <= fim);
+  mapa.dourados = mapa.dourados.filter((_, i) => fica[i]);
+  if (mapa.tons) mapa.tons = mapa.tons.filter((_, i) => fica[i]);
+  return mapa;
+}
 function desenharCTA(g, t, dur, idioma, escala = 1) {
   const textos = CTA_TEXTOS[idioma], s = t - (dur - CTA_DUR);
   if (!textos || dur < 10 || s < 0) return;

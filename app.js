@@ -89,7 +89,12 @@ for (const [id, qual] of [['arroba-marca', 'marca'], ['arroba-popup', 'popup']])
   campo.oninput = () => { ARROBAS[qual] = arroba(campo.value); try { localStorage.setItem(id, ARROBAS[qual]); } catch {} $('baixar').hidden = true; };
   campo.onchange = () => { campo.value = ARROBAS[qual]; };
 }
-$('cta').onchange = () => { $('baixar').hidden = true; };
+let ctaMontado = true;   // ligar ou desligar a chamada muda os botões do fim: precisa montar de novo
+$('cta').onchange = () => {
+  $('baixar').hidden = true;
+  if (!projeto || aneis() || ($('cta').value !== 'nao') === ctaMontado) return;
+  parar(); projeto = null; ocupar(false); diz('Toque em "Montar prévia" de novo para ajustar os botões do final.');
+};
 function popup(g, p, t, largura) {
   desenharMarca(g, t, $('modo').value, largura / 1080);   // marca d'água do canal, sempre
   desenharCTA(g, t, p.dur, $('cta').value, largura / 1080);   // chamada no final
@@ -284,6 +289,8 @@ $('montar').onclick = async () => {
     if (separadas) { diz('Marcando os botões…'); await new Promise(r => setTimeout(r, 30)); }
     const mapa = analisar(y, { bpmFixo, faixas: separadas, setas: setas(), dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
     mapa.graves = $('graves').value;
+    if (!aneis()) reservarCTA(mapa, $('cta').value);   // os botões acabam antes da chamada final
+    ctaMontado = $('cta').value !== 'nao';
 
     const meu = $('arquivo-tema').files[0];
     if (aneis()) {

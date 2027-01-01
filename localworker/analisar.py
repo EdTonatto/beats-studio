@@ -810,6 +810,21 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
         tipos_de_som(S, f, fps, notas)
     return fechar(notas, ouros)
 
+CTA_DUR = 3.5   # o mesmo do popup.js
+
+def reservar_cta(mapa, idioma):
+    """A chamada final só entra com a tela sem botão: tira os toques do fim e encurta o "segurar" que passaria por baixo."""
+    dur = mapa["duracao"]
+    if idioma == "nao" or dur < 10: return mapa
+    fim = dur - CTA_DUR - .3
+    mapa["notas"] = [n for n in mapa["notas"] if n["t"] <= fim]
+    for n in mapa["notas"]:
+        if n["d"] and n["t"] + n["d"] > fim: n["d"] = round(fim - n["t"], 3) if fim - n["t"] >= .3 else 0
+    fica = [o <= fim for o in mapa["dourados"]]
+    for k in ("dourados", "tons"):
+        if k in mapa: mapa[k] = [v for v, ok in zip(mapa[k], fica) if ok]
+    return mapa
+
 def escolher_tema(y, mapa):
     S = np.abs(np.fft.rfft(y[:SR*120]))
     f = np.fft.rfftfreq(len(y[:SR*120]), 1/SR)

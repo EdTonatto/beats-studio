@@ -91,7 +91,7 @@ def faixa_picos(tempos, dur, taxa=48000):
     return y
 
 def main():
-    from analisar import carregar, analisar, escolher_tema, sugerir_trecho
+    from analisar import carregar, analisar, escolher_tema, sugerir_trecho, reservar_cta
     a = argparse.ArgumentParser()
     a.add_argument("musica"); a.add_argument("--tema", default="auto"); a.add_argument("--titulo")
     a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
@@ -155,6 +155,7 @@ def main():
     mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas,
                     vias=4 if o.modo in ("setas", "faixas") else 2, livres=o.modo == "faixas")
     mapa["graves"] = o.graves
+    reservar_cta(mapa, o.cta)
     if faixas is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     if o.info: return info(o, y, mapa)
     tema = escolher_tema(y, mapa) if o.tema == "auto" else o.tema
