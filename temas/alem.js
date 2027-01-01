@@ -1,4 +1,4 @@
-/* ================= ALEM: paraíso cedo demais, alma que quer voltar, mãos de esqueleto ================= */
+/* ================= ALEM: paraíso cedo demais, alma que quer voltar, pés de esqueleto ================= */
 TEMAS.alem={
   nevoa:'#1c2350',nevoaMax:.72,amb:1,vinheta:.48,
   cores:[['#ff2f4f','#7a0620','#ffc4cc'],['#35c4ff','#07477c','#d4f4ff']],destaque:'#8ff7e4',barra:'#b9c8ff',
@@ -129,18 +129,28 @@ TEMAS.alem={
     if(i%2){elipse(0,0,z*1.5,z*.55,i%4===1?'#fff':c[2],'#090a18',0,2);linha([[-z*1.7,0],[z*1.3,0]],c[0],1.5)}else estrela(0,0,z,'#fff',c[0],4,.3);g.restore()},
   frente(t,p,e,i){for(let k=0;k<11;k++){const f=mod(t*(.045+rnd(k)*.05)+rnd(k+9),1),x=(k%2?W-38:38)+(rnd(k+2)-.5)*56+Math.sin(t*1.4+k)*22,y=f*H*.95,z=7+rnd(k+4)*8;g.save();g.globalAlpha=Math.sin(f*3.14)*.7;g.translate(x,y);g.rotate(Math.sin(t*1.4+k)*.8);
     elipse(0,0,z*1.5,z*.45,'#eef2ff');linha([[-z*1.8,0],[z*1.3,0]],'#8d98c8',1.5);g.restore()}},
-  // quem aperta: mão de esqueleto com aura de alma
+  // quem aperta: pé de esqueleto (esquerdo; o motor espelha para o direito) com aura de alma
   apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#090a18',[c,esc_,cl]=cor,B='#e9ecf8',S='#a9b0cc';
-    luz(0,-90,112,170,c,.55);
-    poli([[-46,84],[-40,8],[40,8],[46,84]],'#1c1a2e',E,6);for(const x of [-28,0,28]){linha([[x,80],[x*.9,30]],'#332e52',5)}
-    for(const s of [-1,1]){linha([[s*13,10],[s*9,-52]],E,19);linha([[s*13,10],[s*9,-52]],B,11);linha([[s*13+3,8],[s*9+3,-50]],S,3)}
-    for(const [x,y] of [[-16,-56],[2,-60],[18,-54],[-8,-70],[10,-72]])elipse(x,y,11,10,B,E,0,4);
-    const dedos=[[[-20,-62],[-60,-88],[-76,-118],[-80,-142]],[[-12,-74],[-28,-120],[-33,-160],[-34,-192]],[[8,-76],[16,-128],[19,-170],[20,-206]],[[20,-66],[50,-106],[62,-138],[68,-168]]];
-    for(const q of dedos){const p=q.map(([x,y],i)=>[x,y+(a&&i===3?10:0)]);
-      for(let i=0;i<3;i++){const [x0,y0]=p[i],[x1,y1]=p[i+1],m=[x0+(x1-x0)*.88,y0+(y1-y0)*.88];linha([[x0,y0],m],E,i?19:22);linha([[x0,y0],m],B,i?11:14);linha([[x0+4,y0],[m[0]+4,m[1]]],S,3);elipse(x0,y0,9-i,9-i,B,E,0,3)}
-      const [x,y]=p[3];elipse(x,y,a?14:11,a?13:12,B,E,0,4);elipse(x,y+1,a?7:5,a?6:5,c);luz(x,y,a?34:24,a?34:24,c,a?1:.75);elipse(x-3,y-4,3,2,'#fff')}
-    poli([[-44,4],[44,4],[42,36],[-42,36]],'#2e2a48',E,5);ret(-40,7,80,4,'#57508a');for(let i=0;i<5;i++)poli([[-38+i*17,29],[-31+i*17,12],[-24+i*17,29]],'#d4daf6',E,2);
-    ret(-42,40,84,8,c);ret(-42,40,84,3,cl)},{grao:.12,vol:.3})}
+    luz(0,-110,112,180,c,a?.7:.5);
+    // canela: tíbia grossa do lado de dentro e fíbula fina por fora
+    for(const [x0,x1,w] of [[10,7,27],[-19,-15,15]]){linha([[x0,84],[x1,-34]],E,w+9);linha([[x0,84],[x1,-34]],B,w);linha([[x0+w*.22,80],[x1+w*.22,-32]],S,3.5)}
+    // contorno da alma em forma de pé: arco para dentro (+x), dedão grande e dedos descendo para fora
+    const forma=()=>{g.beginPath();g.moveTo(-28,-22);g.bezierCurveTo(-52,-60,-64,-110,-62,-146);g.bezierCurveTo(-66,-176,-46,-186,-32,-184);g.bezierCurveTo(-24,-208,0,-212,6,-206);g.bezierCurveTo(8,-238,58,-240,60,-204);g.bezierCurveTo(68,-178,56,-158,44,-140);g.bezierCurveTo(20,-108,20,-76,32,-46);g.bezierCurveTo(36,-14,-18,-2,-28,-22);g.closePath()};
+    g.save();g.globalAlpha=a?.5:.34;forma();g.fillStyle=c;g.fill();g.restore();
+    forma();g.strokeStyle=E;g.lineWidth=7;g.stroke();forma();g.strokeStyle=cl;g.lineWidth=3;g.stroke();
+    // calcanhar, tornozelo e ossinhos do tarso
+    elipse(0,-34,27,23,B,E,0,4);elipse(7,-36,9,7,S);
+    for(const [x,y,rx,ry] of [[-18,-64,14,12],[5,-66,15,13],[22,-74,11,12],[-27,-84,11,11],[-9,-86,11,11],[10,-89,12,11]])elipse(x,y,rx,ry,B,E,0,3.5);
+    // cinco metatarsos e falanges curtas; o primeiro (dedão) é bem mais grosso
+    const dedos=[[[15,-98],[31,-162],[33,-188],[34,-210],21],[[0,-96],[5,-158],[6,-177],[7,-192],12],[[-11,-93],[-15,-148],[-17,-166],[-18,-180],11],[[-22,-89],[-33,-137],[-36,-153],[-38,-166],10],[[-31,-82],[-48,-123],[-51,-139],[-53,-151],10]];
+    for(const [p0,p1,p2,p3,w] of dedos){const p=[p0,p1,p2,p3].map(([x,y],i)=>[x,y+(a&&i>1?(i===3?9:4):0)]);
+      for(let i=0;i<3;i++){const [x0,y0]=p[i],[x1,y1]=p[i+1];linha([[x0,y0],[x1,y1]],E,w+6);linha([[x0,y0],[x1,y1]],B,w-2);if(!i)linha([[x0+w*.18,y0],[x1+w*.18,y1]],S,2.5)}
+      for(const i of [1,2])elipse(p[i][0],p[i][1],w*.52,w*.44,B,E,0,2.5);
+      const [x,y]=p[3],r=w*.62+(a?2:0);elipse(x,y,r,r,B,E,0,3.5);elipse(x,y+1,r*.5,r*.46,c);luz(x,y,r*2.6,r*2.6,c,a?1:.7);elipse(x-2,y-3,2.5,2,'#fff')}
+    // barra da calça rasgada com corrente presa por fora
+    poli([[-46,84],[-43,22],[-30,34],[-18,14],[-4,32],[10,16],[24,34],[36,18],[44,28],[46,84]],'#1c1a2e',E,6);for(const x of [-26,2,28])linha([[x,80],[x*.95,46]],'#332e52',5);
+    ret(-43,52,87,10,c);ret(-43,52,87,3,cl);
+    for(let i=0;i<4;i++)elipse(-47-i*5,56+i*8,7,5,null,'#d4daf6',i*.9,3)},{grao:.12,vol:.3})}
 };
 
 /* ---------- padrão cheio: procissão de almas, catedral, órgão e portal de ossos ---------- */
