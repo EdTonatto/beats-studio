@@ -21,5 +21,6 @@
   {"id": "deserto", "nome": "Deserto (metal alternativo)"},
   {"id": "rebanho", "nome": "Rebanho (heavy metal)"},
   {"id": "espadas", "nome": "Espadas (rock, metal, faroeste)"},
-  {"id": "moshpit", "nome": "Mosh Pit (nu metal)"}
+  {"id": "moshpit", "nome": "Mosh Pit (nu metal)"},
+  {"id": "pranto", "nome": "Pranto (metalcore, emo)"}
 ]
