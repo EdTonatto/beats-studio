@@ -20,5 +20,6 @@
   {"id": "fenda", "nome": "Fenda (nu metal, metal)"},
   {"id": "deserto", "nome": "Deserto (metal alternativo)"},
   {"id": "rebanho", "nome": "Rebanho (heavy metal)"},
-  {"id": "espadas", "nome": "Espadas (rock, metal, faroeste)"}
+  {"id": "espadas", "nome": "Espadas (rock, metal, faroeste)"},
+  {"id": "moshpit", "nome": "Mosh Pit (nu metal)"}
 ]
