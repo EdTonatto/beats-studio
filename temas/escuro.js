@@ -124,9 +124,10 @@ TEMAS.escuro={
     elipse(0,-164,9,12,'#3a1418',E,0,3);linha([[44,-176],[50,-164]],'#8fd0ff',7);
     poli([[-50,-214],[-28,-254],[26,-256],[50,-214]],'#3fa9ff',E,5);linha([[14,-250],[62,-240],[70,-204]],E,24);linha([[14,-250],[62,-240],[70,-204]],'#3fa9ff',15);elipse(71,-196,13,13,'#fff',E,0,4)},
   // quem aperta: os pés descalços do insone, de pijama, pisando no escuro (esquerdo e direito)
-  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#04060c',[c,esc_,cl]=cor,P='#e8c3a8',P2='#c99c86',dentro=cor[0]===this.cores[0][0]?1:-1;
+  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#04060c',[c,esc_,cl]=cor,P='#e8c3a8',P2='#c99c86';
     luz(0,-100,112,170,c,a?.75:.45);
-    g.save();g.scale(dentro,1);
+    // desenha só o pé esquerdo: o motor espelha o da pista direita
+    g.save();
     // sola e peito do pé; o dedão fica do lado de dentro (+x)
     const pe=()=>{g.beginPath();g.moveTo(-34,-40);g.bezierCurveTo(-44,-86,-68,-118,-60,-166);g.bezierCurveTo(-42,-188,30,-200,54,-178);g.bezierCurveTo(66,-140,36,-108,34,-40);g.closePath()};
     // cinco dedos, do mindinho ao dedão
@@ -141,7 +142,7 @@ TEMAS.escuro={
     // barra do pijama na cor da pista, com listras e botão
     poli([[-48,84],[-42,-56],[42,-56],[48,84]],c,E,6);poli([[0,-56],[42,-56],[48,84],[6,84]],esc_);
     for(const x of [-24,0,24])linha([[x,-34],[x*1.12,80]],cl,5);
-    poli([[-48,-64],[48,-64],[50,-36],[-50,-36]],esc_,E,5);for(let i=-3;i<=3;i++)elipse(i*13,-36,8,8,cl,E,0,3);elipse(dentro*-30,-52,7,7,'#ffe29a',E,0,3);
+    poli([[-48,-64],[48,-64],[50,-36],[-50,-36]],esc_,E,5);for(let i=-3;i<=3;i++)elipse(i*13,-36,8,8,cl,E,0,3);elipse(-30,-52,7,7,'#ffe29a',E,0,3);
     if(a)for(const s of [-1,1]){luz(s*70,-60,36,30,cl,.9);for(let i=0;i<3;i++)brilho(s*(80+i*8),-60-i*30,8-i*2,cl)}},{grao:.14,vol:.34})}
 };
 
