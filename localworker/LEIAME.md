@@ -6,7 +6,7 @@ Precisa de Python 3 (numpy, playwright), ffmpeg e Google Chrome.
     python gerar.py musica.mp3
     python gerar.py musica.mp3 --tema neon --titulo "LINE ONE|LINE TWO" --inicio 30 --duracao 30
 
-Saída: saida/video.mp4 (1080x1920, 30 fps) e saida/video.html (o código do vídeo; abra no Chrome para ver a animação, sem som).
+Saída: saida/video.mp4 (1080x1920, 60 fps) e saida/video.html (o código do vídeo; abra no Chrome para ver a animação, sem som).
 
 Opções:
 - --trecho auto          escolhe sozinho o começo e a duração (mínimo 60 s; mude com --minimo)

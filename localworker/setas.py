@@ -3,7 +3,7 @@ import base64, os, subprocess
 from analisar import carregar, analisar, reservar_cta
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FPS = 30
+FPS = 60
 
 def temas():
     return sorted(f[:-3] for f in os.listdir(os.path.join(RAIZ, "temas-setas")) if f.endswith(".js"))

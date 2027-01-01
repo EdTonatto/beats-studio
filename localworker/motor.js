@@ -1,8 +1,8 @@
 // Motor gráfico. desenhar(t) monta qualquer instante t, sempre igual (determinístico).
-// Resolução interna 540x960 em pixel art; o gerar.py amplia 2x para 1080x1920.
+// Coordenadas em 540x960 (pixel art), desenhadas numa tela de 1080x1920.
 const W=540,H=960,HOR=300,HIT=770,ANTES=2.4,ZK=4.2;
 const M=DADOS.mapa,T=TEMAS[DADOS.tema];
-const tela=document.getElementById('c');tela.width=W;tela.height=H;
+const tela=document.getElementById('c');tela.width=2*W;tela.height=2*H;
 const tg=tela.getContext('2d',{willReadFrequently:true});
 let g=tg;                                   // contexto ativo (os sprites trocam por instantes)
 const TAU=Math.PI*2,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,k)=>a+(b-a)*k,suave=k=>{k=clamp(k);return k*k*(3-2*k)};
@@ -115,7 +115,7 @@ const repete=(y,fn)=>{for(const k of [-TH,0,TH]){g.save();g.translate(0,y+k);fn(
 function reduz(q,horiz){const w=horiz?q.w>>1:q.w,h=horiz?q.h:q.h>>1,d=new Uint8ClampedArray(w*h*4),pa=horiz?4:q.w*4;
   for(let j=0,o=0;j<h;j++)for(let i=0;i<w;i++){const s=horiz?(j*q.w+i*2)*4:(j*2*q.w+i)*4;for(let k=0;k<4;k++,o++)d[o]=(q.d[s+k]+q.d[s+k+pa]+1)>>1}return {d,w,h}}
 const texP=textura(T.pistaPx,{cor:T.pistaCor,luz:T.pistaLuz}),texC=textura(T.chaoPx,{cor:T.chaoCor,luz:T.chaoLuz});
-const solo=tg.createImageData(W,H-HOR),NV0=rgb(T.nevoa);
+const solo=tg.createImageData(W,H-HOR),soloC=Object.assign(document.createElement('canvas'),{width:W,height:H-HOR}),NV0=rgb(T.nevoa);
 /* ---------- atos: a cada dourado o clima (cor do céu, do chão e da névoa) muda ---------- */
 // T.atos=[[cor,força 0..1],...]; o primeiro trecho usa as cores originais do tema
 const ATOS=[null,...(T.atos||[])];
@@ -136,7 +136,7 @@ function desenhaSolo(t,p,e,go){const D=solo.data,gk=.35+e*.35+p.v*(.35+e*.9),ond
       else{d=C.d;const q=u/900;k=(pv+((q-Math.floor(q))*C.w|0))*4;if(au<LARG+34)m=.55+.45*(au-LARG)/34}
       const a=d[k+3]/255,b=m*(T.amb+a*(gk+(au>238&&au<LARG?corre*1.3:0)));
       D[o]=d[k]*b*cl*T0+NV[0]*nv+ou;D[o+1]=d[k+1]*b*cl*T1+NV[1]*nv+ou*.74;D[o+2]=d[k+2]*b*cl*T2+NV[2]*nv+ou*.16;D[o+3]=255}}
-  g.putImageData(solo,0,HOR)}
+  soloC.getContext('2d').putImageData(solo,0,0);g.drawImage(soloC,0,HOR)}
 
 /* ---------- cenário ---------- */
 // Peças cheias do tema (todas opcionais). Cada peça é {w,h,d(a,c)}: d desenha com a base em 0,0 e altura negativa,
@@ -322,14 +322,14 @@ function placar(t,p,go){const k=clamp(t/M.duracao),c=T.cores[0];g.drawImage(BARR
 NOT.sort((a,b)=>a.t-b.t);
 const VIN=em(nova(W,H),()=>{const q=g.createRadialGradient(W/2,H*.52,H*.34,W/2,H*.52,H*.66);q.addColorStop(0,'rgba(0,0,0,0)');q.addColorStop(1,`rgba(0,0,8,${T.vinheta})`);g.fillStyle=q;g.fillRect(0,0,W,H)});
 function desenhar(t){const p=pulso(t),e=energia(t),go=ouroDe(t),E=[estado(0,t),estado(1,t)],i=intensidade(t);
-  g=tg;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;
+  g=tg;g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;
   poeAto(t,go);T.ceu(t,p,e,i,go,vira(t));tingeCeu();desenhaSolo(t,p,e,go);
   // tremida da câmera (o fundo já cobre a tela toda)
   let tr=0;for(const q of E)if(q.d<.18)tr=Math.max(tr,(1-q.d/.18)*2.5);if(go<.5)tr=(1-go/.5)*9;
-  const qd=Math.floor(t*30);if(tr>.3){const dx=Math.round((rnd(qd)-.5)*2*tr),dy=Math.round((rnd(qd+50)-.5)*2*tr);g.drawImage(tela,dx,dy);g.translate(dx,dy)}
+  const qd=Math.floor(t*30);if(tr>.3){const dx=Math.round((rnd(qd)-.5)*2*tr),dy=Math.round((rnd(qd+50)-.5)*2*tr);g.drawImage(tela,dx,dy,W,H);g.translate(dx,dy)}
   T.neblina(t,p,e,i);fogos(t,go);voo(t,p,go);cenario(t,p,e,go);if(go<1.7)ouroFundo(go);
   notas(t,p);impactoBaixo(t,E);apertadores(t,E);impactoAlto(t,E);
-  g.setTransform(1,0,0,1,0,0);T.frente&&T.frente(t,p,e,i);g.drawImage(VIN,0,0);
+  g.setTransform(2,0,0,2,0,0);T.frente&&T.frente(t,p,e,i);g.drawImage(VIN,0,0);
   ouroFrente(t,go);placar(t,p,go)}
 window.desenhar=desenhar;
 window.quadro=t=>{desenhar(t);return tela.toDataURL('image/png').slice(22)};
@@ -361,7 +361,7 @@ function capa(info){
   // instante com a pista mais reta
   let t=3,m=9;for(let q=3;q<Math.max(4,M.duracao-3);q+=.1){const k=Math.abs(vira(q));if(k<m){m=k;t=q}}
   const p={v:.5,n:1},e=.9;
-  g=tg;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;
+  g=tg;g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;
   TINTA=[1,1,1];NV=NV0;T.ceu(t,p,e,1,9,vira(t));desenhaSolo(t,p,e,9);T.neblina(t,p,e,1);cenario(t,p,e,9);notas(t,p);
   apertadores(t,[{press:0,sobe:0,d:99},{press:0,sobe:0,d:99}]);T.frente&&T.frente(t,p,e,1);g.drawImage(VIN,0,0);
   const q=g.createLinearGradient(0,0,0,600);q.addColorStop(0,'rgba(5,2,12,.7)');q.addColorStop(.7,'rgba(5,2,12,.5)');q.addColorStop(1,'rgba(5,2,12,0)');g.fillStyle=q;g.fillRect(0,0,W,600);

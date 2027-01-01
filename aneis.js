@@ -61,8 +61,8 @@ const CORTES = [750, 1100, 1700, 2800];   // Hz; o nível 4 é o som sem filtro
 
 // ---------- desenho ----------
 function motorAneis(canvas, D, fabrica) {
-  canvas.width = W; canvas.height = H;
-  const g = canvas.getContext('2d');
+  canvas.width = 2 * W; canvas.height = 2 * H;                 // desenha direto em 1080 x 1920
+  const g = canvas.getContext('2d'); g.scale(2, 2); g.imageSmoothingQuality = 'high';
   const hash = (a, b = 0) => { let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + D.seed * 7919, 0xc2b2ae35); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
   const disco = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
   const txt = (s, x, y, sz, cor, borda = 5) => {

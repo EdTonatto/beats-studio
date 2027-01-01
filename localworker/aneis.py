@@ -4,7 +4,7 @@ import numpy as np
 from analisar import carregar, analisar, importancia
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FPS, TAXA = 30, 48000
+FPS, TAXA = 60, 48000
 
 def temas():
     return sorted(f[:-3] for f in os.listdir(os.path.join(RAIZ, "temas-aneis")) if f.endswith(".js"))

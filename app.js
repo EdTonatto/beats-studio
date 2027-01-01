@@ -4,7 +4,7 @@ import { montarMP4 } from './mp4.js';
 import { separarFaixas, fecharSeparador, TAXA_SEPARADOR } from './separador.js';
 
 const $ = id => document.getElementById(id);
-const tela = $('tela'), FPS = 30;
+const tela = $('tela'), FPS = 60;
 let projeto = null, tocando = null, ocupado = false, bufferMusica = null, arquivoLido = null;
 
 const EXIGE = 'nevoa nevoaMax amb vinheta cores destaque barra intro unidade elogios ouroTxt icones texBotao pistaPx chaoPx prepara ceu neblina nObjetos objeto poste particula apertador'.split(' ');
@@ -39,7 +39,7 @@ async function criarFaixas(tema, codigoTema, mapa, opcoes) {
     return {canvas,D,desenhar:m.desenhar,capa:m.capa};`)(mapa, opcoes, canvas);
 }
 
-const aneis = () => $('modo').value === 'aneis', setas = () => $('modo').value === 'setas', suave = () => $('modo').value !== 'botoes';
+const aneis = () => $('modo').value === 'aneis', setas = () => $('modo').value === 'setas';
 
 // Modo setas (dança): mesmo setas.js e mesmos temas do gerador em Python.
 async function criarSetas(tema, codigoTema, mapa, opcoes) {
@@ -104,7 +104,7 @@ function popup(g, p, t, largura) {
 
 function pintar(t) {
   projeto.desenhar(t);
-  const g = tela.getContext('2d'); g.imageSmoothingEnabled = suave(); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+  const g = tela.getContext('2d'); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
   popup(g, projeto, t, tela.width);
 }
 
@@ -252,9 +252,9 @@ $('capa').onclick = () => {
   try {
     try { localStorage.setItem('slogan', $('slogan').value); } catch {}
     projeto.capa({ musica: $('nome-musica').value, banda: $('nome-banda').value, slogan: $('slogan').value });
-    const g = tela.getContext('2d'); g.imageSmoothingEnabled = suave(); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
+    const g = tela.getContext('2d'); g.drawImage(projeto.canvas, 0, 0, tela.width, tela.height);
     const grande = document.createElement('canvas'); grande.width = 1080; grande.height = 1920;
-    const x = grande.getContext('2d'); x.imageSmoothingEnabled = suave(); x.drawImage(projeto.canvas, 0, 0, 1080, 1920);
+    const x = grande.getContext('2d'); x.drawImage(projeto.canvas, 0, 0, 1080, 1920);
     grande.toBlob(blob => {
       const a = $('baixar-capa'); entrega(a, blob, `${projeto.nome}-capa.png`); a.textContent = `Baixar ${a.download}`;
     }, 'image/png');
@@ -414,8 +414,8 @@ async function medirAtrasoAac(config) {
 async function exportar(p, progresso) {
   if (!window.VideoEncoder || !window.AudioEncoder) throw new Error('Este navegador não gera MP4. Use o Chrome ou o Edge no computador.');
   let erro = null;
-  const cfgV = { codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8_000_000, framerate: FPS, avc: { format: 'avc' } };
-  if (!(await prazo(VideoEncoder.isConfigSupported(cfgV), 10, 'preparar o vídeo')).supported) throw new Error('Este navegador não codifica H.264 em 1080x1920. Use o Chrome ou o Edge.');
+  const cfgV = { codec: 'avc1.64002a', width: 1080, height: 1920, bitrate: 12_000_000, framerate: FPS, avc: { format: 'avc' } };
+  if (!(await prazo(VideoEncoder.isConfigSupported(cfgV), 10, 'preparar o vídeo')).supported) throw new Error('Este navegador não codifica H.264 em 1080x1920 a 60 fps. Use o Chrome ou o Edge.');
   const audio = await configAudio(), pular = audio.nome === 'aac' ? await medirAtrasoAac(audio.config) : 0;   // Opus já traz esse dado no próprio formato
 
   // vídeo
@@ -425,14 +425,14 @@ async function exportar(p, progresso) {
     const dados = new Uint8Array(c.byteLength); c.copyTo(dados); quadros.push({ dados, chave: c.type === 'key', ts: c.timestamp });
   } });
   ve.configure(cfgV);
-  const grande = new OffscreenCanvas(1080, 1920), g = grande.getContext('2d'); g.imageSmoothingEnabled = suave();
+  const grande = new OffscreenCanvas(1080, 1920), g = grande.getContext('2d');
   const total = Math.floor(p.dur * FPS);
   for (let i = 0; i < total; i++) {
     if (erro) throw erro;
-    p.desenhar((i + .5) / FPS); g.imageSmoothingEnabled = suave(); g.drawImage(p.canvas, 0, 0, 1080, 1920);
+    p.desenhar((i + .5) / FPS); g.drawImage(p.canvas, 0, 0, 1080, 1920);
     popup(g, p, (i + .5) / FPS, 1080);
     const q = new VideoFrame(grande, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-    ve.encode(q, { keyFrame: i % 60 === 0 }); q.close();
+    ve.encode(q, { keyFrame: i % (2 * FPS) === 0 }); q.close();
     if (i % 5 === 0) { progresso(i / total, i); pintar(i / FPS); await respira(); }
     for (const desde = Date.now(); ve.encodeQueueSize > 8;) {
       if (erro) throw erro;
