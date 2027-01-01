@@ -15,13 +15,13 @@ header{grid-column:1/-1;border-bottom:4px solid var(--linha);padding-bottom:12px
 h1{font:700 34px/1 ui-monospace,Consolas,monospace;letter-spacing:2px;text-shadow:3px 3px 0 var(--rosa),-3px -1px 0 var(--ciano)}
 header p{color:var(--suave);margin-top:8px}
 fieldset{border:2px solid var(--linha);background:var(--painel);padding:16px;margin-bottom:16px}
-legend{font:700 13px ui-monospace,Consolas,monospace;color:var(--ouro);padding:0 6px}
+legend{text-transform:uppercase;font:700 13px ui-monospace,Consolas,monospace;color:var(--ouro);padding:0 6px}
 label{display:block;margin:8px 0 4px;color:var(--suave);font-size:13px}
 label.caixa{color:var(--texto);display:flex;gap:8px;align-items:center;cursor:pointer}label.caixa input{width:auto}
 input,select{width:100%;background:var(--fundo);color:var(--texto);border:2px solid var(--linha);padding:8px;font:inherit}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--ciano);outline-offset:1px}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-button{font:700 15px ui-monospace,Consolas,monospace;border:0;padding:12px 16px;cursor:pointer;background:var(--ouro);color:#1a1100;box-shadow:0 4px 0 #8a5a00}
+button{text-transform:uppercase;font:700 15px ui-monospace,Consolas,monospace;border:0;padding:12px 16px;cursor:pointer;background:var(--ouro);color:#1a1100;box-shadow:0 4px 0 #8a5a00}
 button.sec{background:var(--ciano);box-shadow:0 4px 0 #0b5570;color:#04242c}
 button:disabled{opacity:.4;cursor:default}
 .acoes{display:flex;gap:12px;flex-wrap:wrap}
@@ -41,7 +41,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
 </header>
 <div>
   <fieldset>
-    <legend>1. MÚSICA</legend>
+    <legend>1. Música</legend>
     <label for="musica">Áudio ou vídeo (mp3, wav, m4a, mp4)</label>
     <input type="file" id="musica">
     <label for="trecho">Trecho</label>
@@ -56,7 +56,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </div>
   </fieldset>
   <fieldset>
-    <legend>2. VISUAL</legend>
+    <legend>2. Visual</legend>
     <label for="modo">Modo</label>
     <select id="modo">
       <option value="botoes">Botões (estilo Guitar Hero)</option>
@@ -83,7 +83,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </div>
   </fieldset>
   <fieldset>
-    <legend>3. AJUSTES (opcional)</legend>
+    <legend>3. Ajustes <span style="text-transform:none">(opcional)</span></legend>
     <div data-modo="botoes faixas setas">
     <label for="dificuldade">Dificuldade</label>
     <select id="dificuldade">
@@ -145,7 +145,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </div>
   </fieldset>
   <fieldset>
-    <legend>4. CAPA</legend>
+    <legend>4. Capa</legend>
     <div class="par">
       <div><label for="nome-musica">Nome da música ("|" quebra a linha)</label><input id="nome-musica" maxlength="40"></div>
       <div><label for="nome-banda">Banda ou artista</label><input id="nome-banda" maxlength="30"></div>
@@ -154,16 +154,16 @@ a[hidden],[data-modo][hidden]{display:none!important}
     <input id="slogan" maxlength="26" value="TNTT BEATS CHALLENGE">
   </fieldset>
   <div class="acoes">
-    <button id="montar">MONTAR PRÉVIA</button>
+    <button id="montar">Montar prévia</button>
   </div>
   <p id="estado" role="status"></p>
 </div>
 <div>
   <canvas id="tela" width="540" height="960" aria-label="Prévia do vídeo"></canvas>
   <div class="acoes" style="margin-top:12px">
-    <button class="sec" id="tocar" disabled>TOCAR</button>
-    <button id="exportar" disabled>GERAR MP4</button>
-    <button class="sec" id="capa" disabled>GERAR CAPA</button>
+    <button class="sec" id="tocar" disabled>Tocar</button>
+    <button id="exportar" disabled>Gerar MP4</button>
+    <button class="sec" id="capa" disabled>Gerar capa</button>
   </div>
   <progress id="progresso" max="1" value="0" hidden></progress>
   <p id="estado-mp4" role="status"></p>

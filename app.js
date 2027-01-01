@@ -149,7 +149,7 @@ function faixaPicos(ctx, tempos, dur, canais) {
 function parar() {
   if (!tocando) return;
   cancelAnimationFrame(tocando.quadro); tocando.fonte.onended = null; tocando.fonte.stop(); tocando.picos?.stop(); tocando.ctx.close(); tocando = null;
-  $('tocar').textContent = 'TOCAR';
+  $('tocar').textContent = 'Tocar';
 }
 
 function ocupar(sim) {
@@ -370,7 +370,7 @@ $('tocar').onclick = () => {
   tocando = { ctx, fonte, picos };
   // o som sai do alto-falante um pouco depois do relógio do áudio (bastante em fone Bluetooth): desconta esse atraso
   const passo = () => { const atraso = ctx.outputLatency || ctx.baseLatency || 0; pintar(Math.min(p.dur, Math.max(0, ctx.currentTime - zero - atraso))); tocando.quadro = requestAnimationFrame(passo); };
-  fonte.onended = parar; passo(); $('tocar').textContent = 'PARAR';
+  fonte.onended = parar; passo(); $('tocar').textContent = 'Parar';
 };
 
 // no celular o codificador pode nunca responder: sem prazo, o botão fica parado sem dizer nada
