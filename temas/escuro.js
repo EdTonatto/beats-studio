@@ -123,17 +123,25 @@ TEMAS.escuro={
     elipse(0,-192,47,48,'#e8c3a8',E,0,5);for(const s of [-1,1]){elipse(s*18,-194,15,17,'#fff',E,0,3);elipse(s*18+9,-193,6,6,E);ret(s*18+10,-198,3,3,'#fff');linha([[s*7,-218],[s*30,-224]],'#5a3a2e',5)}
     elipse(0,-164,9,12,'#3a1418',E,0,3);linha([[44,-176],[50,-164]],'#8fd0ff',7);
     poli([[-50,-214],[-28,-254],[26,-256],[50,-214]],'#3fa9ff',E,5);linha([[14,-250],[62,-240],[70,-204]],E,24);linha([[14,-250],[62,-240],[70,-204]],'#3fa9ff',15);elipse(71,-196,13,13,'#fff',E,0,4)},
-  // quem aperta: a mão que tateia no escuro, com punho de camisola
-  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#04060c',[c,esc_,cl]=cor,P='#e8c3a8',P2='#c99c86';
+  // quem aperta: os pés descalços do insone, de pijama, pisando no escuro (esquerdo e direito)
+  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#04060c',[c,esc_,cl]=cor,P='#e8c3a8',P2='#c99c86',dentro=cor[0]===this.cores[0][0]?1:-1;
     luz(0,-100,112,170,c,a?.75:.45);
-    const dedo=(x0,y0,x1,y1,w)=>{linha([[x0,y0],[x1,y1]],E,w+10);linha([[x0,y0],[x1,y1]],P,w);linha([[x0+(x1-x0)*.45-w*.3,y0+(y1-y0)*.45],[x0+(x1-x0)*.45+w*.3,y0+(y1-y0)*.45]],P2,3);elipse(x1,y1-3,w*.28,w*.4,cl,E,0,2)};
-    const k=a?0:1;g.save();g.translate(0,-62);g.scale(.88,.75);
-    dedo(-40,-96,-66-k*4,-176,27);dedo(-16,-108,-24,-212,29);dedo(14,-108,22,-218,29);dedo(40,-94,66+k*4,-184,26);dedo(46,-42,86-k*6,-96,28);
-    poli([[-50,-20],[-58,-96],[-30,-124],[34,-124],[58,-92],[52,-20]],P,E,6);linha([[-26,-66],[6,-82],[34,-70]],P2,4);g.restore();
-    // manga da camisola com babados na cor da pista
-    poli([[-48,84],[-44,-78],[44,-78],[48,84]],c,E,6);poli([[0,-78],[44,-78],[48,84],[6,84]],esc_);for(const x of [-24,0,24])linha([[x,-44],[x*1.1,80]],esc_,4);
-    g.save();g.translate(0,-60);
-    for(let i=-3;i<=3;i++)elipse(i*16,-16+Math.abs(i)*2,13,17,cl,E,0,4);ret(-50,-2,100,11,c);linha([[-50,-2],[50,-2]],E,3);elipse(0,4,8,8,'#ffe29a',E,0,3);g.restore();
+    g.save();g.scale(dentro,1);
+    // sola e peito do pé; o dedão fica do lado de dentro (+x)
+    const pe=()=>{g.beginPath();g.moveTo(-34,-40);g.bezierCurveTo(-44,-86,-68,-118,-60,-166);g.bezierCurveTo(-42,-188,30,-200,54,-178);g.bezierCurveTo(66,-140,36,-108,34,-40);g.closePath()};
+    // cinco dedos, do mindinho ao dedão
+    const dedos=[[-49,-171,12,18],[-28,-181,13,21],[-5,-189,14,23],[18,-195,14,25],[45,-195,21,31]],k=a?3:0;
+    for(const [x,y,rx,ry] of dedos){elipse(x,y-k,rx+3,ry+3,E);}
+    pe();g.strokeStyle=E;g.lineWidth=9;g.stroke();g.fillStyle=P;g.fill();
+    for(const [x,y,rx,ry] of dedos){elipse(x,y-k,rx,ry,P);elipse(x,y-k-ry*.5,rx*.62,ry*.36,cl,E,0,2.5);linha([[x-rx*.5,y+ry*.45],[x+rx*.5,y+ry*.45]],P2,3)}
+    // tendões, arco e tornozelo
+    for(const [x0,x1] of [[-40,-16],[-18,-7],[4,2],[28,10]])linha([[x0,-150],[x1,-100]],P2,3);
+    g.beginPath();g.moveTo(28,-60);g.quadraticCurveTo(22,-100,44,-142);g.strokeStyle=P2;g.lineWidth=5;g.stroke();elipse(-27,-66,8,10,P2);
+    g.restore();
+    // barra do pijama na cor da pista, com listras e botão
+    poli([[-48,84],[-42,-56],[42,-56],[48,84]],c,E,6);poli([[0,-56],[42,-56],[48,84],[6,84]],esc_);
+    for(const x of [-24,0,24])linha([[x,-34],[x*1.12,80]],cl,5);
+    poli([[-48,-64],[48,-64],[50,-36],[-50,-36]],esc_,E,5);for(let i=-3;i<=3;i++)elipse(i*13,-36,8,8,cl,E,0,3);elipse(dentro*-30,-52,7,7,'#ffe29a',E,0,3);
     if(a)for(const s of [-1,1]){luz(s*70,-60,36,30,cl,.9);for(let i=0;i<3;i++)brilho(s*(80+i*8),-60-i*30,8-i*2,cl)}},{grao:.14,vol:.34})}
 };
 
