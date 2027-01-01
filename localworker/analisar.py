@@ -264,7 +264,7 @@ DEDAO_DA_FAIXA = (0, 2, 1, 3)                     # nas 4 faixas: bumbo e baixo 
 FOLGA_DEDAO = dict(normal=.22, medio=.16, dificil=.11)   # a mesma do faixas.js (NIVEL_F)
 
 BANDA_SUSTENTA = dict(baixo=(40, 300), guitarra=(250, 4000))   # onde procurar a nota que se sustenta
-PAUSA_HOLD = 1.0                                              # respiro entre uma nota de segurar e a próxima
+PAUSA_HOLD = 0.4                                              # respiro entre uma nota de segurar e a próxima
 
 def sustentacao(y, t, limite, banda=(60, 4000)):
     """Por quantos segundos a nota que começa em t continua soando (até o limite). Segue os harmônicos da
@@ -344,7 +344,7 @@ def sustentadas(y, pontos, batida, dur, ouros, banda=(60, 4000)):
         limite = min([batida * 4, dur - .4 - t] + [o - t - .25 for o in ouros if o > t])
         if limite < .4: continue
         d = sustentacao(y, t, limite, banda)
-        if d >= max(.4, batida * .75): saida.append((float(t), d))
+        if d >= max(.3, batida * .5): saida.append((float(t), d))
     return saida
 
 def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, dificuldade, dedoes=False):
@@ -412,7 +412,7 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
             h = mao(k)
             bumbos_depois = [b["t"] for b in escolhidos if b["k"] == 0 and mao(0) == h and b["t"] > t - folga_mao]
             d = min([d] + [u - t - folga_mao for u in bumbos_depois])   # o bumbo nunca sai
-            if d < max(.4, batida * .75) or any(t < fim + PAUSA_HOLD and ini < t + d + PAUSA_HOLD for ini, fim in feitos): continue
+            if d < max(.3, batida * .5) or any(t < fim + PAUSA_HOLD and ini < t + d + PAUSA_HOLD for ini, fim in feitos): continue
             feitos.append((t, t + d))
             # o que cairia no mesmo botão enquanto ele está preso sai
             escolhidos = [b for b in escolhidos if mao(b["k"]) != h or not t - folga_mao < b["t"] < t + d + folga_mao]
@@ -480,6 +480,32 @@ def notas_batida(y, S, f, batidas, ouros, batida, dur):
         notas.append(dict(t=round(t, 3), p=lado, d=0, dupla=False, g=float(1 - lado), f=round(float(v), 3), q=via, som=("bumbo", "caixa")[lado]))
     notas.sort(key=lambda n: (n["t"], n["p"]))
     return notas, sorted(certos)
+
+def notas_grito(bateria, voz, batidas, ouros, batida, dur):
+    """--seguir grito: um lado só bumbo; o outro segura enquanto a voz grita (nota forte que se sustenta) e toca a
+    caixa no resto. Sem --separar a "voz" é a música toda: um solo ou acorde forte e longo também segura."""
+    fps, f = SR / HOP, np.fft.rfftfreq(N, 1 / SR)
+    notas, certos = notas_batida(bateria, espectro_de(bateria), f, batidas, ouros, batida, dur)
+    V = espectro_de(voz)
+    forca = np.sqrt((V[:, (f >= 300) & (f < 4000)] ** 2).sum(1))
+    vivos = forca[forca > .05 * np.percentile(forca, 95)]
+    corte = .95 * np.percentile(vivos, 50) if len(vivos) else 0   # grito: da metade mais forte para cima
+    pontos = [t for t, _ in ataques_de(voz, 250, 4000)]
+    feitos = []
+    for t, d in sorted(sustentadas(voz, pontos, batida, dur, certos, (250, 4000)), key=lambda c: -c[1]):
+        trecho = forca[int(t * fps):int((t + d) * fps) + 1]
+        if t < 1.5 or not len(trecho) or trecho.mean() < corte: continue
+        if any(t < fim + .25 and ini < t + d + .25 for ini, fim in feitos): continue
+        feitos.append((t, t + d))
+    for t, fim in feitos:
+        notas = [n for n in notas if n["dupla"] or n["p"] != 1 or not t - .2 < n["t"] < fim + .2]
+        notas.append(dict(t=round(float(t), 3), p=1, d=round(float(fim - t), 3), dupla=False, g=0.0, f=1.0,
+                          q=2 + int(t / (batida * 2)) % 2, som="melodia"))
+    notas.sort(key=lambda n: (n["t"], n["p"]))
+    soltas = [n for n in notas if not n["dupla"]]
+    contagem = dict(bumbo=sum(n["p"] == 0 for n in soltas), caixa=sum(n["p"] == 1 and not n["d"] for n in soltas),
+                    grito=sum(n["d"] > 0 for n in soltas))
+    return notas, certos, contagem
 
 def envelope_instrumento(S, f, fps, instrumento):
     """Separa o que é pancada (bateria) do que é nota sustentada (baixo, guitarra) e devolve os ataques só desse som."""
@@ -600,6 +626,10 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
                     passo_energia=float(passo/fps), notas=notas,
                     dourados=[round(float(o), 3) for o in ouros],
                     tons=[tom_de(y, o) for o in ouros], **mais)
+    if seguir == "grito":
+        bateria, voz = (faixas["drums"], faixas["vocals"]) if faixas is not None else (y, y)
+        notas, ouros, contagem = notas_grito(bateria.astype(np.float32), voz.astype(np.float32), batidas_finas(beats, fps), ouros, batida, dur)
+        return fechar(notas, ouros, faixas=contagem)
     if faixas is not None and seguir in ("guitarra", "otimizado"):
         from melodia import notas_melodia
         notas, ouros, contagem = notas_melodia(y, faixas, batidas_finas(beats, fps), ouros, batida, dur, seguir, dificuldade, livres, setas=vias == 4 and not livres)

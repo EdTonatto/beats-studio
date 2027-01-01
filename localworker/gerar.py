@@ -93,8 +93,8 @@ def main():
     a.add_argument("musica"); a.add_argument("--tema", default="auto"); a.add_argument("--titulo")
     a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
     a.add_argument("--dourados", help="segundos dos momentos dourados, se quiser escolher à mão")
-    a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes", "batida", "otimizado"], default="tudo",
-                   help="qual instrumento os botões acompanham; batida = só bumbo e caixa, um de cada lado, sem toque inventado; otimizado = separa com IA e escolhe sozinho o que destacar a cada parte")
+    a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes", "batida", "grito", "otimizado"], default="tudo",
+                   help="qual instrumento os botões acompanham; batida = só bumbo e caixa, um de cada lado, sem toque inventado; grito = um lado só bumbo, o outro segura no vocal gritado e toca a caixa no resto (melhor com --separar); otimizado = separa com IA e escolhe sozinho o que destacar a cada parte")
     a.add_argument("--separar", action="store_true",
                    help="separa a música em faixas com o Demucs (IA local) antes de marcar os botões; botoes: bumbo e caixa; setas e faixas: bumbo, caixa, baixo e voz/melodia")
     a.add_argument("--graves", choices=["direita", "esquerda"], default="direita",
@@ -121,7 +121,7 @@ def main():
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
     if o.seguir == "otimizado": o.separar = True   # este modo depende das faixas separadas
     if o.separar and o.modo == "aneis": raise SystemExit("--separar vale só para os modos botoes, setas e faixas.")
-    if o.separar and o.seguir not in ("tudo", "bumbo", "guitarra", "otimizado"): raise SystemExit("Com --separar, --seguir aceita tudo (padrão), bumbo, guitarra ou otimizado.")
+    if o.separar and o.seguir not in ("tudo", "bumbo", "guitarra", "grito", "otimizado"): raise SystemExit("Com --separar, --seguir aceita tudo (padrão), bumbo, guitarra, grito ou otimizado.")
     sugestao = None
     if o.info or o.trecho == "auto":
         inteira = carregar(o.musica)

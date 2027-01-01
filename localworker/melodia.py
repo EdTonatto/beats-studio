@@ -164,7 +164,7 @@ def notas_melodia(y, faixas, batidas, ouros, batida, dur, seguir, dificuldade, d
         limite = min([batida * 4, dur - .4 - t] + [u - t - .08 for u in proximos[:1]] + [u - t - mao for u in depois[:1]]
                      + [c - t - .25 for c in certos if c > t])
         d = sustentacao(sons[k], t, limite, BANDA_SUSTENTA.get(k, (60, 4000))) if limite > 0 else 0.0
-        if d < max(.4, batida * .75): continue
+        if d < max(.3, batida * .5): continue
         segura[i], ult[h] = d, t + d
         fora |= {j for j, x in enumerate(escolhidos) if mao_de(x[2]) == h and t < x[0] < t + d + mao}
 

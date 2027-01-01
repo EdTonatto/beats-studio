@@ -109,7 +109,7 @@ function noSom(t, env, fps, batida) {
 
 // ---------- notas que se sustentam (mesmas contas do analisar.py) ----------
 const BANDA_SUSTENTA = { baixo: [40, 300], guitarra: [250, 4000] };   // onde procurar a nota que se sustenta
-const PAUSA_HOLD = 1;                                                 // respiro entre uma nota de segurar e a próxima
+const PAUSA_HOLD = .4;                                                // respiro entre uma nota de segurar e a próxima
 const mediana = v => { const o = Float64Array.from(v).sort(), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
 
 // Por quantos segundos a nota que começa em t continua soando (até o limite). Segue os harmônicos da própria nota e fica
@@ -206,7 +206,7 @@ function sustentadas(y, pontos, batida, dur, ouros, banda) {
     const limite = Math.min(batida * 4, dur - .4 - t, ...ouros.filter(o => o > t).map(o => o - t - .25));
     if (limite < .4) continue;
     const d = sustentacao(y, t, limite, banda);
-    if (d >= Math.max(.4, batida * .75)) saida.push([t, d]);
+    if (d >= Math.max(.3, batida * .5)) saida.push([t, d]);
   }
   return saida;
 }
@@ -437,6 +437,30 @@ function notasBatida(y, L, q, fps, batidas, ouros, batida, dur) {
   return { notas, ouros: certos.sort((a, c) => a - c) };
 }
 
+// seguir "grito": um lado só bumbo; o outro segura no vocal gritado e toca a caixa no resto (mesmas contas do analisar.py)
+function notasGrito(bateria, voz, batidas, ouros, batida, dur) {
+  const fps = SR / HOP, b = espectro(bateria), v = voz === bateria ? b : espectro(voz);
+  const base = notasBatida(bateria, b.L, b.q, fps, batidas, ouros, batida, dur);
+  const forca = new Float64Array(v.q);
+  for (let i = 0; i < v.q; i++) { let s = 0; for (let k = 0; k < v.L[i].length; k++) { const f = k * SR / N; if (f >= 300 && f < 4000) { const m = Math.expm1(v.L[i][k]) / 10; s += m * m; } } forca[i] = Math.sqrt(s); }
+  const p95 = pct(forca, 95), vivos = Array.from(forca).filter(x => x > .05 * p95), corte = vivos.length ? .95 * pct(vivos, 50) : 0;
+  const feitos = [];
+  for (const [t, d] of sustentadas(voz, ataquesDe(voz, v.L, v.q, v.rms, fps, 250, 4000), batida, dur, base.ouros, [250, 4000]).sort((a, c) => c[1] - a[1])) {
+    const trecho = forca.slice(Math.floor(t * fps), Math.floor((t + d) * fps) + 1);
+    if (t < 1.5 || !trecho.length || trecho.reduce((a, c) => a + c, 0) / trecho.length < corte) continue;
+    if (feitos.some(([i, f]) => t < f + .25 && i < t + d + .25)) continue;
+    feitos.push([t, t + d]);
+  }
+  let notas = base.notas;
+  for (const [t, fim] of feitos) {
+    notas = notas.filter(n => n.dupla || n.p !== 1 || !(t - .2 < n.t && n.t < fim + .2));
+    notas.push({ t: r3(t), p: 1, d: r3(fim - t), dupla: false, g: 0, f: 1, q: 2 + Math.floor(t / (batida * 2)) % 2, som: 'melodia' });
+  }
+  notas.sort((a, c) => a.t - c.t || a.p - c.p);
+  const soltas = notas.filter(n => !n.dupla);
+  return { notas, ouros: base.ouros, contagem: { bumbo: soltas.filter(n => n.p === 0).length, caixa: soltas.filter(n => n.p === 1 && !n.d).length, grito: soltas.filter(n => n.d > 0).length } };
+}
+
 function envelopeInstrumento(L, q, fps, instrumento) {
   const nb = Math.floor(6000 * N / SR), [lo, hi] = FAIXAS[instrumento], bins = [];
   for (let k = 0; k < nb; k++) { const f = k * SR / N; if (f >= lo && f < hi) bins.push(k); }
@@ -528,7 +552,7 @@ function notasSeparadas(faixas, { batidas, ouros, batida, dur, seguir, dificulda
     const feitos = [];
     for (const { t, d: d0, k } of cands.sort((a, b) => b.d - a.d)) {
       const h = mao(k), d = Math.min(d0, ...escolhidos.filter(b => b.k === 0 && mao(0) === h && b.t > t - folgaMao).map(b => b.t - t - folgaMao));   // o bumbo nunca sai
-      if (d < Math.max(.4, batida * .75) || feitos.some(([i, f]) => t < f + PAUSA_HOLD && i < t + d + PAUSA_HOLD)) continue;
+      if (d < Math.max(.3, batida * .5) || feitos.some(([i, f]) => t < f + PAUSA_HOLD && i < t + d + PAUSA_HOLD)) continue;
       feitos.push([t, t + d]);
       escolhidos = escolhidos.filter(b => mao(b.k) !== h || !(t - folgaMao < b.t && b.t < t + d + folgaMao));   // o que cairia no mesmo botão enquanto ele está preso sai
       escolhidos.push({ t, v: 1, k, d });
@@ -658,7 +682,7 @@ function notasMelodia(y, L, faixas, { batidas, ouros, batida, dur, seguir, dific
     const proximo = toques[k].find(o => o.t > t + .12), depois = escolhidos.slice(i + 1).find(o => maoDe(o.q) === h && o.k !== 'caixa');
     const limite = Math.min(batida * 4, dur - .4 - t, proximo ? proximo.t - t - .08 : Infinity, depois ? depois.t - t - mao : Infinity, ...certos.filter(c => c > t).map(c => c - t - .25));
     const d = limite > 0 ? sustentacao(x[k].y, t, limite, BANDA_SUSTENTA[k] || [60, 4000]) : 0;
-    if (d < Math.max(.4, batida * .75)) return;
+    if (d < Math.max(.3, batida * .5)) return;
     segura.set(i, d); ult[h] = t + d;
     escolhidos.forEach((o, j) => { if (maoDe(o.q) === h && t < o.t && o.t < t + d + mao) fora.add(j); });
   });
@@ -743,6 +767,12 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   const batida = 60 / bpm, fortes = cand.filter(c => c.forte);
   let ouros = momentosDourados(L, rms, beats, fortes.map(c => c.s), fortes.map(c => c.g), fps, dur);
   if (dourados && dourados.length) ouros = dourados;   // escolhidos à mão
+
+  if (seguir === 'grito') {
+    const r = notasGrito(faixas ? faixas.drums : y, faixas ? faixas.vocals : y, batidasFinas(beats, fps), ouros, batida, dur), passoE = Math.floor(fps / 10);
+    return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
+      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem };
+  }
 
   if (faixas) {   // separar: os botões vêm das faixas separadas pela IA (separador.js)
     const bt = batidasFinas(beats, fps), passoE = Math.floor(fps / 10), op = { batidas: bt, ouros, batida, dur, seguir, dificuldade, dedoes: livres, setas };

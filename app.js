@@ -146,7 +146,7 @@ function ocupar(sim) {
 }
 
 // ---------- separar as faixas com IA (separador.js), no próprio navegador ----------
-const SEPARAVEIS = ['tudo', 'bumbo', 'guitarra', 'otimizado'];   // as outras opções escutam a música misturada
+const SEPARAVEIS = ['tudo', 'bumbo', 'guitarra', 'grito', 'otimizado'];   // as outras opções escutam a música misturada
 let querSeparar = false;                                         // a escolha da pessoa, mesmo quando a opção de cima manda
 // quando falta memória, o celular recarrega a página sem dar erro: uma marca que sobrou no aparelho conta que foi isso
 const MARCA_IA = 'ia-em-andamento';
@@ -155,13 +155,28 @@ let travou = false; try { travou = !!localStorage.getItem(MARCA_IA); } catch {}
 marca(false);
 addEventListener('pagehide', () => marca(false));                // sair ou recarregar de propósito não conta
 const celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// no celular, o link de download dentro do estúdio (a página fica num quadro) pode só sumir: abre a folha de salvar do aparelho
+let semFolha = false;
+function entrega(a, blob, nome) {
+  if (a.href) URL.revokeObjectURL(a.href);
+  a.href = URL.createObjectURL(blob); a.download = nome; a.target = '_blank'; a.hidden = false;
+  const arquivo = new File([blob], nome, { type: blob.type || (nome.endsWith('.png') ? 'image/png' : 'video/mp4') });
+  a.onclick = e => {
+    if (semFolha || !celular || !navigator.canShare?.({ files: [arquivo] })) return;   // computador: download normal
+    e.preventDefault();
+    navigator.share({ files: [arquivo] }).catch(erro => {
+      if (erro.name === 'AbortError') return;                                          // a pessoa fechou a folha
+      console.warn(erro); semFolha = true; diz('Não abriu a tela de salvar. Toque no link de novo para baixar direto.', true);
+    });
+  };
+}
 function ajustarSeparar() {
   const s = $('seguir').value, c = $('separar'), pode = SEPARAVEIS.includes(s), manda = s === 'otimizado' || !pode;
   c.checked = s === 'otimizado' || (pode && querSeparar); c.disabled = ocupado || manda;
-  $('separar-nota').textContent = !pode ? 'Para separar, escolha acima: Todos os sons, Bumbo, Guitarra e melodia ou Otimizado.'
+  $('separar-nota').textContent = !pode ? 'Para separar, escolha acima: Todos os sons, Bumbo, Guitarra e melodia, Bumbo + grito ou Otimizado.'
     : !c.checked ? 'Desligado: mais rápido, com marcação aproximada.'
     : 'A música não sai do seu aparelho. No primeiro uso baixa a IA (cerca de 285 MB), que fica guardada no navegador. Melhor no computador, com Chrome ou Edge; sem placa de vídeo pode levar vários minutos.';
-  if (pode && travou) $('separar-nota').textContent = 'Da última vez a página recarregou enquanto a IA preparava: o aparelho ficou sem memória. Gere sem separar (por exemplo, "Bumbo e caixa") ou use um computador.';
+  if (pode && travou) $('separar-nota').textContent = 'Da última vez a página recarregou enquanto a IA preparava: o aparelho ficou sem memória. Gere sem separar (por exemplo, "Todos os sons") ou use um computador.';
   else if (pode && celular) $('separar-nota').textContent += ' No celular a IA pode não caber na memória e a página recarregar.';
 }
 $('seguir').onchange = ajustarSeparar;
@@ -226,8 +241,7 @@ $('capa').onclick = () => {
     const grande = document.createElement('canvas'); grande.width = 1080; grande.height = 1920;
     const x = grande.getContext('2d'); x.imageSmoothingEnabled = suave(); x.drawImage(projeto.canvas, 0, 0, 1080, 1920);
     grande.toBlob(blob => {
-      const a = $('baixar-capa'); if (a.href) URL.revokeObjectURL(a.href);
-      a.href = URL.createObjectURL(blob); a.download = `${projeto.nome}-capa.png`; a.textContent = `Baixar ${a.download}`; a.hidden = false;
+      const a = $('baixar-capa'); entrega(a, blob, `${projeto.nome}-capa.png`); a.textContent = `Baixar ${a.download}`;
     }, 'image/png');
   } catch (e) { console.error(e); diz(e.message, true); }
 };
@@ -443,9 +457,8 @@ $('exportar').onclick = async () => {
       diz(`Gerando o vídeo: ${Math.round(f * 100)}%${resta === null ? '' : `, faltam cerca de ${resta} s`}. Deixe esta aba aberta.`);
     });
     const a = $('baixar');
-    if (a.href) URL.revokeObjectURL(a.href);
-    a.href = URL.createObjectURL(r.blob); a.download = `${projeto.nome}-${projeto.tema}.mp4`;
-    a.textContent = `Baixar ${a.download} (${(r.blob.size / 1e6).toFixed(0)} MB)`; a.hidden = false;
+    entrega(a, r.blob, `${projeto.nome}-${projeto.tema}.mp4`);
+    a.textContent = `Baixar ${a.download} (${(r.blob.size / 1e6).toFixed(0)} MB)`;
     diz('Vídeo pronto.' + (r.codecAudio === 'opus' ? ' Este navegador não tem AAC, então o áudio saiu em Opus, que o Instagram pode recusar.' : ''));
   } catch (e) { console.error(e); diz(e.message, true); }
   barra.hidden = true; ocupar(false);
