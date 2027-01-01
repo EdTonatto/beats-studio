@@ -81,6 +81,14 @@ async function somAneis(p, dur) {
 
 // momento do popup: depende dos dourados (nos anéis, das aberturas da música)
 const momento = p => momentoPopup(p.D?.open ? p.D.open.map(o => o.a) : p.mapa.dourados, p.dur);
+// os @ escolhidos ficam guardados neste aparelho
+for (const [id, qual] of [['arroba-marca', 'marca'], ['arroba-popup', 'popup']]) {
+  const campo = $(id);
+  try { campo.value = arroba(localStorage.getItem(id)); } catch {}
+  ARROBAS[qual] = arroba(campo.value);
+  campo.oninput = () => { ARROBAS[qual] = arroba(campo.value); try { localStorage.setItem(id, ARROBAS[qual]); } catch {} $('baixar').hidden = true; };
+  campo.onchange = () => { campo.value = ARROBAS[qual]; };
+}
 function popup(g, p, t, largura) {
   desenharMarca(g, t, $('modo').value, largura / 1080);   // marca d'água do canal, sempre
   if ($('popup').value === 'nao') return;

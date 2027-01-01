@@ -139,6 +139,10 @@ Aparece uma vez (3 s), logo depois do primeiro dourado a partir de 45% do vídeo
 
 `--seguir grito` (na página: "Bumbo + grito"): a direita toca só o bumbo; a esquerda segura enquanto o vocal grita e toca a caixa no resto. Com `--separar` usa a voz isolada; sem, um solo longo e forte também pode segurar.
 
+## Trocar o @
+
+O padrão é @tntt.beats. Na página: "@ da marca d'água" e "@ do aviso de seguir" (ficam guardados no aparelho). No Python: `--arroba @nome` e `--arroba-popup @nome`.
+
 ## Separar as faixas na página
 
 Em "Botões e setas seguem", marque **Separar as faixas com IA** (com Todos os sons, Bumbo ou Guitarra e melodia) ou escolha **Otimizado**, que já separa sozinho. Vale nos modos botões, setas e 4 faixas, com as mesmas regras da versão em Python.

@@ -1,6 +1,9 @@
 // Popup "curtir e seguir": uma cápsula minimalista que aparece uma vez, logo depois de um dourado no meio do vídeo.
 // O mesmo arquivo serve a página e o gerador em Python. Desenha sempre em 1080 x 1920.
 const POPUP_DUR = 3;
+// o @ que aparece na marca d'água e no aviso de seguir: cada um pode ser trocado, os dois partem do mesmo
+const ARROBA = '@tntt.beats', ARROBAS = { marca: ARROBA, popup: ARROBA };
+const arroba = v => { const n = String(v || '').replace(/[@\s]+/g, '').slice(0, 24); return n ? '@' + n : ARROBA; };
 // altura de cada modo, para não tampar o contador (botões) nem os alvos (setas)
 const POPUP_Y = { botoes: 650, setas: 650, faixas: 350, aneis: 350 };
 
@@ -23,7 +26,7 @@ function desenharPopup(g, t, t0, tipo, modo, escala = 1) {
   const entra = macio(s / .35), sai = macio((s - POPUP_DUR + .35) / .35);
   g.globalAlpha = entra * (1 - sai); g.translate(540, POPUP_Y[modo] - 24 * (1 - entra) - 24 * sai);
   g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.font = fonte(36); const nome = g.measureText('@tntt.beats').width;
+  g.font = fonte(36); const nome = g.measureText(ARROBAS.popup).width;
   g.font = fonte(32); const botao = g.measureText(depois).width + 48;
   const larg = 26 + 48 + 20 + nome + 30 + botao + 14, x0 = -larg / 2;
   const capsula = (x, y, w, h, cor) => { g.fillStyle = cor; g.beginPath(); g.moveTo(x + h / 2, y); g.arcTo(x + w, y, x + w, y + h, h / 2); g.arcTo(x + w, y + h, x, y + h, h / 2); g.arcTo(x, y + h, x, y, h / 2); g.arcTo(x, y, x + w, y, h / 2); g.closePath(); g.fill(); };
@@ -37,7 +40,7 @@ function desenharPopup(g, t, t0, tipo, modo, escala = 1) {
   if (curtiu) { g.fillStyle = '#ff2e6e'; g.fill(); } else { g.strokeStyle = '#17131f'; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke(); }
   g.restore();
 
-  g.fillStyle = '#17131f'; g.font = fonte(36); g.fillText('@tntt.beats', x0 + 94, 2);
+  g.fillStyle = '#17131f'; g.font = fonte(36); g.fillText(ARROBAS.popup, x0 + 94, 2);
 
   const bx = x0 + 94 + nome + 30, seguiu = s >= SEGUIR, m = aperto(SEGUIR);
   g.save(); g.translate(bx + botao / 2, 0); g.scale(m, m);
@@ -55,14 +58,16 @@ function desenharPopup(g, t, t0, tipo, modo, escala = 1) {
 
 // Marca d'água do canal: sempre logo abaixo da barra de progresso, em todo tema e modo. No modo botões o contador ocupa
 // o centro, então ela fica à esquerda e entra quando o título de abertura sai.
-const MARCA = '@tntt.beats', MARCA_POS = { botoes: [110, 306, 'left', 2.3], setas: [540, 134, 'center', 0], faixas: [540, 130, 'center', 0], aneis: [540, 172, 'center', 0] };
+const MARCA_POS = { botoes: [110, 306, 'left', 2.3], setas: [540, 134, 'center', 0], faixas: [540, 130, 'center', 0], aneis: [540, 172, 'center', 0] };
 function desenharMarca(g, t, modo, escala = 1) {
   const [x, y, lado, desde] = MARCA_POS[modo] || MARCA_POS.faixas, a = Math.max(0, Math.min(1, (t - desde) / .5));
   if (!a) return;
   g.save(); g.setTransform(escala, 0, 0, escala, 0, 0); g.globalCompositeOperation = 'source-over';
   g.font = '700 30px Inter, "Segoe UI", system-ui, -apple-system, sans-serif'; g.textAlign = lado; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.globalAlpha = .3 * a; g.strokeStyle = '#000'; g.lineWidth = 5; g.strokeText(MARCA, x, y);   // contorno leve, para ler também em céu claro
-  g.globalAlpha = .62 * a; g.fillStyle = '#fff'; g.fillText(MARCA, x, y);
+  const cabe = modo === 'botoes' ? 285 / g.measureText(ARROBAS.marca).width : 1;   // um @ comprido encolhe para não encostar no contador
+  if (cabe < 1) g.font = g.font.replace('30px', `${Math.floor(30 * cabe)}px`);
+  g.globalAlpha = .3 * a; g.strokeStyle = '#000'; g.lineWidth = 5; g.strokeText(ARROBAS.marca, x, y);   // contorno leve, para ler também em céu claro
+  g.globalAlpha = .62 * a; g.fillStyle = '#fff'; g.fillText(ARROBAS.marca, x, y);
   g.restore();
 }
 
