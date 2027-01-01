@@ -356,10 +356,15 @@ $('tocar').onclick = () => {
   fonte.onended = parar; passo(); $('tocar').textContent = 'PARAR';
 };
 
+// no celular o codificador pode nunca responder: sem prazo, o botão fica parado sem dizer nada
+const prazo = (promessa, s, etapa) => new Promise((ok, falha) => {
+  const t = setTimeout(() => falha(new Error(`O navegador não respondeu ao ${etapa}. Feche a aba, abra de novo e tente; se repetir, gere no computador.`)), s * 1000);
+  promessa.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); falha(e); });
+});
 async function configAudio() {
   for (const [codec, nome] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
     const config = { codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 };
-    if ((await AudioEncoder.isConfigSupported(config)).supported) return { config, nome };
+    if ((await prazo(AudioEncoder.isConfigSupported(config), 10, 'preparar o áudio')).supported) return { config, nome };
   }
   throw new Error('Este navegador não sabe codificar o áudio. Use o Chrome ou o Edge.');
 }
@@ -370,7 +375,7 @@ let atrasoAac = null;
 async function medirAtrasoAac(config) {
   if (atrasoAac !== null) return atrasoAac;
   atrasoAac = 0;
-  try {
+  const medir = async () => {
     if (!window.AudioDecoder) return 0;
     const n = 48000, alvo = 24000, pcm = new Float32Array(2 * n), saida = []; let desc = null, erro = null;
     for (let i = 0; i < 480; i++) pcm[alvo + i] = pcm[n + alvo + i] = .8 * Math.sin(i * .4) * Math.exp(-i / 120);
@@ -383,8 +388,9 @@ async function medirAtrasoAac(config) {
     const som = new Float32Array(saida.reduce((s, v) => s + v.length, 0)); let k = 0; for (const v of saida) { som.set(v, k); k += v.length; }
     let melhor = 0, onde = 0;   // onde o estalo reaparece
     for (let d = 0; d < 4096 && alvo + d + 480 < som.length; d++) { let s = 0; for (let i = 0; i < 480; i++) s += som[alvo + d + i] * pcm[alvo + i]; if (s > melhor) { melhor = s; onde = d; } }
-    atrasoAac = melhor > 1 ? onde : 0;
-  } catch (e) { console.warn('Não deu para medir o atraso do áudio', e); }
+    return melhor > 1 ? onde : 0;
+  };
+  try { atrasoAac = await prazo(medir(), 5, 'medir o áudio'); } catch (e) { console.warn('Não deu para medir o atraso do áudio', e); }
   return atrasoAac;
 }
 
@@ -392,7 +398,7 @@ async function exportar(p, progresso) {
   if (!window.VideoEncoder || !window.AudioEncoder) throw new Error('Este navegador não gera MP4. Use o Chrome ou o Edge no computador.');
   let erro = null;
   const cfgV = { codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8_000_000, framerate: FPS, avc: { format: 'avc' } };
-  if (!(await VideoEncoder.isConfigSupported(cfgV)).supported) throw new Error('Este navegador não codifica H.264 em 1080x1920. Use o Chrome ou o Edge.');
+  if (!(await prazo(VideoEncoder.isConfigSupported(cfgV), 10, 'preparar o vídeo')).supported) throw new Error('Este navegador não codifica H.264 em 1080x1920. Use o Chrome ou o Edge.');
   const audio = await configAudio(), pular = audio.nome === 'aac' ? await medirAtrasoAac(audio.config) : 0;   // Opus já traz esse dado no próprio formato
 
   // vídeo
@@ -411,9 +417,13 @@ async function exportar(p, progresso) {
     const q = new VideoFrame(grande, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     ve.encode(q, { keyFrame: i % 60 === 0 }); q.close();
     if (i % 5 === 0) { progresso(i / total, i); pintar(i / FPS); await respira(); }
-    while (ve.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 5));
+    for (const desde = Date.now(); ve.encodeQueueSize > 8;) {
+      if (erro) throw erro;
+      if (Date.now() - desde > 20000) throw new Error('O codificador de vídeo do aparelho parou. Feche outras abas e tente de novo, ou gere no computador.');
+      await new Promise(r => setTimeout(r, 5));
+    }
   }
-  await ve.flush(); ve.close();
+  await prazo(ve.flush(), 60, 'fechar o vídeo'); ve.close();
 
   // áudio
   const pcm = p.som ? p.som : $('som').value === 'picos'
@@ -433,7 +443,7 @@ async function exportar(p, progresso) {
     const a = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfChannels: 2, numberOfFrames: n, timestamp: Math.round(i * 1e6 / 48000), data: d });
     ae.encode(a); a.close();
   }
-  await ae.flush(); ae.close();
+  await prazo(ae.flush(), 60, 'fechar o áudio'); ae.close();
   if (erro) throw erro;
 
   const passo = 90000 / FPS;
@@ -448,18 +458,21 @@ async function exportar(p, progresso) {
 
 $('exportar').onclick = async () => {
   parar(); ocupar(true); $('baixar').hidden = true;
-  const barra = $('progresso'); barra.hidden = false;
+  const barra = $('progresso'); barra.hidden = false; barra.value = 0;
+  // o aviso lá de cima fica fora da tela no celular: repete aqui, junto do botão
+  const conta = (m, erro) => { diz(m, erro); const e = $('estado-mp4'); e.textContent = m; e.className = erro ? 'erro' : ''; };
+  conta('Preparando o vídeo…');
   const t0 = performance.now();
   try {
     const r = await exportar(projeto, (f, i) => {
       barra.value = f;
       const resta = i > 30 ? Math.round((performance.now() - t0) / f * (1 - f) / 1000) : null;
-      diz(`Gerando o vídeo: ${Math.round(f * 100)}%${resta === null ? '' : `, faltam cerca de ${resta} s`}. Deixe esta aba aberta.`);
+      conta(`Gerando o vídeo: ${Math.round(f * 100)}%${resta === null ? '' : `, faltam cerca de ${resta} s`}. Deixe esta aba aberta.`);
     });
     const a = $('baixar');
     entrega(a, r.blob, `${projeto.nome}-${projeto.tema}.mp4`);
     a.textContent = `Baixar ${a.download} (${(r.blob.size / 1e6).toFixed(0)} MB)`;
-    diz('Vídeo pronto.' + (r.codecAudio === 'opus' ? ' Este navegador não tem AAC, então o áudio saiu em Opus, que o Instagram pode recusar.' : ''));
-  } catch (e) { console.error(e); diz(e.message, true); }
+    conta('Vídeo pronto.' + (r.codecAudio === 'opus' ? ' Este navegador não tem AAC, então o áudio saiu em Opus, que o Instagram pode recusar.' : ''));
+  } catch (e) { console.error(e); conta(e.message, true); }
   barra.hidden = true; ocupar(false);
 };
