@@ -81,29 +81,41 @@ TEMAS.bailao={
   poste(t,v,k,lado){const c=['#ff2e88','#5ef2ff','#62d41c','#ff8a2a'][mod(k,4)];linha([[0,0],[0,-52]],'#1c1030',9);linha([[0,0],[0,-52]],'#f0d090',5);luz(0,-62,26+v*18,26+v*18,c,.35+v*.5);elipse(0,-62,11+v*3,13+v*3,c,'#1c1030',0,3);ret(-8,-52,16,5,'#1c1030');elipse(-4,-67,3,4,'#fff')},
   particula(x,y,d,vida,i,c,r){const z=(6+r*9)*vida+3;if(i%4===1){elipse(x,y,z*.65,z*.95,'#5ef2ff','#056a80',0,2);ret(x-z*.25,y-z*.5,3,4,'#fff')}else if(i%4===2){for(let k=0;k<5;k++)elipse(x+Math.cos(k*1.256+d*6)*z*.62,y+Math.sin(k*1.256+d*6)*z*.62,z*.46,z*.46,k%2?c[2]:'#fff');elipse(x,y,z*.35,z*.35,'#ffd23a')}else{ret(x-z*.35,y-z*.35,z*.7,z*.7,'#c8945a');ret(x-z*.35,y-z*.35,z*.7,z*.22,'#fff0c4')}},
   frente(t,p,e,i){for(let k=0;k<14;k++){const f=mod(t*(.06+rnd(k)*.06)+rnd(k+9),1),x=mod(rnd(k+2)*W-f*120+Math.sin(t*1.3+k)*26,W),y=f*H;g.save();g.translate(x,y);g.rotate(t*1.6+k);g.globalAlpha=Math.sin(f*3.14)*.8;const c=['#ff2e88','#fff','#5ef2ff','#62d41c'][k%4];if(k%3){ret(-5,-3,10,6,c)}else{for(let n=0;n<5;n++)elipse(Math.cos(n*1.256)*5,Math.sin(n*1.256)*5,4,4,c);elipse(0,0,2.5,2.5,'#ffd23a')}g.restore()}},
-  // pé esquerdo descalço, visto de cima (dedão do lado de dentro, +x)
-  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#3a1a10',P='#c9855a',L='#e3a577',Q='#a4643e',c=cor[0];
-    const corpo=()=>{g.beginPath();g.moveTo(-57,-176);g.bezierCurveTo(-62,-146,-52,-112,-43,-80);g.bezierCurveTo(-36,-56,-31,-38,-32,-16);g.bezierCurveTo(-40,16,-46,50,-42,86);g.lineTo(38,86);g.bezierCurveTo(44,46,38,14,33,-14);g.bezierCurveTo(38,-36,29,-48,27,-70);g.bezierCurveTo(22,-100,34,-124,49,-146);g.bezierCurveTo(57,-160,56,-178,48,-188);g.bezierCurveTo(20,-184,-22,-184,-57,-176);g.closePath()};
-    const D=[[30,-198,20,29,.07],[3,-203,12.5,22,0],[-18,-196,11.5,20,-.08],[-36,-186,10.5,18,-.16],[-51,-172,9.5,16,-.26]];
+  // pé feminino esquerdo descalço, visto de cima (dedão do lado de dentro, +x)
+  apertador(cor,a){return sprite(230,370,115,300,()=>{const E='#5a2a1c',P='#dc9b72',L='#f4c29c',Q='#b9714e',c=cor[0];
+    const corpo=()=>{g.beginPath();g.moveTo(-43,-172);
+      g.bezierCurveTo(-49,-146,-40,-112,-30,-82);g.bezierCurveTo(-23,-58,-19,-36,-20,-16);
+      g.bezierCurveTo(-21,8,-34,42,-33,86);g.lineTo(29,86);
+      g.bezierCurveTo(32,42,22,10,21,-14);g.bezierCurveTo(27,-28,21,-40,18,-60);
+      g.bezierCurveTo(12,-96,23,-128,38,-148);g.bezierCurveTo(46,-161,46,-176,41,-186);
+      g.bezierCurveTo(16,-182,-16,-178,-43,-172);g.closePath()};
+    // dedos: x da base, y da base, x da ponta, y da ponta, grossura
+    const D=[[26,-174,23,-215,25],[3,-178,4,-216,15.5],[-13,-175,-13,-208,14],[-27,-170,-29,-197,13],[-39,-164,-43,-184,12]];
     const dy=i=>a?(i?4:6):0;
-    D.forEach(([x,y,rx,ry,rot],i)=>elipse(x,y+dy(i),rx+5,ry+5,E,null,rot));corpo();g.lineWidth=10;g.strokeStyle=E;g.stroke();
-    D.forEach(([x,y,rx,ry,rot],i)=>{elipse(x,y+dy(i),rx,ry,P,null,rot);elipse(x-rx*.18,y+dy(i)-2,rx*.62,ry*.72,L,null,rot)});
+    const dedo=([x0,y0,x1,y1,w],i,cr,extra)=>linha([[x0,y0+dy(i)],[(x0+x1)/2,(y0+y1)/2+dy(i)],[x1,y1+dy(i)]],cr,w+extra);
+    g.lineCap='round';g.lineJoin='round';
+    D.forEach((d,i)=>{dedo(d,i,E,6);elipse(d[2],d[3]+dy(i),d[4]/2+3,d[4]/2+3,E)});
+    corpo();g.lineWidth=7;g.strokeStyle=E;g.stroke();
     corpo();g.fillStyle=P;g.fill();
+    D.forEach((d,i)=>{dedo(d,i,P,0);elipse(d[2],d[3]+dy(i),d[4]/2,d[4]/2,P);linha([[d[0]-d[4]*.15,d[1]+dy(i)],[d[2]-d[4]*.15,d[3]+dy(i)]],L,d[4]*.42)});
     g.save();corpo();g.clip();
-      g.globalAlpha=.85;elipse(-14,-128,30,66,L,null,.08);elipse(-8,20,19,62,L);g.globalAlpha=.75;elipse(42,-82,15,44,Q,null,-.12);elipse(46,40,17,60,Q);g.globalAlpha=.4;elipse(-50,-100,9,54,Q,null,-.28);g.globalAlpha=1;
-      elipse(-26,-30,8,11,L);elipse(25,-38,8,10,L);g.globalAlpha=.6;linha([[-34,-26],[-30,-16],[-22,-14]],Q,3);linha([[32,-34],[27,-24],[19,-23]],Q,3);g.globalAlpha=1;
+      g.globalAlpha=.8;elipse(-10,-122,20,62,L,null,.1);elipse(-6,34,13,60,L);g.globalAlpha=.6;elipse(32,-84,12,44,Q,null,-.12);elipse(34,44,13,60,Q);g.globalAlpha=.35;elipse(-40,-104,7,52,Q,null,-.3);
+      g.globalAlpha=.9;elipse(-17,-22,5,8,L);elipse(17,-29,5,7,L);g.globalAlpha=.45;linha([[-12,-64],[-6,-128],[-2,-160]],L,5);g.globalAlpha=1;
     g.restore();
-    D.forEach(([x,y,rx,ry,rot],i)=>{g.globalAlpha=.8;linha([[x-rx*.75,y+dy(i)+ry*.72],[x,y+dy(i)+ry*.95],[x+rx*.75,y+dy(i)+ry*.72]],Q,2.5);g.globalAlpha=1;
-      const ny=y+dy(i)-ry*.46,nx=rx*.62,nh=ry*.43;elipse(x,ny,nx+1.5,nh+1.5,cor[1],null,rot);elipse(x,ny,nx,nh,c,null,rot);elipse(x-nx*.35,ny-nh*.3,nx*.24,nh*.4,'#fff',null,rot)});
-    // florzinha no dedão
-    for(let n=0;n<5;n++)elipse(30+Math.cos(n*1.256)*4,-212+dy(0)+Math.sin(n*1.256)*4,3,3,'#fff');elipse(30,-212+dy(0),2,2,'#ffd23a');
-    // anel no segundo dedo
-    linha([[-8,-187+dy(1)],[3,-184+dy(1)],[14,-187+dy(1)]],'#7a4a00',6);linha([[-8,-187+dy(1)],[3,-184+dy(1)],[14,-187+dy(1)]],'#ffd84a',3);
-    // tornozeleira de conchas e miçangas
-    const arco=x=>-6+13*(1-((x)/34)**2);linha([[-33,arco(-33)],[-18,arco(-18)],[0,arco(0)],[18,arco(18)],[33,arco(33)]],'#5a3410',4);
-    for(let i=0;i<9;i++){const x=-31+i*7.8,y=arco(x);elipse(x,y,5,5,i%2?c:'#5ef2ff',E,0,1.5);ret(x-2,y-3,2,2,'#fff')}
-    for(const x of [-16,16]){poli([[x,arco(x)+3],[x-8,arco(x)+16],[x,arco(x)+13],[x+8,arco(x)+16]],'#fff4e0',E,2)}estrela(0,arco(0)+13,9,'#ffd23a',E);
-    },{grao:.06,vol:.26})}
+    // unhas amendoadas com brilho
+    D.forEach(([x0,y0,x1,y1,w],i)=>{const rx=w*.34,ry=i?w*.52:w*.6,x=x1,y=y1+dy(i)+1,rot=Math.atan2(x1-x0,y0-y1);
+      elipse(x,y,rx+1.5,ry+1.5,cor[1],null,rot);elipse(x,y,rx,ry,c,null,rot);elipse(x-rx*.38,y-ry*.18,rx*.22,ry*.55,'#fff',null,rot);elipse(x+rx*.25,y+ry*.5,rx*.18,ry*.14,cor[2],null,rot)});
+    brilho(23,-214+dy(0),7,'#fff');
+    // anel fino no segundo dedo
+    linha([[-4,-189+dy(1)],[4,-187+dy(1)],[11,-189+dy(1)]],'#8a5a00',4);linha([[-4,-189+dy(1)],[4,-187+dy(1)],[11,-189+dy(1)]],'#ffe27a',2);
+    // corrente dourada do tornozelo até o segundo dedo, com flor
+    const fio=p=>{linha(p,'#8a5a00',3.5);linha(p,'#ffe27a',1.8)};fio([[4,-187+dy(1)],[0,-130],[-1,-6]]);
+    for(let n=0;n<5;n++){const q=n/5*TAU-1.57;elipse(Math.cos(q)*8,-116+Math.sin(q)*8,6.5,6.5,'#fff',E,0,1.2)}elipse(0,-116,4.5,4.5,'#ffd23a',E,0,1);
+    // tornozeleira dupla com pingentes
+    for(const [y0,k] of [[-12,0],[-2,1]]){const y=x=>y0+10*(1-(x/22)**2),p=[];for(let x=-21;x<=21;x+=3.5)p.push([x,y(x)]);fio(p);
+      for(let i=0;i<6;i++){const x=-17+i*6.8;elipse(x,y(x),2.8,2.8,k?(i%2?c:'#fff'):'#ffe27a','#8a5a00',0,1)}}
+    estrela(0,17,7,'#ffd23a',E);elipse(-14,13,3.5,4.5,c,E,0,1);elipse(14,13,3.5,4.5,c,E,0,1);
+    },{grao:.03,vol:.22})}
 };
 
 /* ---------- padrão cheio: paredão gigante, trio na areia, roda-gigante, portal de pranchas com varal de luzes ---------- */
