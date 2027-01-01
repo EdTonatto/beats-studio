@@ -89,8 +89,10 @@ for (const [id, qual] of [['arroba-marca', 'marca'], ['arroba-popup', 'popup']])
   campo.oninput = () => { ARROBAS[qual] = arroba(campo.value); try { localStorage.setItem(id, ARROBAS[qual]); } catch {} $('baixar').hidden = true; };
   campo.onchange = () => { campo.value = ARROBAS[qual]; };
 }
+$('cta').onchange = () => { $('baixar').hidden = true; };
 function popup(g, p, t, largura) {
   desenharMarca(g, t, $('modo').value, largura / 1080);   // marca d'água do canal, sempre
+  desenharCTA(g, t, p.dur, $('cta').value, largura / 1080);   // chamada no final
   if ($('popup').value === 'nao') return;
   desenharPopup(g, t, momento(p), $('popup').value, $('modo').value, largura / 1080);
 }

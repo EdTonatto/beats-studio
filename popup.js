@@ -71,13 +71,40 @@ function desenharMarca(g, t, modo, escala = 1) {
   g.restore();
 }
 
+// Chamada final: um cartão no meio da tela, nos últimos segundos, pedindo a próxima música nos comentários.
+const CTA_DUR = 3.5;
+const CTA_TEXTOS = { en: ['Liked it?', 'Which song do you want next?', 'COMMENT BELOW'], pt: ['Gostou?', 'Qual música você quer ver agora?', 'COMENTA AÍ'] };
+const CTA = { idioma: 'en', dur: 0 };
+function desenharCTA(g, t, dur, idioma, escala = 1) {
+  const textos = CTA_TEXTOS[idioma], s = t - (dur - CTA_DUR);
+  if (!textos || dur < 10 || s < 0) return;
+  const lim = v => Math.max(0, Math.min(1, v)), macio = v => { v = lim(v); return v * v * (3 - 2 * v); };
+  const fonte = (peso, tam) => `${peso} ${tam}px Inter, "Segoe UI", system-ui, -apple-system, sans-serif`;
+  const caixa = (x, y, w, h, r, cor) => { g.fillStyle = cor; g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fill(); };
+  const a = macio(s / .35), k = .86 + .14 * a + .04 * Math.sin(Math.PI * lim((s - .2) / .4));
+  g.save(); g.setTransform(escala, 0, 0, escala, 0, 0); g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true;
+  g.globalAlpha = .45 * a; g.fillStyle = '#000'; g.fillRect(0, 0, 1080, 1920);   // escurece o jogo para o texto ser lido
+  g.globalAlpha = a; g.translate(540, 900); g.scale(k, k);
+  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 40; g.shadowOffsetY = 12;
+  caixa(-440, -230, 880, 460, 56, '#fff'); g.shadowColor = 'transparent';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#17131f'; g.font = fonte(800, 92); g.fillText(textos[0], 0, -128);
+  g.fillStyle = '#3d374a'; g.font = fonte(600, 44); g.fillText(textos[1], 0, -18, 800);
+  const pulso = 1 + .05 * Math.sin(s * 6);
+  g.translate(0, 118); g.scale(pulso, pulso);
+  g.font = fonte(800, 42); const w = g.measureText(textos[2]).width + 100;
+  caixa(-w / 2, -48, w, 96, 48, '#ff2e6e'); g.fillStyle = '#fff'; g.fillText(textos[2], 0, 3);
+  g.restore();
+}
+
 // gerador em Python: junta o quadro do motor com a marca e o popup antes de fotografar
 let POPUP = null, POPUP_TELA = null, POPUP_MODO = 'botoes';
-function configurarPopup(tipo, dourados, dur, modo) { POPUP_MODO = modo; POPUP = tipo && tipo !== 'nao' ? { tipo, modo, t0: momentoPopup(dourados, dur) } : null; return POPUP && POPUP.t0; }
+function configurarPopup(tipo, dourados, dur, modo) { POPUP_MODO = modo; CTA.dur = dur; POPUP = tipo && tipo !== 'nao' ? { tipo, modo, t0: momentoPopup(dourados, dur) } : null; return POPUP && POPUP.t0; }
 function comPopup(origem, t, suave) {
   if (!POPUP_TELA) { POPUP_TELA = document.createElement('canvas'); POPUP_TELA.width = 1080; POPUP_TELA.height = 1920; }
   const g = POPUP_TELA.getContext('2d'); g.imageSmoothingEnabled = suave; g.drawImage(origem, 0, 0, 1080, 1920);
   desenharMarca(g, t, POPUP_MODO);
   if (POPUP) desenharPopup(g, t, POPUP.t0, POPUP.tipo, POPUP.modo);
+  desenharCTA(g, t, CTA.dur, CTA.idioma);
   return POPUP_TELA;
 }

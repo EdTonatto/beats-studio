@@ -14,6 +14,7 @@ def por_popup(pg, tipo, dourados, dur, modo):
     pg.add_script_tag(path=os.path.join(os.path.dirname(AQUI), "popup.js"))
     pg.evaluate("([m, p]) => { ARROBAS.marca = arroba(m); ARROBAS.popup = arroba(p); }",
                 [os.environ.get("TNTT_ARROBA", ""), os.environ.get("TNTT_ARROBA_POPUP", "")])   # ambiente: vale nos processos paralelos
+    pg.evaluate("c => { CTA.idioma = c; }", os.environ.get("TNTT_CTA", "en"))
     return pg.evaluate("a => configurarPopup(...a)", [tipo, dourados, dur, modo])
 
 def pagina(p, html):
@@ -113,6 +114,7 @@ def main():
     a.add_argument("--efeito", choices=["dourado", "nenhum"], default="dourado", help="som especial no acerto dourado, junto com a música")
     a.add_argument("--arroba", default="@tntt.beats", help="@ da marca d'água")
     a.add_argument("--arroba-popup", default="@tntt.beats", help="@ do aviso de seguir")
+    a.add_argument("--cta", choices=["en", "pt", "nao"], default="en", help="chamada no final pedindo a próxima música nos comentários")
     a.add_argument("--popup", choices=["follow", "subscribe", "nao"], default="follow",
                    help="popup curtir e seguir, uma vez, logo depois de um dourado no meio do vídeo")
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
@@ -124,6 +126,7 @@ def main():
     a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
     os.environ["TNTT_ARROBA"], os.environ["TNTT_ARROBA_POPUP"] = o.arroba, o.arroba_popup
+    os.environ["TNTT_CTA"] = o.cta
     if o.seguir == "otimizado": o.separar = True   # este modo depende das faixas separadas
     if o.separar and o.modo == "aneis": raise SystemExit("--separar vale só para os modos botoes, setas e faixas.")
     if o.separar and o.seguir not in ("tudo", "bumbo", "guitarra", "grito", "otimizado"): raise SystemExit("Com --separar, --seguir aceita tudo (padrão), bumbo, guitarra, grito ou otimizado.")
