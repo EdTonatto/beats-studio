@@ -148,12 +148,21 @@ function ocupar(sim) {
 // ---------- separar as faixas com IA (separador.js), no próprio navegador ----------
 const SEPARAVEIS = ['tudo', 'bumbo', 'guitarra', 'otimizado'];   // as outras opções escutam a música misturada
 let querSeparar = false;                                         // a escolha da pessoa, mesmo quando a opção de cima manda
+// quando falta memória, o celular recarrega a página sem dar erro: uma marca que sobrou no aparelho conta que foi isso
+const MARCA_IA = 'ia-em-andamento';
+const marca = v => { try { v ? localStorage.setItem(MARCA_IA, '1') : localStorage.removeItem(MARCA_IA); } catch {} };
+let travou = false; try { travou = !!localStorage.getItem(MARCA_IA); } catch {}
+marca(false);
+addEventListener('pagehide', () => marca(false));                // sair ou recarregar de propósito não conta
+const celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function ajustarSeparar() {
   const s = $('seguir').value, c = $('separar'), pode = SEPARAVEIS.includes(s), manda = s === 'otimizado' || !pode;
   c.checked = s === 'otimizado' || (pode && querSeparar); c.disabled = ocupado || manda;
   $('separar-nota').textContent = !pode ? 'Para separar, escolha acima: Todos os sons, Bumbo, Guitarra e melodia ou Otimizado.'
     : !c.checked ? 'Desligado: mais rápido, com marcação aproximada.'
     : 'A música não sai do seu aparelho. No primeiro uso baixa a IA (cerca de 285 MB), que fica guardada no navegador. Melhor no computador, com Chrome ou Edge; sem placa de vídeo pode levar vários minutos.';
+  if (pode && travou) $('separar-nota').textContent = 'Da última vez a página recarregou enquanto a IA preparava: o aparelho ficou sem memória. Gere sem separar (por exemplo, "Bumbo e caixa") ou use um computador.';
+  else if (pode && celular) $('separar-nota').textContent += ' No celular a IA pode não caber na memória e a página recarregar.';
 }
 $('seguir').onchange = ajustarSeparar;
 $('separar').onchange = () => { querSeparar = $('separar').checked; ajustarSeparar(); };
@@ -163,6 +172,7 @@ async function faixasDoTrecho(arquivo, inicio, dur, n) {
   if (separado && separado.arquivo === arquivo && separado.inicio === inicio && separado.dur === dur) return separado.faixas;
   const b = await reamostrar(bufferMusica, TAXA_SEPARADOR, 2, inicio, dur), barra = $('progresso'); barra.hidden = false; barra.removeAttribute('value');
   try {
+    marca(true);
     const { faixas, aparelho } = await separarFaixas(b.getChannelData(0).slice(), b.getChannelData(1).slice(), m => {
       if (m.f === undefined || m.etapa === 'preparar') barra.removeAttribute('value'); else barra.value = m.f;
       diz({ baixar: `Baixando a IA de separação: ${Math.round(m.f * 100)}% de ${m.mb} MB (só na primeira vez)…`, preparar: 'Preparando a IA…', trocar: 'A placa de vídeo não deu conta; tentando no processador (mais lento)…',
@@ -176,7 +186,7 @@ async function faixasDoTrecho(arquivo, inicio, dur, n) {
     console.info('Faixas separadas em', aparelho);
     separado = { arquivo, inicio, dur, faixas: r };
     return r;
-  } finally { fecharSeparador(); barra.hidden = true; barra.value = 0; }   // devolve a memória para gerar o vídeo
+  } finally { marca(false); travou = false; fecharSeparador(); barra.hidden = true; barra.value = 0; }   // devolve a memória para gerar o vídeo
 }
 // o que a IA achou, para a mensagem final
 const resumoFaixas = m => !m.faixas ? '' : `\nToques por faixa: ${Object.entries(m.faixas).map(([k, n]) => `${k} ${n}`).join(', ')}.` +
