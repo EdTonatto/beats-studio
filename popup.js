@@ -5,7 +5,7 @@ const POPUP_DUR = 3;
 const ARROBA = '@tntt.beats', ARROBAS = { marca: ARROBA, popup: ARROBA };
 const arroba = v => { const n = String(v || '').replace(/[@\s]+/g, '').slice(0, 24); return n ? '@' + n : ARROBA; };
 // altura de cada modo, para não tampar o contador (botões) nem os alvos (setas)
-const POPUP_Y = { botoes: 650, setas: 650, faixas: 350, aneis: 350 };
+const POPUP_Y = { botoes: 650, setas: 650, faixas: 350, aneis: 350, finger: 1000 };
 
 // quando aparecer: 1,2 s depois do primeiro dourado a partir de 45% do vídeo, sem encostar no fim
 function momentoPopup(dourados, dur) {
@@ -58,7 +58,7 @@ function desenharPopup(g, t, t0, tipo, modo, escala = 1) {
 
 // Marca d'água do canal: sempre logo abaixo da barra de progresso, em todo tema e modo. No modo botões o contador ocupa
 // o centro, então ela fica à esquerda e entra quando o título de abertura sai.
-const MARCA_POS = { botoes: [110, 306, 'left', 2.3], setas: [540, 134, 'center', 0], faixas: [540, 130, 'center', 0], aneis: [540, 172, 'center', 0] };
+const MARCA_POS = { botoes: [110, 306, 'left', 2.3], setas: [540, 134, 'center', 0], faixas: [540, 130, 'center', 0], aneis: [540, 172, 'center', 0], finger: [540, 145, 'center', 0] };
 function desenharMarca(g, t, modo, escala = 1) {
   const [x, y, lado, desde] = MARCA_POS[modo] || MARCA_POS.faixas, a = Math.max(0, Math.min(1, (t - desde) / .5));
   if (!a) return;
@@ -119,3 +119,4 @@ function comPopup(origem, t, suave) {
   desenharCTA(g, t, CTA.dur, CTA.idioma);
   return POPUP_TELA;
 }
+
