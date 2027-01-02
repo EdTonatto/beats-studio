@@ -95,6 +95,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("musica"); a.add_argument("--tema", default="auto"); a.add_argument("--titulo")
     a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
+    a.add_argument("--ajuste-letra", type=float, default=0, help="modo botoes: segundos a somar aos versos do tema, se o seu arquivo começa depois (ex.: 0.4) ou antes (ex.: -0.4) da gravação original")
     a.add_argument("--dourados", help="segundos dos momentos dourados, se quiser escolher à mão")
     a.add_argument("--seguir", choices=["tudo", "bateria", "baixo", "guitarra", "bumbo", "marcantes", "batida", "grito", "otimizado"], default="tudo",
                    help="qual instrumento os botões acompanham; batida = só bumbo e caixa, um de cada lado, sem toque inventado; grito = um lado só bumbo, o outro segura no vocal gritado e toca a caixa no resto (melhor com --separar); otimizado = separa com IA e escolhe sozinho o que destacar a cada parte")
@@ -155,6 +156,7 @@ def main():
     mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas,
                     vias=4 if o.modo in ("setas", "faixas") else 2, livres=o.modo == "faixas")
     mapa["graves"] = o.graves
+    mapa["inicio"], mapa["ajuste"] = o.inicio, o.ajuste_letra   # os versos do tema são marcados no tempo da música original
     reservar_cta(mapa, o.cta)
     if faixas is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     if o.info: return info(o, y, mapa)

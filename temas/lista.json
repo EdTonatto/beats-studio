@@ -17,12 +17,12 @@
   {"id": "espera", "nome": "Espera (disco, dance-pop)"},
   {"id": "sinuca", "nome": "Sinuca (pop rock anos 80)"},
   {"id": "cera", "nome": "Cera (synth-pop, indie)"},
-  {"id": "fenda", "nome": "Fenda (nu metal, metal)"},
   {"id": "deserto", "nome": "Deserto (metal alternativo)"},
   {"id": "rebanho", "nome": "Rebanho (heavy metal)"},
   {"id": "espadas", "nome": "Espadas (rock, metal, faroeste)"},
   {"id": "moshpit", "nome": "Mosh Pit (nu metal)"},
   {"id": "pranto", "nome": "Pranto (metalcore, emo)"},
   {"id": "cofre", "nome": "Cofre (post-hardcore)"},
-  {"id": "bailao", "nome": "Bailão (funk, hit de verão)"}
+  {"id": "bailao", "nome": "Bailão (funk, hit de verão)"},
+  {"id": "fenda", "nome": "Fenda (nu metal, metal)"}
 ]

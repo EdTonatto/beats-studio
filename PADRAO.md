@@ -2,7 +2,52 @@
 
 Todo tema precisa parecer um lugar habitado: laterais cheias, algo grande no horizonte, coisas no ar, reação à batida e mudança de clima ao longo da música. A pista e os botões continuam limpos e legíveis.
 
-## Modo botões (`temas/NOME.js`)
+## Modo botões: tema vivo (obrigatório em todo tema novo)
+
+O vídeo tem um **protagonista gigante** que interpreta a música e um **lugar que muda por completo** quando a música vira. Modelo: `temas/fenda.js` (um bule que tenta segurar a pressão: chá da tarde, tempestade na xícara, erupção). Não copie o bule nem as xícaras.
+
+`TEMAS.nome = {...MUNDO0, mundos: [MUNDO0, MUNDO1, MUNDO2], protagonista, capaMundo, cores, destaque, icones, ...}`
+
+| Peça | O que é | Mínimo |
+|---|---|---|
+| `mundos` | o mesmo lugar em estados diferentes, do calmo ao forte. Cada um traz `forca` (0 a 1), `onda` (cor da virada), `nevoa`, `nevoaMax`, `amb`, `vinheta`, `pistaPx`, `chaoPx`, `prepara`, `ceu`, `neblina`, `objeto`, `nObjetos`, `poste`, `plateia`, `marcos`, `voadores`, `particula`, `apertador` e, se quiser, `frente` | 3, com forças perto de 0, .55 e 1 |
+| `protagonista(s)` | o personagem, desenhado atrás do horizonte (x = W/2, base perto de HOR + 26, altura até 290, largura até 440) | 1 rosto por mundo, 1 gesto no segurar |
+| `versos` | os pontos da letra em que gesto ou mundo muda (abaixo) | 5 marcas, 3 gestos |
+| `protagonistaFrente(s)` | opcional: o que fica na frente do chão (mãos apoiadas) | |
+| `plateia` | o **mesmo elenco** em todos os mundos, em outro estado: `cubo(m,a,c)` é garçom, marinheiro e brasa | 4 personagens e 1 objeto `fixo:1` |
+| `marcos` | construções altas, 2 por mundo | 2 |
+| `voadores` | passam atrás do protagonista | 3 por mundo |
+| `apertador(cor,a)` | o par de pés de cada mundo; `a` = 0 solto, 1 pisando, 2 piscando. Pé visto de cima, com rosto que muda de humor | 1 por mundo |
+| `giro` | curva da pista, baixa para a estrada apontar para o rosto | de .35 a .5 |
+
+**O que a música manda.** O motor troca de mundo nos dourados e onde a música passa de calma para forte; cada trecho pega o mundo de força parecida, a primeira cena é a mais calma e a última, a mais forte. Uma onda vem do horizonte e chega aos pés junto com o toque. Para escolher à mão: `cenas: [0,1,2,1,2]` ou `abre: 1` (mundo da abertura).
+
+**O que a letra manda.** `versos` marca os pontos da letra em que a cena ou o gesto muda. É obrigatório; música sem letra usa `versos: []`.
+
+    versos: [
+      {t: .75, ate: 3.3, gesto: 'olhos', tema: 'aperta os olhos para aguentar a dor'},
+      {t: 53.35, ate: 55.4, gesto: 'grito', mundo: 2, tema: 'grita até não poder mais'}]
+
+- `t` e `ate`: segundos da **música original**, não do trecho. O motor desconta o início do trecho; quem tem outro arquivo corrige com `--ajuste-letra` ou o campo "Ajuste dos versos" da página.
+- `gesto`: nome livre. O tema lê `s.gesto`, `s.gk` (0 a 1, entrada e saída suaves) e `s.gt`, e desenha o que quiser. Faça de 3 a 5 gestos diferentes, e repita o mesmo quando o verso se repete.
+- `mundo`: troca de cena nesse ponto, encaixada no toque mais próximo. As trocas automáticas só entram a 6 s ou mais de um verso que troca de mundo. Coloque esses tempos também em `--dourados`.
+- `tema`: o assunto do verso em poucas palavras suas. **Nunca a letra**, nem aqui, nem no vídeo, nem em comentários.
+- De 5 a 10 marcas por vídeo, a primeira antes dos 3 s. Um gesto dura de 1,5 a 3,5 s.
+
+**O que o protagonista recebe** (`s`): `t`, `bat`, `i`, `mundo`, `cena`, `muda` (segundos desde a troca), `vem` (0 a 1, a troca chegando), `boca` (abre a cada toque e fica aberta no segurar), `segura`, `solta`, `gesto`, `gk`, `gt`, `olhar` (-1 a 1, lado do próximo botão), `pisca`, `pisa`, `go`, `total` e `fim`. Use pelo menos: boca no toque, olhos no próximo botão, um gesto forte no `segura`, outro quando solta, tremida no `vem`, festa no `go` e uma marca que se acumula com `cena` (trinca, coroa, curativo).
+
+**Regras**
+
+- O gesto e a transformação saem do assunto da música, sem letra escrita e sem personagem, máscara, marca ou artista real.
+- No primeiro quadro o protagonista já está lá, no claro. Não há título na abertura: nome e slogan ficam na capa.
+- Mundos com cores opostas entre si (ex.: menta e creme, azul e âmbar, preto e laranja). O primeiro é claro.
+- Poucas peças, grandes, com contorno escuro grosso. Nada na frente do rosto nem dos botões.
+- O dourado é discreto (um anel e poucas moedas): a virada do mundo é a festa.
+- Conferência: fotos no começo, 0,4 s antes de uma troca, 0,1 s depois dela, no meio de um segurar, e uma de cada mundo.
+
+## Modo botões clássico (temas antigos, sem `mundos`)
+
+Continua funcionando igual, para regravar temas já publicados.
 
 No fim do arquivo, depois de `TEMAS.nome={...}`, vem o bloco (modelos: `temas/praia.js`, `temas/casulo.js`, `temas/contagem.js`):
 

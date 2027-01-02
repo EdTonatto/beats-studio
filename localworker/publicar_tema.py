@@ -46,7 +46,10 @@ elif "TEMAS_SETAS" in codigo:
     falta = [] if tem("cheio") or tem("cena3d") or tem("cenario") else ["cheio (preset), cena3d (3D) ou cenario (2D)"]
     if "presetSetas" in codigo and not tem("cheio"): falta = ["cheio"]
 else:
-    falta = [k for k in ("atos", "plateia", "marcos", "arco", "voadores") if not tem(k)]
+    # tema vivo: protagonista no horizonte e pelo menos três mundos, cada um com a sua força
+    falta = [k for k in ("mundos", "protagonista", "plateia", "marcos", "voadores", "apertador", "versos") if not tem(k)]   # música sem letra: versos:[]
+    forcas = len(set(re.findall(r"\bforca\s*:\s*([\d.]+)", sem_comentario)))
+    if forcas < 3: falta.append(f"três mundos com forca diferente (achei {forcas})")
 if falta and not incompleto:
     sys.exit(f"O tema {nome} ainda não segue o padrão cheio. Falta: {', '.join(falta)}. Veja PADRAO.md.")
 for destino in (p / origem.name for p in pastas):

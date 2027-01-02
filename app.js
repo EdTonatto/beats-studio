@@ -289,6 +289,7 @@ $('montar').onclick = async () => {
     if (separadas) { diz('Marcando os botões…'); await new Promise(r => setTimeout(r, 30)); }
     const mapa = analisar(y, { bpmFixo, faixas: separadas, setas: setas(), dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
     mapa.graves = $('graves').value;
+    mapa.inicio = inicio; mapa.ajuste = Number($('ajuste-letra').value) || 0;   // os versos do tema são marcados no tempo da música original
     if (!aneis()) reservarCTA(mapa, $('cta').value);   // os botões acabam antes da chamada final
     ctaMontado = $('cta').value !== 'nao';
 
