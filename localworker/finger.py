@@ -83,7 +83,7 @@ def gerar(o):
             print(f"Finger Rhythm | {mapa['bpm']} BPM | {len(D['notas'])} notas",flush=True)
             for i,s in enumerate(D["phases"]): print(f"Fase {i+1}: {s['dedos']} dedos, {s['velocidade']}, {s['tema']}, {s['notas']} notas",flush=True)
             if o.capa or o.nome:
-                img=pg.evaluate("i => (M.capa(i),document.getElementById('c').toDataURL('image/png').split(',')[1])",{"musica":o.nome or os.path.basename(o.musica),"banda":o.banda})
+                img=pg.evaluate("i => (M.capa(i),document.getElementById('c').toDataURL('image/png').split(',')[1])",{"musica":o.nome or os.path.basename(o.musica),"banda":o.banda,"slogan":o.slogan})
                 with open(os.path.join(o.saida,"capa.png"),"wb") as f: f.write(base64.b64decode(img))
             if o.foto:
                 for s in o.foto.split(","):
@@ -117,3 +117,4 @@ def gerar(o):
                     "-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart",mp4],input=x.astype(np.float32).tobytes(),check=True)
     for a in arqs+[lista]: os.remove(a)
     print("pronto:",mp4,flush=True)
+
