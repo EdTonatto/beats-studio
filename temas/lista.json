@@ -24,5 +24,6 @@
   {"id": "pranto", "nome": "Pranto (metalcore, emo)"},
   {"id": "cofre", "nome": "Cofre (post-hardcore)"},
   {"id": "bailao", "nome": "Bailão (funk, hit de verão)"},
-  {"id": "fenda", "nome": "Fenda (nu metal, metal)"}
+  {"id": "fenda", "nome": "Fenda (nu metal, metal)"},
+  {"id": "aguaceiro", "nome": "Aguaceiro (nu metal, metal)"}
 ]
