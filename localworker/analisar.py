@@ -537,6 +537,33 @@ NIVEIS = dict(
     medio=dict(limiar=.1, viz=2, colados=lambda batida: min(max(.14, batida * .25), .2), por_segundo=4, lado=.13),
     dificil=dict(limiar=.06, viz=2, colados=lambda batida: min(max(.1, batida * .18), .13), por_segundo=6, lado=.11))
 
+def mapa_vocal(voz, mixagem):
+    """Envelope da voz isolada a 50 Hz, independente do mapa de botões; equivalente ao navegador."""
+    if voz is None or len(voz) == 0 or len(mixagem) == 0:
+        return {}
+    hop = round(SR * .020)
+    n = len(mixagem)
+    v = np.zeros(n, dtype=np.float64)
+    k = min(n, len(voz))
+    v[:k] = voz[:k]
+    m = np.asarray(mixagem, dtype=np.float64)
+    centros = np.arange(0, n, hop)
+    a, b = np.maximum(0, centros-hop), np.minimum(n, centros+hop)
+    def rms(z):
+        ss = np.concatenate(([0.], np.cumsum(z*z)))
+        return np.sqrt(np.maximum(0, (ss[b]-ss[a])/(b-a)))
+    vr, mr = rms(v), rms(m)
+    ref = max(.008, float(np.percentile(vr, 95)))
+    gate = np.maximum(np.maximum(.0015, ref*.055), mr*.08)
+    alvo = np.clip((vr-gate)/np.maximum(ref*.7-gate, .002), 0, 1)**.65
+    prev, canto = 0., []
+    for q in alvo:
+        prev += (q-prev)*(.76 if q > prev else .62)
+        if q == 0 and prev < .045:
+            prev = 0.
+        canto.append(round(float(prev), 3))
+    return dict(canto=canto, passo_canto=hop/SR)
+
 def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal", faixas=None, vias=2, livres=False, com_segurar=True):
     nivel = NIVEIS[dificuldade]
     fps = SR / HOP
@@ -618,6 +645,8 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
                               [c["g"] for c in cand if c["forte"]], fps, dur)
     if dourados: ouros = [float(v) for v in dourados]   # escolhidos à mão
 
+    voz_mapa = mapa_vocal(faixas.get("vocals"), y) if faixas is not None else {}
+
     def fechar(notas, ouros, **mais):
         passo = int(fps / 10)
         return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),
@@ -625,7 +654,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
                     energia=[round(float(v), 3) for v in energia[::passo]],
                     passo_energia=float(passo/fps), notas=notas,
                     dourados=[round(float(o), 3) for o in ouros],
-                    tons=[tom_de(y, o) for o in ouros], **mais)
+                    tons=[tom_de(y, o) for o in ouros], **voz_mapa, **mais)
     if seguir == "grito":
         bateria, voz = (faixas["drums"], faixas["vocals"]) if faixas is not None else (y, y)
         notas, ouros, contagem = notas_grito(bateria.astype(np.float32), voz.astype(np.float32), batidas_finas(beats, fps), ouros, batida, dur)

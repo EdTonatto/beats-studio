@@ -369,14 +369,22 @@ const VIN=em(nova(W,H),()=>{const q=g.createRadialGradient(W/2,H*.52,H*.34,W/2,H
 /* ---------- protagonista ---------- */
 // T.protagonista(s) desenha o personagem gigante atrás do horizonte; T.protagonistaFrente(s), o que fica na frente do chão (mãos).
 // s: t, bat (pulso), i (calmo 0..forte 1), e, go; mundo e cena atuais; muda = segundos desde a troca; vem = 0..1 troca chegando;
-//    boca 0..1 (abre nos toques e fica aberta no segurar); segura 0..1; solta = segundos desde que soltou; olhar -1..1 (lado do próximo botão);
+//    boca 0..1 (segue a voz isolada se disponível, senão legado); vocal (somente voz real); segura 0..1; solta = segundos desde que soltou; olhar -1..1 (lado do próximo botão);
 //    gesto = nome do gesto do verso cantado agora (ou null), gk = 0..1 dele e gt = segundos desde o começo do verso;
 //    pisca 0/1; pisa [esq,dir] 0..1; total 0..1 (quanto do vídeo passou); fim = segundos desde o último toque
 const FIMN=Math.max(...NOT.map(n=>n.t+n.d),0);
+// A curva vocal chega pronta da análise. Interpolar pelo tempo real do vídeo (não pelas notas).
+const TEM_VOCAL=Array.isArray(M.canto)&&M.canto.length>0&&M.passo_canto>0;
+function vocalEm(t){
+  if(!TEM_VOCAL||t<0||t>=M.duracao)return 0;
+  const x=t/M.passo_canto,i=Math.floor(x),a=M.canto[i]||0,b=M.canto[i+1]||0;
+  return clamp(mix(a,b,x-i));
+}
+
 function atuacao(t,p,e,i,go,E){let segura=0,solta=9,a=0,b=0;for(const n of NOT){if(n.d>.35){segura=Math.max(segura,Math.min(suave((t-n.t+.1)/.14),suave((n.t+n.d+.06-t)/.12)));const q=t-n.t-n.d;if(q>=0)solta=Math.min(solta,q)}
     const q=n.t-t;if(q>-.04&&q<1.4&&!n.dupla){const w=Math.exp(-q*4);a+=(n.p?1:-1)*w;b+=w}}
   const V=VERSOS.find(v=>v.gesto&&t>v.a-.18&&t<v.b+.22);
-  const d=Math.min(E[0].d,E[1].d);return {gesto:V?V.gesto:null,gk:V?Math.min(suave((t-V.a+.18)/.24),suave((V.b+.22-t)/.24)):0,gt:V?t-V.a:0,t,bat:p.v,nbat:p.n,e,i,go,mundo:MA,cena:IC,cenas:CENAS.length,muda:IC?t-CENAS[IC].t:9,vem:VEM,segura,solta,boca:Math.max(segura,Math.exp(-d*5)*(.45+.55*i)),olhar:b?a/b:0,pisca:mod(t,3.3)<.14?1:0,pisa:[E[0].press,E[1].press],total:clamp(t/M.duracao),fim:t-FIMN}}
+  const d=Math.min(E[0].d,E[1].d),vocal=vocalEm(t);return {gesto:V?V.gesto:null,gk:V?Math.min(suave((t-V.a+.18)/.24),suave((V.b+.22-t)/.24)):0,gt:V?t-V.a:0,t,bat:p.v,nbat:p.n,e,i,go,mundo:MA,cena:IC,cenas:CENAS.length,muda:IC?t-CENAS[IC].t:9,vem:VEM,segura,solta,vocal,vozDisponivel:TEM_VOCAL,boca:TEM_VOCAL?vocal:Math.max(segura,Math.exp(-d*5)*(.45+.55*i)),olhar:b?a/b:0,pisca:mod(t,3.3)<.14?1:0,pisa:[E[0].press,E[1].press],total:clamp(t/M.duracao),fim:t-FIMN}}
 const TC=VIVO?nova(W,HOR+120):null,camada=(fn,y=0)=>{em(TC,()=>{g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,W,HOR+120);fn()});g.drawImage(TC,0,y)};
 function fundo(t,p,e,i,go,at){if(!VIVO){T.ceu(t,p,e,i,go,vira(t));tingeCeu();return}
   const v=vira(t);camada(()=>{MU[MA].ceu(t,p,e,i,go,v);

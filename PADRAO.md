@@ -34,7 +34,7 @@ O vídeo tem um **protagonista gigante** que interpreta a música e um **lugar q
 - `tema`: o assunto do verso em poucas palavras suas. **Nunca a letra**, nem aqui, nem no vídeo, nem em comentários.
 - De 5 a 10 marcas por vídeo, a primeira antes dos 3 s. Um gesto dura de 1,5 a 3,5 s.
 
-**O que o protagonista recebe** (`s`): `t`, `bat`, `i`, `mundo`, `cena`, `muda` (segundos desde a troca), `vem` (0 a 1, a troca chegando), `boca` (abre a cada toque e fica aberta no segurar), `segura`, `solta`, `gesto`, `gk`, `gt`, `olhar` (-1 a 1, lado do próximo botão), `pisca`, `pisa`, `go`, `total` e `fim`. Use pelo menos: boca no toque, olhos no próximo botão, um gesto forte no `segura`, outro quando solta, tremida no `vem`, festa no `go` e uma marca que se acumula com `cena` (trinca, coroa, curativo).
+**O que o protagonista recebe** (`s`): `t`, `bat`, `i`, `mundo`, `cena`, `muda` (segundos desde a troca), `vem` (0 a 1, a troca chegando), `boca` (0..1: segue a voz isolada quando disponível; na ausência dela mantém o comportamento legado de toque/segurar), `vocal` (0..1: exclusivamente a faixa vocal isolada, zero sem ela), `vozDisponivel` (booleano), `segura`, `solta`, `gesto`, `gk`, `gt`, `olhar` (-1 a 1, lado do próximo botão), `pisca`, `pisa`, `go`, `total` e `fim`. Use pelo menos: boca seguindo a voz (use `s.vocal` em personagens que devem abrir a boca somente no canto e mantenha os lábios fechados quando `s.vocal` for zero; ative Separar faixas), olhos no próximo botão, um gesto forte no `segura`, outro quando solta, tremida no `vem`, festa no `go` e uma marca que se acumula com `cena` (trinca, coroa, curativo).
 
 **Regras**
 

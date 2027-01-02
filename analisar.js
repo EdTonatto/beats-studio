@@ -705,6 +705,30 @@ const NIVEIS = {
   dificil: { limiar: .06, viz: 2, colados: batida => Math.min(Math.max(.1, batida * .18), .13), porSegundo: 6, lado: .11 },
 };
 
+// Envelope da faixa vocal isolada, em segundos do trecho: não depende das notas/bumbo.
+// Janela centrada de 40 ms, passo de 20 ms, porta de ruído adaptativa e ataque/soltura suaves.
+export function mapaVocal(voz, mixagem) {
+  if (!voz || !voz.length || !mixagem || !mixagem.length) return {};
+  const hop = Math.round(SR * .020), half = hop, n = mixagem.length;
+  const vr = [], mr = [];
+  for (let t = 0; t < n; t += hop) {
+    const a = Math.max(0, t - half), b = Math.min(n, t + half);
+    let v = 0, m = 0;
+    for (let i = a; i < b; i++) { const q = voz[i] || 0; v += q*q; m += mixagem[i]*mixagem[i]; }
+    vr.push(Math.sqrt(v / (b-a))); mr.push(Math.sqrt(m / (b-a)));
+  }
+  const ref = Math.max(.008, pct(vr, 95));
+  let prev = 0;
+  const canto = vr.map((v, i) => {
+    const gate = Math.max(.0015, ref * .055, mr[i] * .08);
+    const alvo = Math.pow(Math.max(0, Math.min(1, (v-gate)/Math.max(ref*.7-gate, .002))), .65);
+    prev += (alvo-prev) * (alvo > prev ? .76 : .62);
+    if (alvo === 0 && prev < .045) prev = 0;
+    return Math.round(prev * 1000) / 1000;
+  });
+  return { canto, passo_canto: hop / SR };
+}
+
 export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', dificuldade = 'normal', livres = false, comSegurar = true, faixas = null, setas = false } = {}) {
   const nivel = NIVEIS[dificuldade];
   const fps = SR / HOP, { q, L, rms } = espectro(y), dur = y.length / SR;
@@ -769,16 +793,17 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   if (dourados && dourados.length) ouros = dourados;   // escolhidos à mão
 
   if (seguir === 'grito') {
+    const vozMapa = mapaVocal(faixas?.vocals, y);
     const r = notasGrito(faixas ? faixas.drums : y, faixas ? faixas.vocals : y, batidasFinas(beats, fps), ouros, batida, dur), passoE = Math.floor(fps / 10);
     return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
-      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem };
+      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem, ...vozMapa };
   }
 
   if (faixas) {   // separar: os botões vêm das faixas separadas pela IA (separador.js)
     const bt = batidasFinas(beats, fps), passoE = Math.floor(fps / 10), op = { batidas: bt, ouros, batida, dur, seguir, dificuldade, dedoes: livres, setas };
     const r = seguir === 'guitarra' || seguir === 'otimizado' ? notasMelodia(y, L, faixas, op) : notasSeparadas(faixas, op);
     return { duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: bt, energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps,
-      notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem, partes: r.partes, aviso: r.aviso };
+      notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem, partes: r.partes, aviso: r.aviso, ...mapaVocal(faixas.vocals, y) };
   }
 
   if (seguir === 'batida') {

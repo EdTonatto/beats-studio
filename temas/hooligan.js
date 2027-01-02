@@ -114,8 +114,15 @@ function protagonist(s){
  }
  // eye pair in the top fascia; tracking the next button
  for(const q of [-1,1]){const xx=q*89,yy=-189;if(s.pisca)linha([[xx-13,yy],[xx+13,yy]],E,5);else{elipse(xx,yy,18,14,'#fff8e7',E,0,4);elipse(xx+(s.olhar||0)*6,yy+1,6,9,E);elipse(xx-2+(s.olhar||0)*6,yy-3,2,2,'#fff')}if(m)linha([[xx-q*14,yy-17],[xx+q*14,yy-11]],p.pop,6)}
- // permanent grin; no fake lip-sync without verified timing
- g.beginPath();g.arc(0,-98,25,.2,Math.PI-.2);g.strokeStyle=E;g.lineWidth=6;g.stroke();if(hold>.2)linha([[-20,-99],[20,-99]],p.pop,4);
+ // Boca acompanha exclusivamente a energia da voz separada; sem voz, sorriso fechado.
+ const vocal=Math.max(0,Math.min(1,s.vocal||0));
+ if(vocal>.065){
+  const mw=12+vocal*11,mh=3+vocal*18;
+  elipse(0,-100,mw,mh,p.shadow,E,0,5);
+  if(vocal>.30){g.save();g.beginPath();g.ellipse(0,-100,mw-2,mh-2,0,0,TAU);g.clip();
+   elipse(0,-100+mh*.7,mw*.68,mh*.42,p.pop);
+   ret(-mw*.69,-100-mh*.86,mw*1.38,Math.min(6,mh*.45),'#fff3dc');g.restore();}
+ }else{g.beginPath();g.arc(0,-98,25,.2,Math.PI-.2);g.strokeStyle=E;g.lineWidth=6;g.stroke();}
  shape(-32,-69,64,24,4,p.dark,E,4);for(const q of [-1,1])elipse(22*q,-57,8,7,p.pop,E,0,3);
  // every scene adds one sewn street badge on the cabinet
  for(let j=0;j<Math.min(6,(s.cena||0)+1);j++){const xx=-114+j*43;shape(xx,-41,23,14,3,p.pop,E,2);ret(xx+4,-37,15,3,p.light)}
