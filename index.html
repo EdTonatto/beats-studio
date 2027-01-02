@@ -63,6 +63,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
       <option value="aneis">Anéis (a bola presa abafa a música)</option>
       <option value="setas">Setas de dança (quatro direções, copie os passos)</option>
       <option value="faixas">4 faixas (dois dedões, 3D)</option>
+      <option value="finger">Finger Rhythm (dedos, 16-bit)</option>
     </select>
     <label for="tema">Tema</label>
     <select id="tema">
@@ -71,9 +72,9 @@ a[hidden],[data-modo][hidden]{display:none!important}
       <option value="neon">Neon (eletrônica, pop)</option>
       <option value="praia">Praia (reggae, MPB)</option>
     </select>
-    <label for="arquivo-tema">Ou carregue um tema criado pelo Claude (NOME.js). Use só arquivos em que você confia.</label>
-    <input type="file" id="arquivo-tema" accept=".js">
-    <div class="par" data-modo="aneis setas faixas" hidden>
+    <label data-modo="botoes aneis setas faixas" for="arquivo-tema">Ou carregue um tema criado pelo Claude (NOME.js). Use só arquivos em que você confia.</label>
+    <input data-modo="botoes aneis setas faixas" type="file" id="arquivo-tema" accept=".js">
+    <div class="par" data-modo="aneis setas faixas finger" hidden>
       <div><label for="semente">Semente (o mesmo número dá o mesmo vídeo)</label><input type="number" id="semente" min="1" value="7"></div>
       <div data-modo="aneis"><label for="abrir">Aberturas (s do vídeo)</label><input id="abrir" placeholder="automático"></div>
     </div>
@@ -94,7 +95,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
       <option value="progressivo">Progressivo (Fácil → Normal → Médio)</option>
     </select>
     </div>
-    <div data-modo="botoes setas faixas">
+    <div data-modo="botoes setas faixas finger">
     <label for="seguir">Botões e setas seguem</label>
     <select id="seguir">
       <option value="tudo">Todos os sons</option>
@@ -125,6 +126,13 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </select>
     </div>
     <p data-modo="botoes setas faixas" style="color:var(--suave);font-size:13px;margin-top:6px">Na prévia a música sempre toca, para você conferir. Nas opções sem música, o MP4 leva só o efeito ou só os estalos.</p>
+    <div data-modo="finger" hidden>
+      <label for="finger-audio">Timbre musical</label>
+      <select id="finger-audio"><option value="16bit">16-bit (sampler retrô)</option><option value="8bit">8-bit (chiptune DSP)</option><option value="hibrido">Híbrido (original + retrô)</option><option value="original">Original</option></select>
+      <label for="finger-fases">Fases (JSON opcional; vazio = 5 fases padrão)</label>
+      <textarea id="finger-fases" rows="4" placeholder='[{"dedos":3,"velocidade":"calma","peso":1,"tema":"floresta"}, …]'></textarea>
+      <p style="color:var(--suave);font-size:13px">3 calma → 3 média → 4 calma → 4 média → 4 rápida. Tema automático varia por fase e música. O timbre retrô é um efeito DSP, não uma transcrição MIDI.</p>
+    </div>
     <label for="arroba-marca">@ da marca d'água</label>
     <input id="arroba-marca" maxlength="25" value="@tntt.beats" autocapitalize="off" spellcheck="false">
     <label for="arroba-popup">@ do aviso de seguir</label>
@@ -175,6 +183,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
 </div>
 </main>
 <script src="popup.js"></script>
-<script type="module" src="app.js?v=20270102-progressivo"></script>
+<script type="module" src="app.js?v=20270102-finger"></script>
 </body>
 </html>
+
