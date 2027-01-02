@@ -1,3 +1,4 @@
+import { retroBuffer } from './retroaudio.js?v=20270102-finger';
 import { SR, analisar, sugerirTrecho, temaAutomatico, importancia, mapaVocal } from './analisar.js?v=20270102-progressivo';
 import { somDourado } from './efeitos.js';
 import { montarMP4 } from './mp4.js';
@@ -26,7 +27,11 @@ async function criarMotor(tema, codigoTema, mapa, intro) {
   return { canvas, ...motorFeito };
 }
 
-const faixas = () => $('modo').value === 'faixas';
+const faixas = () => $('modo').value === 'faixas', finger = () => $('modo').value === 'finger';
+async function criarFinger(mapa, opcoes){
+  const codigo=await texto('finger.js'), canvas=document.createElement('canvas');
+  return new Function('mapa','opcoes','canvas', codigo+'\nconst D=planejarFinger(mapa,opcoes), m=motorFinger(canvas,D); return {canvas,D,...m};')(mapa,opcoes,canvas);
+}
 
 // Modo 4 faixas (dois dedões): mesmo faixas.js e mesmos temas do gerador em Python.
 async function criarFaixas(tema, codigoTema, mapa, opcoes) {
@@ -154,7 +159,7 @@ function parar() {
 
 function ocupar(sim) {
   ocupado = sim;
-  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'separar', 'graves', 'dificuldade', 'modo']) $(id).disabled = sim;
+  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'separar', 'graves', 'dificuldade', 'modo', 'finger-audio', 'finger-fases', 'tema', 'semente']) $(id).disabled = sim;
   $('capa').disabled = sim || !projeto;
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
   ajustarSeparar();
@@ -223,8 +228,8 @@ const resumoFaixas = m => !m.faixas ? '' : `\nToques por faixa: ${Object.entries
   (m.partes ? `\nEm destaque: ${m.partes.map(p => `${Math.round(p.inicio)}-${Math.round(p.fim)} s ${p.quem}`).join(', ')}.` : '') + (m.aviso ? `\n${m.aviso}` : '');
 
 // temas publicados de cada modo (temas/lista.json, temas-aneis/lista.json e temas-setas/lista.json)
-const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)', setas: 'Automático (neon)', faixas: 'Automático (neon)' };
-const LISTAS = { botoes: 'temas/lista.json', aneis: 'temas-aneis/lista.json', setas: 'temas-setas/lista.json', faixas: 'temas-faixas/lista.json' };
+const AUTOMATICO = { botoes: 'Automático', aneis: 'Automático (neon)', setas: 'Automático (neon)', faixas: 'Automático (neon)', finger: 'Automático (mundos por música)' };
+const LISTAS = { botoes: 'temas/lista.json', aneis: 'temas-aneis/lista.json', setas: 'temas-setas/lista.json', faixas: 'temas-faixas/lista.json', finger: 'temas-finger/lista.json' };
 function trocarModo() {
   parar(); projeto = null; ocupar(false); $('baixar').hidden = $('baixar-capa').hidden = true; $('arquivo-tema').value = '';
   const modo = $('modo').value;
@@ -294,7 +299,7 @@ $('montar').onclick = async () => {
     if (pedeVoz && !separarNotas) diz('Isolando a voz para animar a boca, sem alterar os botões…');
     const separadas = (separarNotas || pedeVoz) ? await faixasDoTrecho(arquivo, inicio, dur, y.length) : null;
     if (separadas) { diz('Marcando os botões e analisando o vocal…'); await new Promise(r => setTimeout(r, 30)); }
-    const mapa = analisar(y, { bpmFixo, faixas: separarNotas ? separadas : null, setas: setas(), dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
+    const mapa = analisar(y, { bpmFixo, faixas: separarNotas ? separadas : null, setas: setas(), dourados: finger() ? [] : dourados, seguir: $('seguir').value, dificuldade: finger() ? 'dificil' : ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas() || finger(), comSegurar: !aneis() && !finger() });
     if (separadas?.vocals && !mapa.canto) Object.assign(mapa, mapaVocal(separadas.vocals, y));
     if (pedeVoz && (!mapa.canto?.length || !mapa.passo_canto)) throw new Error('A faixa vocal não chegou ao motor. Não vou gerar a boca imóvel; recarregue e tente novamente.');
     const vocalAtivo = mapa.canto?.filter(v => v > .065).length || 0;
@@ -322,6 +327,16 @@ $('montar').onclick = async () => {
       projeto.som = await somAneis(projeto, dur);
       pintar(1);
       diz(`Pronto. ${mapa.bpm} BPM, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nA música abre em: ${motor.D.open.map(o => o.a.toFixed(1)).join(', ')} s do vídeo.\nEste modo leva o som dentro do MP4: não troque pela música do Instagram.`);
+      return ocupar(false);
+    }
+    if (finger()) {
+      diz('Montando fases, dedos e mundos…'); await respira();
+      const tema=$('tema').value, fases=$('finger-fases').value.trim() || undefined;
+      const motor=await criarFinger(mapa,{tema,fases,semente:Number($('semente').value)||7,identidade:arquivo.name,cta:$('cta').value!=='nao'});
+      const som=retroBuffer(await reamostrar(bufferMusica,48000,2,inicio,dur,true),$('finger-audio').value);
+      projeto={...motor,mapa:{...mapa,dourados:[]},inicio,dur,nome:arquivo.name.replace(/\.[^.]+$/,''),tema:'finger-'+tema,som};
+      pintar(Math.min(motor.D.tempos[0]??2,dur/2));
+      diz('Finger Rhythm: '+mapa.bpm+' BPM | '+motor.D.notas.length+' notas | '+motor.D.phases.length+' fases.\n'+motor.D.phases.map((p,i)=>'Fase '+(i+1)+': '+p.dedos+' dedos, '+p.velocidade+', '+p.tema+' ('+p.notas+' notas)').join('\n'));
       return ocupar(false);
     }
     if (faixas()) {
@@ -372,6 +387,7 @@ $('montar').onclick = async () => {
   ocupar(false);
 };
 
+for (const id of ['finger-audio','finger-fases','tema','semente']) $(id).addEventListener('change',()=>{if(finger()&&projeto){parar();projeto=null;ocupar(false);$('baixar').hidden=$('baixar-capa').hidden=true;diz('Monte a prévia novamente para aplicar os ajustes.');}});
 $('som').onchange = async () => { parar(); $('baixar').hidden = true; if (!projeto) return; ocupar(true); try { await prepararPrevia(); } catch (e) { console.error(e); diz(e.message, true); } ocupar(false); };
 
 $('tocar').onclick = () => {
@@ -508,3 +524,4 @@ $('exportar').onclick = async () => {
   } catch (e) { console.error(e); conta(e.message, true); }
   barra.hidden = true; ocupar(false);
 };
+
