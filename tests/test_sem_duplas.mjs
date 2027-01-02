@@ -29,3 +29,24 @@ for(const [nivel,gap] of Object.entries(levels)){
 }
 assert.deepEqual(limparToques([note(2,0,0,false,.1),note(2,1,0,false,.9),note(2.08),note(3,0,.6)],[],'normal',10).notas.map(n=>[n.t,n.p]),[[2,1],[3,0]]);
 console.log('OK: 4 difficulties, gold-only doubles, 4-lane planner.');
+
+const all=Array.from({length:600},(_,i)=>note(i/20,i%2,0,false,((i%7)+1)/7));
+const gold=[5,10,20,25], phase=t=>Math.min(2,Math.floor(t/10)), gs=[.28,.20,.18];
+all.push(...gold.flatMap(t=>[note(t,0,0,true),note(t,1,0,true)]));
+const prog=limparToques(all,gold,'progressivo',30);
+const reg=prog.notas.filter(n=>!n.dupla);
+const counts=[0,1,2].map(i=>reg.filter(n=>phase(n.t)===i).length);
+assert(counts.every((n,i)=>n>0&&n<=[18,25,40][i]));
+assert(counts[0]<counts[1]&&counts[1]<counts[2]);
+assert.deepEqual(prog.ouros,gold);
+assert.equal(prog.notas.filter(n=>n.dupla).length,8);
+assert(reg.every((n,i)=>!i||n.t-reg[i-1].t>=Math.max(gs[phase(n.t)],gs[phase(reg[i-1].t)])-1e-9));
+assert(reg.every(n=>gold.every(o=>Math.abs(n.t-o)>=Math.max(gs[phase(n.t)],gs[phase(o)])-1e-9)));
+assert.deepEqual(limparToques([],[],'progressivo',0),{notas:[],ouros:[]});
+const c=vm.createContext({});
+vm.runInContext(fs.readFileSync(new URL('../faixas.js',import.meta.url),'utf8')+'\nthis.plan=planejarFaixas;',c);
+const plan=c.plan({duracao:30,bpm:120,batidas:Array.from({length:60},(_,i)=>i*.5),notas:prog.notas,dourados:gold},{dificuldade:'progressivo'});
+const taps=plan.toques.filter(n=>!n.ouro);
+assert(plan.toques.every(n=>n.maos.flat().length===(n.ouro?4:1)));
+assert(taps.every((n,i)=>!i||n.t-taps[i-1].t>=Math.max(gs[phase(n.t)],gs[phase(taps[i-1].t)])-1e-9));
+console.log('OK: progressive density, 1/3 boundaries, golden chords, 4-lane planner.');

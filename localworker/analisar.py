@@ -534,25 +534,44 @@ NIVEIS = dict(
 # normais nunca ficam juntos, nem em lados diferentes. Dourados têm prioridade.
 FOLGA_GLOBAL = dict(facil=.28, normal=.20, medio=.18, dificil=.16)
 
+NIVEIS_PROGRESSIVOS = ("facil", "normal", "medio")
+
+def terco_progressivo(t, duracao):
+    return min(2, max(0, int(3 * t / duracao))) if duracao > 0 else 0
+
 def limpar_toques(notas, ouros, dificuldade, duracao):
-    folga = FOLGA_GLOBAL[dificuldade]
+    progressivo = dificuldade == "progressivo"
+    def folga(t):
+        nivel = NIVEIS_PROGRESSIVOS[terco_progressivo(t, duracao)] if progressivo else dificuldade
+        return FOLGA_GLOBAL[nivel]
+    def distantes(a, b):
+        # Na fronteira, respeita também o respiro do nível anterior.
+        return abs(a - b) >= max(folga(a), folga(b)) - 1e-9
     ouro = {}
     for n in notas:
         if n["dupla"]:
             ouro[(n["t"], n["p"])] = n
     tempos = sorted(set(round(float(t), 3) for t in ouros) | {t for t, _ in ouro})
-    comuns = [n for n in notas if not n["dupla"] and all(abs(n["t"] - t) >= folga - 1e-9 for t in tempos)]
+    comuns = [n for n in notas if not n["dupla"] and all(distantes(n["t"], t) for t in tempos)]
     # Conserva os ataques mais audíveis e as notas sustentadas em caso de conflito.
     comuns.sort(key=lambda n: (-(min(2, n.get("f", .5)) + (.35 if n.get("d", 0) > 0 else 0)), n["t"], n["p"]))
     escolhidos = []
     for n in comuns:
-        if all(abs(n["t"] - m["t"]) >= folga - 1e-9 for m in escolhidos):
+        if all(distantes(n["t"], m["t"]) for m in escolhidos):
             escolhidos.append(n)
     escolhidos.sort(key=lambda n: (n["t"], n["p"]))
-    if dificuldade == "facil":
-        teto = int(duracao * 1.8)
-        if len(escolhidos) > teto:
-            escolhidos = [escolhidos[int((i + .5) * len(escolhidos) / teto)] for i in range(teto)]
+    def limitar(lista, teto):
+        if len(lista) <= teto: return lista
+        return [lista[int((i + .5) * len(lista) / teto)] for i in range(teto)]
+    if progressivo:
+        # Um único mapa musical; cada terço tem seu próprio teto de ataques
+        # comuns. Desbaste distribuído evita concentrar os toques num só trecho.
+        partes = [[] for _ in NIVEIS_PROGRESSIVOS]
+        for n in escolhidos: partes[terco_progressivo(n["t"], duracao)].append(n)
+        escolhidos = [n for i, nivel in enumerate(NIVEIS_PROGRESSIVOS)
+                      for n in limitar(partes[i], int(duracao / 3 * NIVEIS[nivel]["por_segundo"]))]
+    elif dificuldade == "facil":
+        escolhidos = limitar(escolhidos, int(duracao * 1.8))
     return sorted(list(ouro.values()) + escolhidos, key=lambda n: (n["t"], n["p"])), tempos
 
 def mapa_vocal(voz, mixagem):
@@ -583,6 +602,10 @@ def mapa_vocal(voz, mixagem):
     return dict(canto=canto, passo_canto=hop/SR)
 
 def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal", faixas=None, vias=2, livres=False, com_segurar=True):
+    dificuldade_saida = dificuldade
+    # Usa os candidatos do Médio e aplica as três etapas no mapa final,
+    # sem reiniciar a análise, a faixa vocal, a batida ou os dourados.
+    if dificuldade == "progressivo": dificuldade = "medio"
     nivel = NIVEIS[dificuldade]
     fps = SR / HOP
     pad = np.pad(y, (N // 2, N))
@@ -666,7 +689,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     voz_mapa = mapa_vocal(faixas.get("vocals"), y) if faixas is not None else {}
 
     def fechar(notas, ouros, **mais):
-        notas, ouros = limpar_toques(notas, ouros, dificuldade, dur)
+        notas, ouros = limpar_toques(notas, ouros, dificuldade_saida, dur)
         if "faixas" in mais:
             contagem = {k: 0 for k in mais["faixas"]}
             for n in notas:

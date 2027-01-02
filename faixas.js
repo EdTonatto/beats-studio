@@ -11,12 +11,13 @@ const fconta = (t, L) => { let a = 0, b = L.length; while (a < b) { const m = a 
 // Regra da mão de verdade: cada dedão faz uma coisa por vez. Enquanto segura uma faixa, a outra do mesmo lado fica vazia;
 // somente o dourado reúne as quatro faixas.
 function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
-  const N = NIVEL_F[dificuldade] || NIVEL_F.normal, batida = 60 / mapa.bpm, dur = mapa.duracao;
+  const dur = mapa.duracao;
+  const nivelEm = t => NIVEL_F[dificuldade === 'progressivo' ? ['facil','normal','medio'][dur > 0 ? Math.max(0,Math.min(2,Math.floor(3*t/dur))) : 0] : dificuldade] || NIVEL_F.normal;
   const ouros = [...new Set(mapa.dourados)].sort((a, b) => a - b), longeOuro = t => ouros.every(o => Math.abs(t - o) > .3);
   const candidatos = mapa.notas.filter(n => !n.dupla && longeOuro(n.t)).map((n, i) => ({ t: n.t, d: n.d || 0, g: n.g ?? 1, f: n.f ?? .5, p: n.p, q: n.q, som: n.som || 'melodia', i })).sort((a, b) => a.t - b.t);
   const sons = [];
   for (const s of candidatos.sort((a,b)=>b.f-a.f || a.t-b.t || a.i-b.i)) {
-    if (sons.every(n=>Math.abs(n.t-s.t)>=N.global-1e-9)) sons.push(s);
+    if (sons.every(n=>Math.abs(n.t-s.t)>=Math.max(nivelEm(n.t).global,nivelEm(s.t).global)-1e-9)) sons.push(s);
   }
   sons.sort((a,b)=>a.t-b.t);
 
@@ -59,7 +60,7 @@ function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
       rep[m] = ult[m] === k ? rep[m] + 1 : 0; ult[m] = k;
       const d = curta(s.t, s.d);
       toques.push({ t: s.t, d, f: s.f, som: s.som, maos: m ? [[], [2 + k]] : [[k], []] });
-      livre[m] = s.t + d + N.folga;
+      livre[m] = s.t + d + nivelEm(s.t).folga;
     }
 
   }

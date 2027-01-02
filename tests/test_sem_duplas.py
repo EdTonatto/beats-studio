@@ -23,4 +23,20 @@ class SemDuplas(unittest.TestCase):
     def test_conflito_preserva_forte(self):
         notas,_=limpar_toques([note(2,0,f=.1),note(2,1,f=.9),note(2.08,0,f=.4),note(3,0,d=.6)],[],"normal",10)
         self.assertEqual([(n["t"],n["p"]) for n in notas],[(2,1),(3,0)])
+    def test_progressivo(self):
+        original = [note(i/20, i%2, f=((i%7)+1)/7) for i in range(600)]
+        original += [note(t,p,dupla=True) for t in (5,10,20,25) for p in (0,1)]
+        notas, ouros = limpar_toques(original,[5,10,20,25],"progressivo",30)
+        comuns = [n for n in notas if not n["dupla"]]
+        fase = lambda t: min(2,int(t/10))
+        gaps = (.28,.20,.18)
+        limites = (18,25,40)
+        counts = [sum(fase(n["t"])==i for n in comuns) for i in range(3)]
+        self.assertTrue(all(0 < n <= teto for n, teto in zip(counts,limites)))
+        self.assertTrue(counts[0] < counts[1] < counts[2])
+        self.assertEqual(ouros,[5,10,20,25])
+        self.assertEqual(sum(n["dupla"] for n in notas),8)
+        self.assertTrue(all(b["t"]-a["t"]>=max(gaps[fase(a["t"])],gaps[fase(b["t"])])-1e-9 for a,b in zip(comuns,comuns[1:])))
+        self.assertTrue(all(abs(n["t"]-o)>=max(gaps[fase(n["t"])],gaps[fase(o)])-1e-9 for n in comuns for o in ouros))
+        self.assertEqual(limpar_toques([],[],"progressivo",0),([],[]))
 if __name__=="__main__":unittest.main()

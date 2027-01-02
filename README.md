@@ -45,7 +45,7 @@ O tema chama `palco3d()` e define `cena3d(estado)`. O 3D precisa de placa de ví
 ## Modo 4 faixas (dois dedões)
 Quatro faixas em 3D; o dedão direito toca as duas da direita (sons graves) e o esquerdo as duas da esquerda (agudos).
 Enquanto um dedão segura uma faixa, a outra do mesmo lado fica vazia; toques simultâneos só acontecem no dourado.
-Dificuldade: fácil (até 1,8 toques comuns/s), normal, médio e difícil. Um único toque por vez em todos os níveis; somente o dourado aperta as 4. A separação mínima entre ataques comuns é 280/200/180/160 ms, respectivamente.
+Dificuldade: fácil (até 1,8 toques comuns/s), normal, médio, difícil e progressivo. O progressivo divide a duração do vídeo em três etapas iguais, com limites de 1,8 / 2,5 / 4 toques comuns por segundo e espaçamentos mínimos de 280 / 200 / 180 ms, respectivamente. A quantidade real depende dos sons da música. Um único toque por vez em todos os níveis; somente o dourado aperta as 4. A separação mínima entre ataques comuns é 280/200/180/160 ms, respectivamente.
 Na página: Modo "4 faixas". No Python:
 
     python localworker/gerar.py musica.mp3 --modo faixas --tema neon --dificuldade medio --trecho auto

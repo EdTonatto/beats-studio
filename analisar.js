@@ -694,20 +694,27 @@ const NIVEIS = {
 // Barreira final depois de todas as estratégias e notas de segurar.
 // Só dourados geram ataques simultâneos; as notas mantêm seus tempos originais.
 const FOLGA_GLOBAL = { facil: .28, normal: .20, medio: .18, dificil: .16 };
+const NIVEIS_PROGRESSIVOS = ["facil", "normal", "medio"];
+const tercoProgressivo = (t, dur) => dur > 0 ? Math.min(2, Math.max(0, Math.floor(3*t/dur))) : 0;
 export function limparToques(notas, ouros, dificuldade, duracao) {
-  const folga = FOLGA_GLOBAL[dificuldade], ouro = new Map();
+  const progressivo = dificuldade === "progressivo", ouro = new Map();
+  const folga = t => FOLGA_GLOBAL[progressivo ? NIVEIS_PROGRESSIVOS[tercoProgressivo(t, duracao)] : dificuldade];
+  const distantes = (a,b) => Math.abs(a-b) >= Math.max(folga(a), folga(b)) - 1e-9;
   for (const n of notas) if (n.dupla) ouro.set(n.t + "|" + n.p, n);
   const tempos = [...new Set([...ouros.map(r3), ...[...ouro.values()].map(n => n.t)])].sort((a,b)=>a-b);
   const peso = n => Math.min(2, n.f ?? .5) + (n.d > 0 ? .35 : 0);
-  const comuns = notas.filter(n => !n.dupla && tempos.every(t => Math.abs(n.t-t) >= folga - 1e-9))
+  const comuns = notas.filter(n => !n.dupla && tempos.every(t => distantes(n.t,t)))
     .sort((a,b) => peso(b)-peso(a) || a.t-b.t || a.p-b.p);
   let escolhidos = [];
-  for (const n of comuns) if (escolhidos.every(m => Math.abs(n.t-m.t) >= folga - 1e-9)) escolhidos.push(n);
+  for (const n of comuns) if (escolhidos.every(m => distantes(n.t,m.t))) escolhidos.push(n);
   escolhidos.sort((a,b)=>a.t-b.t || a.p-b.p);
-  if (dificuldade === "facil") {
-    const teto = Math.floor(duracao*1.8);
-    if (escolhidos.length > teto) escolhidos = Array.from({length:teto}, (_,i)=>escolhidos[Math.floor((i+.5)*escolhidos.length/teto)]);
-  }
+  const limitar = (lista, teto) => lista.length <= teto ? lista :
+    Array.from({length:teto}, (_,i)=>lista[Math.floor((i+.5)*lista.length/teto)]);
+  if (progressivo) {
+    const partes = NIVEIS_PROGRESSIVOS.map(()=>[]);
+    for (const n of escolhidos) partes[tercoProgressivo(n.t,duracao)].push(n);
+    escolhidos = NIVEIS_PROGRESSIVOS.flatMap((nivel,i)=>limitar(partes[i],Math.floor(duracao/3*NIVEIS[nivel].porSegundo)));
+  } else if (dificuldade === "facil") escolhidos = limitar(escolhidos,Math.floor(duracao*1.8));
   return {notas:[...ouro.values(),...escolhidos].sort((a,b)=>a.t-b.t || a.p-b.p), ouros:tempos};
 }
 function finalizarMapa(mapa, dificuldade, seguir) {
@@ -750,6 +757,10 @@ export function mapaVocal(voz, mixagem) {
 }
 
 export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', dificuldade = 'normal', livres = false, comSegurar = true, faixas = null, setas = false } = {}) {
+  const dificuldadeSaida = dificuldade;
+  // Um só mapa musical, com candidatos do Médio; a progressão é aplicada
+  // depois de todas as estratégias, sem reiniciar batidas, voz ou dourados.
+  if (dificuldade === "progressivo") dificuldade = "medio";
   const nivel = NIVEIS[dificuldade];
   const fps = SR / HOP, { q, L, rms } = espectro(y), dur = y.length / SR;
   const env = (lo, hi) => {
@@ -816,20 +827,20 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
     const vozMapa = mapaVocal(faixas?.vocals, y);
     const r = notasGrito(faixas ? faixas.drums : y, faixas ? faixas.vocals : y, batidasFinas(beats, fps), ouros, batida, dur), passoE = Math.floor(fps / 10);
     return finalizarMapa({ duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
-      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem, ...vozMapa }, dificuldade, seguir);
+      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem, ...vozMapa }, dificuldadeSaida, seguir);
   }
 
   if (faixas) {   // separar: os botões vêm das faixas separadas pela IA (separador.js)
     const bt = batidasFinas(beats, fps), passoE = Math.floor(fps / 10), op = { batidas: bt, ouros, batida, dur, seguir, dificuldade, dedoes: livres, setas };
     const r = seguir === 'guitarra' || seguir === 'otimizado' ? notasMelodia(y, L, faixas, op) : notasSeparadas(faixas, op);
     return finalizarMapa({ duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: bt, energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps,
-      notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem, partes: r.partes, aviso: r.aviso, ...mapaVocal(faixas.vocals, y) }, dificuldade, seguir);
+      notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)), faixas: r.contagem, partes: r.partes, aviso: r.aviso, ...mapaVocal(faixas.vocals, y) }, dificuldadeSaida, seguir);
   }
 
   if (seguir === 'batida') {
     const r = notasBatida(y, L, q, fps, batidasFinas(beats, fps), ouros, batida, dur), passoE = Math.floor(fps / 10);
     return finalizarMapa({ duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
-      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)) }, dificuldade, seguir);
+      energia: Array.from(energia.filter((_, k) => k % passoE === 0), r3), passo_energia: passoE / fps, notas: r.notas, dourados: r.ouros.map(r3), tons: r.ouros.map(o => tomDe(y, o)) }, dificuldadeSaida, seguir);
   }
 
   // ataques: os instantes em que algum som realmente começa. Todo botão nasce de um deles.
@@ -994,7 +1005,7 @@ export function analisar(y, { dourados = null, bpmFixo = null, seguir = 'tudo', 
   if (livres) { if (seguir === 'bumbo') for (const n of notas) if (!n.dupla) n.som = 'bumbo'; tiposDeSom(L, q, fps, notas); }
   const passo = Math.floor(fps / 10);
   return finalizarMapa({ duracao: dur, bpm: Math.round(bpm * 10) / 10, batidas: batidasFinas(beats, fps),
-    energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3), tons: ouros.map(o => tomDe(y, o)) }, dificuldade, seguir);
+    energia: Array.from(energia.filter((_, k) => k % passo === 0), r3), passo_energia: passo / fps, notas, dourados: ouros.map(r3), tons: ouros.map(o => tomDe(y, o)) }, dificuldadeSaida, seguir);
 }
 
 // quanto cada batida marca uma parte importante: mudança de timbre, volta do grave, subida de volume e pratada
