@@ -154,3 +154,27 @@ Em "Botões e setas seguem", marque **Separar as faixas com IA** (com Todos os s
 - Tudo roda no navegador (`separador.js`, ONNX Runtime Web): a música não é enviada. No primeiro uso ele baixa o modelo `htdemucs_6s` (285 MB, licença MIT, do Hugging Face) e guarda no navegador.
 - Usa a placa de vídeo quando o navegador tem WebGPU (Chrome ou Edge). Sem ela, usa o processador e pode levar vários minutos: prefira um trecho curto.
 - Trocar de modo, tema ou dificuldade no mesmo trecho não separa de novo.
+
+## Finger Rhythm (uma mão, pixel art 16-bit)
+
+Selecione **Finger Rhythm** no modo da página. Envie seu próprio MP3/WAV, selecione um tema ou Automático, e monte a prévia. O automático escolhe mundos procedurais distintos por fase/arquivo; o tema manual conserva a família visual com variações por seed. A mão é uma animação-guia: o vídeo não mede o jogador.
+
+- Cinco fases padrão: 3 dedos calma, 3 média, 4 calma, 4 média, 4 rápida.
+- Sem acordes simultâneos, sem notas sustentadas; os ataques detectados pelo analisador existente são filtrados por intervalo e densidade e distribuídos pelos dedos.
+- Pista em perspectiva, mão articulada, contador, progressão, partículas e cenários 16-bit via Canvas 2D.
+- Áudio original, 8-bit DSP, 16-bit DSP (padrão) ou híbrido. São efeitos de timbre sobre o áudio fornecido, não transcrição ou rearranjo MIDI. Mantêm duração/tempo e não alteram os direitos de uso do áudio.
+- O campo Fases aceita JSON (1–10 fases), com `dedos` 3 ou 4, `velocidade` calma/media/rapida, `peso` positivo, e `tema` opcional (floresta, neon, cosmos, vulcao, oceano, castelo, deserto, gelo).
+- O gerador local utiliza o mesmo motor e exporta MP4 1080x1920 com FPS configurável (60 padrão).
+
+```sh
+python localworker/gerar.py minha-musica.wav --modo finger --trecho auto --tema auto --finger-audio 16bit
+python localworker/gerar.py minha-musica.wav --modo finger --duracao 75 --finger-fases fases.json --finger-audio original
+```
+
+Exemplo de fases.json:
+```json
+[{"dedos":3,"velocidade":"calma","peso":1,"tema":"floresta"},{"dedos":3,"velocidade":"media","peso":1},{"dedos":4,"velocidade":"calma","peso":1},{"dedos":4,"velocidade":"media","peso":1},{"dedos":4,"velocidade":"rapida","peso":1,"tema":"cosmos"}]
+```
+
+Teste do planejador sem dependências: `node tests/finger.test.cjs`.
+
