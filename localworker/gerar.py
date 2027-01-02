@@ -123,6 +123,8 @@ def main():
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
     a.add_argument("--modo", choices=["botoes", "aneis", "setas", "faixas", "finger"], default="botoes", help="botoes (dois botões), aneis (bola presa em anéis) setas (dança, quatro direções) ou faixas (4 faixas, dois dedões)")
     a.add_argument("--finger-audio", choices=["original","8bit","16bit","hibrido"], default="16bit", help="timbre DSP para Finger Rhythm")
+    a.add_argument("--finger-som", choices=["8bit","16bit","ritmo","bateria","semvoz","completa"], default="8bit",
+                   help="modo finger, áudio do vídeo: 8bit (padrão) = versão de videogame sem vocal, com a melodia cantada tocada em 8-bit; 16bit = o mesmo, com timbres mais encorpados e eco; ritmo = bateria e baixo; bateria; semvoz = a gravação sem o vocal; completa. Todos menos completa usam o Demucs")
     a.add_argument("--finger-fases", help="arquivo JSON com fases personalizadas do Finger Rhythm")
     a.add_argument("--semente", type=int, default=7, help="modos aneis e setas: o mesmo número dá o mesmo vídeo")
     a.add_argument("--abrir", help="modo aneis: segundos (dentro do trecho) em que a música abre, ex.: 16,32")

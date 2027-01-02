@@ -164,7 +164,8 @@ Selecione **Finger Rhythm** no modo da página. Envie seu próprio MP3/WAV, sele
 - Arte em 360x640, ampliada 3x. `fingerarte.js` esculpe cada peça (relevo, luz, paleta curta e pontilhado); `finger.js` cuida da pista, da mão, das notas e do placar; `temas-finger/mundos.js` e `temas-finger/drunken-sailor.js` desenham os mundos.
 - Com 3 dedos a pista tem 3 faixas; a quarta entra deslizando. O mundo novo sobe numa onda a cada fase.
 - O cenário ouve a música: luzes na batida, lava, ondas e raios nos graves, equalizadores na energia e bichos que dançam. Com as faixas separadas, a boca dos bichos segue a voz.
-- Áudio original, 8-bit DSP, 16-bit DSP (padrão) ou híbrido. São efeitos de timbre sobre o áudio fornecido, não transcrição ou rearranjo MIDI. Mantêm duração/tempo e não alteram os direitos de uso do áudio.
+- **Áudio do vídeo** (`--finger-som`): `8bit` (padrão) tira o vocal e toca a música em 8-bit, com a melodia cantada, o baixo, os acordes e a bateria lidos da gravação (`arranjo.js`); `16bit` faz o mesmo com timbres mais encorpados, cordas, harpa e eco; `ritmo` deixa bateria e baixo; `bateria`; `semvoz` deixa os instrumentos da gravação; `completa` não usa IA. As outras usam o Demucs (no Python, `pip install "demucs>=4.1"`). As notas são marcadas no áudio escolhido. No celular o padrão é `completa`.
+- Timbre da gravação (não muda as versões 8-bit e 16-bit): áudio original, 8-bit DSP, 16-bit DSP (padrão) ou híbrido. São efeitos de timbre sobre o áudio fornecido, não transcrição ou rearranjo MIDI. Mantêm duração/tempo e não alteram os direitos de uso do áudio.
 - O campo Fases aceita JSON (1–10 fases), com `dedos` 3 ou 4, `velocidade` calma/media/rapida, `peso` positivo, e `tema` opcional (floresta, neon, cosmos, vulcao, oceano, castelo, deserto, drunken-sailor, gelo).
 - O gerador local utiliza o mesmo motor e exporta MP4 1080x1920 com FPS configurável (60 padrão).
 

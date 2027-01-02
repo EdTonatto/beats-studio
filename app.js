@@ -1,5 +1,5 @@
 import { retroBuffer } from './retroaudio.js?v=20270102-finger';
-import { SR, analisar, sugerirTrecho, temaAutomatico, importancia, mapaVocal } from './analisar.js?v=20270102-finger3';
+import { SR, analisar, sugerirTrecho, temaAutomatico, importancia, mapaVocal } from './analisar.js?v=20270102-finger5';
 import { somDourado } from './efeitos.js';
 import { montarMP4 } from './mp4.js';
 import { separarFaixas, fecharSeparador, TAXA_SEPARADOR } from './separador.js';
@@ -9,7 +9,7 @@ const tela = $('tela'), FPS = 60;
 let projeto = null, tocando = null, ocupado = false, bufferMusica = null, arquivoLido = null;
 
 const EXIGE = 'nevoa nevoaMax amb vinheta cores destaque barra intro unidade elogios ouroTxt icones texBotao pistaPx chaoPx prepara ceu neblina nObjetos objeto poste particula apertador'.split(' ');
-const texto = u => fetch(u + (u.includes('?') ? '&' : '?') + 'v=20270102-finger3', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('Não achei o arquivo ' + u); return r.text(); });
+const texto = u => fetch(u + (u.includes('?') ? '&' : '?') + 'v=20270102-finger5', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('Não achei o arquivo ' + u); return r.text(); });
 const respira = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 const diz = (m, erro) => { $('estado').textContent = m; $('estado').className = erro ? 'erro' : ''; };
 
@@ -34,6 +34,21 @@ async function criarFinger(mapa, opcoes, proprio=''){
   const extras=[...new Set([proprio?'auto':opcoes.tema,...(Array.isArray(fases)?fases.map(p=>p?.tema):[])])].filter(k=>k&&!FINGER_PRONTOS.includes(k)&&/^[a-z0-9_-]+$/.test(k));
   const codigo=(await Promise.all(['fingerarte.js','temas-finger/mundos.js',...extras.map(k=>`temas-finger/${k}.js`),'finger.js'].map(texto))).concat(proprio).join('\n'), canvas=document.createElement('canvas');
   return new Function('mapa','opcoes','canvas', codigo+'\nconst D=planejarFinger(mapa,opcoes), m=motorFinger(canvas,D); return {canvas,D,...m};')(mapa,opcoes,canvas);
+}
+
+// Áudio do modo Finger sem o vocal: 8-bit e 16-bit (arranjo.js) ou a própria gravação sem algumas partes
+async function somFinger(tipo, y, faixas, lados, inicio, dur, bpmFixo) {
+  if (tipo === '8bit' || tipo === '16bit') {
+    const nome = tipo.replace('bit', '-bit'); diz(`Lendo a melodia e montando a versão ${nome}…`); await new Promise(r => setTimeout(r, 30));
+    const base = analisar(y, { bpmFixo, dourados: [], seguir: 'tudo', dificuldade: 'dificil', livres: true, comSegurar: false });
+    const r = new Function('faixas', 'mapa', 'dur', 'tipo', (await texto('arranjo.js')) + '\nreturn arranjarChip(faixas, mapa, dur, tipo);')(faixas, base, dur, tipo);
+    const buffer = new OfflineAudioContext(2, r.esq.length, 48000).createBuffer(2, r.esq.length, 48000); buffer.copyToChannel(r.esq, 0); buffer.copyToChannel(r.dir, 1);
+    return { buffer, resumo: `versão ${nome} sem vocal (${r.resumo.cantadas} notas cantadas, ${r.resumo.instrumentais} de instrumentos).` + (r.resumo.cantadas < dur * .3 ? ' Achei pouca melodia cantada neste trecho: confira de ouvido ou troque o "Áudio do vídeo".' : '') };
+  }
+  const T = TAXA_SEPARADOR, mix = tipo === 'semvoz' ? await reamostrar(bufferMusica, T, 2, inicio, dur) : null, n = lados.drums_e.length, b = new OfflineAudioContext(2, n, T).createBuffer(2, n, T); let pico = 0;
+  ['_e', '_d'].forEach((l, c) => { const s = b.getChannelData(c), m = mix?.getChannelData(c); for (let i = 0; i < n; i++) { s[i] = m ? (m[i] || 0) - lados['vocals' + l][i] : lados['drums' + l][i] + (tipo === 'ritmo' ? lados['bass' + l][i] : 0); pico = Math.max(pico, Math.abs(s[i])); } });
+  const g = pico > 1e-4 ? (tipo === 'semvoz' ? Math.min(1, .97 / pico) : .92 / pico) : 1; for (const c of [0, 1]) { const s = b.getChannelData(c); for (let i = 0; i < n; i++) s[i] *= g; }
+  return { buffer: await reamostrar(b, 48000, 2, 0, dur, true), resumo: { semvoz: 'a gravação sem o vocal.', ritmo: 'só bateria e baixo.', bateria: 'só a bateria.' }[tipo] + (pico < .03 ? ' Essa parte quase não existe neste trecho: o som pode sair vazio.' : '') };
 }
 
 // Modo 4 faixas (dois dedões): mesmo faixas.js e mesmos temas do gerador em Python.
@@ -162,7 +177,7 @@ function parar() {
 
 function ocupar(sim) {
   ocupado = sim;
-  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'separar', 'graves', 'dificuldade', 'modo', 'finger-audio', 'finger-fases', 'tema', 'semente']) $(id).disabled = sim;
+  for (const id of ['montar', 'musica', 'arquivo-tema', 'som', 'seguir', 'separar', 'graves', 'dificuldade', 'modo', 'finger-audio', 'finger-som', 'finger-fases', 'tema', 'semente']) $(id).disabled = sim;
   $('capa').disabled = sim || !projeto;
   $('tocar').disabled = $('exportar').disabled = sim || !projeto;
   ajustarSeparar();
@@ -203,11 +218,12 @@ function ajustarSeparar() {
   else if (pode && celular) $('separar-nota').textContent += ' No celular a IA pode não caber na memória e a página recarregar.';
 }
 $('seguir').onchange = ajustarSeparar;
+if (celular) $('finger-som').value = 'completa';   // no celular a IA pode não caber na memória
 $('separar').onchange = () => { querSeparar = $('separar').checked; ajustarSeparar(); };
 
 let separado = null;   // última separação: { arquivo, inicio, dur, faixas }
-async function faixasDoTrecho(arquivo, inicio, dur, n) {
-  if (separado && separado.arquivo === arquivo && separado.inicio === inicio && separado.dur === dur) return separado.faixas;
+async function faixasDoTrecho(arquivo, inicio, dur, n, estereo = false) {
+  if (separado && (!estereo || separado.estereo) && separado.arquivo === arquivo && separado.inicio === inicio && separado.dur === dur) return separado.faixas;
   const b = await reamostrar(bufferMusica, TAXA_SEPARADOR, 2, inicio, dur), barra = $('progresso'); barra.hidden = false; barra.removeAttribute('value');
   try {
     marca(true);
@@ -215,14 +231,15 @@ async function faixasDoTrecho(arquivo, inicio, dur, n) {
       if (m.f === undefined || m.etapa === 'preparar') barra.removeAttribute('value'); else barra.value = m.f;
       diz({ baixar: `Baixando a IA de separação: ${Math.round(m.f * 100)}% de ${m.mb} MB (só na primeira vez)…`, preparar: 'Preparando a IA…', trocar: 'A placa de vídeo não deu conta; tentando no processador (mais lento)…',
         separar: `Separando as faixas: ${Math.round(m.f * 100)}%${m.resta ? `, faltam cerca de ${m.resta} s` : ''}${m.aparelho === 'wasm' ? ' (sem placa de vídeo, é mais lento)' : ''}. Deixe esta aba aberta.` }[m.etapa]);
-    });
-    const r = {};
-    for (const [k, v] of Object.entries(faixas)) {   // para a taxa da análise, com exatamente n amostras
+    }, { estereo });
+    const r = {}, lados = {};
+    for (const [k, v] of Object.entries(faixas)) {
+      if (/_[ed]$/.test(k)) { lados[k] = v; continue; }   // para a taxa da análise, com exatamente n amostras
       const ctx = new OfflineAudioContext(1, n, SR), f = ctx.createBufferSource(), q = ctx.createBuffer(1, v.length, TAXA_SEPARADOR);
       q.copyToChannel(v, 0); f.buffer = q; f.connect(ctx.destination); f.start(); r[k] = (await ctx.startRendering()).getChannelData(0);
     }
     console.info('Faixas separadas em', aparelho);
-    separado = { arquivo, inicio, dur, faixas: r };
+    separado = { arquivo, inicio, dur, faixas: r, estereo: estereo ? lados : null };
     return r;
   } finally { marca(false); travou = false; fecharSeparador(); barra.hidden = true; barra.value = 0; }   // devolve a memória para gerar o vídeo
 }
@@ -300,9 +317,12 @@ $('montar').onclick = async () => {
     const pedeVoz = /\bsincronizaVoz\s*:\s*true\b/.test(codigoAntecipado || '');
     const separarNotas = !aneis() && $('separar').checked;
     if (pedeVoz && !separarNotas) diz('Isolando a voz para animar a boca, sem alterar os botões…');
-    const separadas = (separarNotas || pedeVoz) ? await faixasDoTrecho(arquivo, inicio, dur, y.length) : null;
+    const fonteFinger = finger() && $('finger-som').value !== 'completa' ? $('finger-som').value : null;
+    const separadas = (separarNotas || pedeVoz || fonteFinger) ? await faixasDoTrecho(arquivo, inicio, dur, y.length, !!fonteFinger) : null;
     if (separadas) { diz('Marcando os botões e analisando o vocal…'); await new Promise(r => setTimeout(r, 30)); }
-    const mapa = analisar(y, { bpmFixo, faixas: separarNotas ? separadas : null, setas: setas(), dourados: finger() ? [] : dourados, seguir: $('seguir').value, dificuldade: finger() ? 'dificil' : ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas() || finger(), comSegurar: !aneis() && !finger() });
+    // Finger sem o vocal: as notas são marcadas no áudio que vai tocar, para o toque bater com o que se ouve
+    const novoSom = fonteFinger ? await somFinger(fonteFinger, y, separadas, separado.estereo, inicio, dur, bpmFixo) : null;
+    const mapa = analisar(novoSom ? (await reamostrar(novoSom.buffer, SR, 1, 0, dur)).getChannelData(0) : y, { bpmFixo, faixas: separarNotas && !novoSom ? separadas : null, setas: setas(), dourados: finger() ? [] : dourados, seguir: novoSom && ['otimizado', 'grito'].includes($('seguir').value) ? 'tudo' : $('seguir').value, dificuldade: finger() ? 'dificil' : ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas() || finger(), comSegurar: !aneis() && !finger() });
     if (separadas?.vocals && !mapa.canto) Object.assign(mapa, mapaVocal(separadas.vocals, y));
     if (pedeVoz && (!mapa.canto?.length || !mapa.passo_canto)) throw new Error('A faixa vocal não chegou ao motor. Não vou gerar a boca imóvel; recarregue e tente novamente.');
     const vocalAtivo = mapa.canto?.filter(v => v > .065).length || 0;
@@ -338,10 +358,10 @@ $('montar').onclick = async () => {
       if(meu){proprio=await meu.text();tema=(proprio.match(/MUNDOS_FINGER(?:\.(\w+)|\[['"]([\w-]+)['"]\])\s*=/)||[]).slice(1).find(Boolean);if(!tema)throw new Error('Esse arquivo não parece um tema do modo Finger (faltou MUNDOS_FINGER.nome = …).');}
       const fases=$('finger-fases').value.trim() || undefined;
       const motor=await criarFinger(mapa,{tema,fases,semente:Number($('semente').value)||7,identidade:arquivo.name,cta:$('cta').value!=='nao'},proprio);
-      const som=retroBuffer(await reamostrar(bufferMusica,48000,2,inicio,dur,true),$('finger-audio').value);
+      const som=novoSom?(/bit$/.test(fonteFinger)?novoSom.buffer:retroBuffer(novoSom.buffer,$('finger-audio').value)):retroBuffer(await reamostrar(bufferMusica,48000,2,inicio,dur,true),$('finger-audio').value);
       projeto={...motor,mapa:{...mapa,dourados:[]},inicio,dur,nome:arquivo.name.replace(/\.[^.]+$/,''),tema:'finger-'+tema,som};
       pintar(Math.min(motor.D.tempos[0]??2,dur/2));
-      diz('Finger Rhythm: '+mapa.bpm+' BPM | '+motor.D.notas.length+' notas | '+motor.D.phases.length+' fases.\n'+motor.D.phases.map((p,i)=>'Fase '+(i+1)+': '+p.dedos+' dedos, '+p.velocidade+', '+p.tema+' ('+p.notas+' notas)').join('\n'));
+      diz('Finger Rhythm: '+mapa.bpm+' BPM | '+motor.D.notas.length+' notas | '+motor.D.phases.length+' fases.\n'+motor.D.phases.map((p,i)=>'Fase '+(i+1)+': '+p.dedos+' dedos, '+p.velocidade+', '+p.tema+' ('+p.notas+' notas)').join('\n')+(novoSom?'\nÁudio: '+novoSom.resumo:''));
       return ocupar(false);
     }
     if (faixas()) {
@@ -392,7 +412,7 @@ $('montar').onclick = async () => {
   ocupar(false);
 };
 
-for (const id of ['finger-audio','finger-fases','tema','semente']) $(id).addEventListener('change',()=>{if(finger()&&projeto){parar();projeto=null;ocupar(false);$('baixar').hidden=$('baixar-capa').hidden=true;diz('Monte a prévia novamente para aplicar os ajustes.');}});
+for (const id of ['finger-audio','finger-som','finger-fases','tema','semente']) $(id).addEventListener('change',()=>{if(finger()&&projeto){parar();projeto=null;ocupar(false);$('baixar').hidden=$('baixar-capa').hidden=true;diz('Monte a prévia novamente para aplicar os ajustes.');}});
 $('som').onchange = async () => { parar(); $('baixar').hidden = true; if (!projeto) return; ocupar(true); try { await prepararPrevia(); } catch (e) { console.error(e); diz(e.message, true); } ocupar(false); };
 
 $('tocar').onclick = () => {

@@ -127,7 +127,10 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </div>
     <p data-modo="botoes setas faixas" style="color:var(--suave);font-size:13px;margin-top:6px">Na prévia a música sempre toca, para você conferir. Nas opções sem música, o MP4 leva só o efeito ou só os estalos.</p>
     <div data-modo="finger" hidden>
-      <label for="finger-audio">Timbre musical</label>
+      <label for="finger-som">Áudio do vídeo</label>
+      <select id="finger-som"><option value="8bit">Versão 8-bit, sem vocal (videogame antigo, como a demonstração)</option><option value="16bit">Versão 16-bit, sem vocal (mais encorpada, com cordas, harpa e eco)</option><option value="ritmo">Só o ritmo (bateria e baixo)</option><option value="bateria">Só a bateria</option><option value="semvoz">Sem o vocal (os instrumentos da gravação)</option><option value="completa">Música completa, com vocal</option></select>
+      <p style="color:var(--suave);font-size:13px">Tirar o vocal usa a IA de separação: cerca de 285 MB, baixados uma vez. Use um computador com Chrome ou Edge. As notas seguem o áudio escolhido.</p>
+      <label for="finger-audio">Timbre da gravação (não muda as versões 8-bit e 16-bit)</label>
       <select id="finger-audio"><option value="16bit">16-bit (sampler retrô)</option><option value="8bit">8-bit (chiptune DSP)</option><option value="hibrido">Híbrido (original + retrô)</option><option value="original">Original</option></select>
       <label for="finger-fases">Fases (JSON opcional; vazio = 5 fases padrão)</label>
       <textarea id="finger-fases" rows="4" placeholder='[{"dedos":3,"velocidade":"calma","peso":1,"tema":"floresta"}, …]'></textarea>
@@ -183,7 +186,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
 </div>
 </main>
 <script src="popup.js"></script>
-<script type="module" src="app.js?v=20270102-finger3"></script>
+<script type="module" src="app.js?v=20270102-finger5"></script>
 </body>
 </html>
 

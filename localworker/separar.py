@@ -29,13 +29,13 @@ def carregar_modelo(nome=MODELO):
     try:
         from demucs.pretrained import get_model
     except ImportError:
-        raise SystemExit('Para --separar, instale antes o Demucs:  pip install "demucs>=4.1"')
+        raise SystemExit('Para separar as faixas, instale antes o Demucs:  pip install "demucs>=4.1"')
     try:
         return get_model(nome)
     except Exception as e:
         raise SystemExit(f"Não consegui baixar o modelo do Demucs (precisa de internet no primeiro uso).\nDetalhe: {e}")
 
-def rodar(modelo, mix):
+def rodar(modelo, mix, estereo=False):
     """mix: (2, n) em 44,1 kHz. Devolve {faixa: (n,) mono}."""
     import torch
     from demucs.apply import apply_model
@@ -46,7 +46,7 @@ def rodar(modelo, mix):
         # shifts=0: sem o deslocamento aleatório, para o mesmo áudio dar sempre o mesmo vídeo
         out = apply_model(modelo, ((x - media) / desvio)[None], shifts=0, split=True, overlap=.25, progress=True, device=aparelho)[0]
     out = out * desvio + media
-    return {nome: out[i].mean(0).cpu().numpy() for i, nome in enumerate(modelo.sources)}
+    return {nome: (out[i] if estereo else out[i].mean(0)).cpu().numpy() for i, nome in enumerate(modelo.sources)}
 
 def separar(caminho, inicio=0, duracao=None, saida="saida", modelo=None, nome=MODELO):
     """Faixas do trecho, mono, na taxa da análise e alinhadas com analisar.carregar(caminho, inicio, duracao)."""
@@ -65,3 +65,18 @@ def separar(caminho, inicio=0, duracao=None, saida="saida", modelo=None, nome=MO
     if proprio:
         os.makedirs(saida, exist_ok=True); np.savez(guardado, **faixas)
     return faixas
+
+def separar_estereo(caminho, inicio=0, duracao=None, saida="saida", modelo=None):
+    """Faixas em estéreo, 44,1 kHz, {nome: (2, n)}, e a mistura: para montar o áudio do vídeo sem alguma parte."""
+    mix = ler_estereo(caminho, inicio, duracao)
+    st = os.stat(caminho)
+    chave = hashlib.sha1(f"{os.path.abspath(caminho)}|{st.st_size}|{st.st_mtime_ns}|{inicio}|{duracao}|{MODELO}|estereo".encode()).hexdigest()[:16]
+    guardado = os.path.join(saida, f"faixas_{chave}.npz")
+    if modelo is None and os.path.exists(guardado):
+        with np.load(guardado) as z:
+            return {k: z[k].astype(np.float32) for k in z.files}, mix
+    print("separando as faixas com o Demucs (sem placa de vídeo, pode demorar alguns minutos)...", flush=True)
+    faixas = rodar(modelo or carregar_modelo(), mix, estereo=True)
+    if modelo is None:
+        os.makedirs(saida, exist_ok=True); np.savez(guardado, **{k: v.astype(np.float16) for k, v in faixas.items()})
+    return faixas, mix

@@ -45,10 +45,10 @@ async function abrir(aparelho, avisa, fontes) {
   return sessao;
 }
 
-async function rodar(aparelho, { esq, dir, fontes }, avisa) {
+async function rodar(aparelho, { esq, dir, fontes, estereo }, avisa) {
   const { s, ort } = await abrir(aparelho, avisa, fontes), n = esq.length;
   const passo = JANELA * 3 / 4, vezes = Math.max(1, Math.ceil((n - JANELA / 4) / passo)), rampa = JANELA / 4;
-  const soma = NOMES.map(() => new Float32Array(n)), peso = new Float32Array(n), t0 = performance.now();
+  const soma = NOMES.map(() => new Float32Array(n)), dois = estereo ? ['drums', 'bass', 'vocals'].map(k => [k, NOMES.indexOf(k), new Float32Array(n), new Float32Array(n)]) : [], peso = new Float32Array(n), t0 = performance.now();
   avisa({ etapa: 'separar', f: 0 });
   for (let v = 0; v < vezes; v++) {
     const a = v * passo, m = Math.min(JANELA, n - a), x = new Float32Array(2 * JANELA);
@@ -60,6 +60,7 @@ async function rodar(aparelho, { esq, dir, fontes }, avisa) {
       const w = Math.min(v ? (i + 1) / (rampa + 1) : 1, v < vezes - 1 ? (JANELA - i) / (rampa + 1) : 1, 1);
       peso[a + i] += w;
       for (let k = 0; k < NOMES.length; k++) { const o = 2 * k * JANELA + i; soma[k][a + i] += w * (d[o] + d[o + JANELA]) / 2; }
+      for (const [, k, e, r] of dois) { const o = 2 * k * JANELA + i; e[a + i] += w * d[o]; r[a + i] += w * d[o + JANELA]; }
     }
     mix.dispose?.(); saida.dispose?.();
     let vivo = 0; for (let i = 0; i < d.length; i += 997) { if (!Number.isFinite(d[i])) throw new Error('A separação deu números inválidos nesta placa de vídeo.'); vivo += Math.abs(d[i]); }
@@ -68,7 +69,8 @@ async function rodar(aparelho, { esq, dir, fontes }, avisa) {
     const f = (v + 1) / vezes; avisa({ etapa: 'separar', f, resta: Math.round((performance.now() - t0) / f * (1 - f) / 1000), aparelho });
   }
   for (const l of soma) for (let i = 0; i < n; i++) l[i] /= peso[i];
-  return Object.fromEntries(NOMES.map((k, i) => [k, soma[i]]));
+  for (const [, , e, r] of dois) for (let i = 0; i < n; i++) { e[i] /= peso[i]; r[i] /= peso[i]; }
+  return Object.fromEntries([...NOMES.map((k, i) => [k, soma[i]]), ...dois.flatMap(([k, , e, r]) => [[k + '_e', e], [k + '_d', r]])]);   // _e e _d: os dois lados, para o áudio do vídeo
 }
 
 async function separarAqui(pedido, avisa) {

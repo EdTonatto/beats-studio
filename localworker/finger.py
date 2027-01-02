@@ -6,7 +6,7 @@ import re
 import subprocess
 from multiprocessing import Pool
 import numpy as np
-from analisar import carregar, analisar, reservar_cta
+from analisar import SR, carregar, analisar, reservar_cta
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -76,18 +76,69 @@ def retro(x, modo, taxa=48000):
     rebuilt=lfilter([a],[1,-(1-a)],held,axis=0)
     return np.clip(x*(1-blend)+rebuilt*blend,-1,1).astype(np.float32)
 
+def arranjo_bits(faixas, mapa, dur, estilo):
+    """Roda o arranjo.js (o mesmo da página) no Chrome. Devolve (n, 2) em 48 kHz e o resumo."""
+    from playwright.sync_api import sync_playwright
+    from gerar import abrir
+    b64=lambda a: base64.b64encode(np.ascontiguousarray(a,np.float32).tobytes()).decode()
+    with sync_playwright() as p:
+        br=abrir(p)
+        try:
+            pg=br.new_page(); pg.set_content("<p>")
+            with open(os.path.join(RAIZ,"arranjo.js"),encoding="utf-8") as f: pg.add_script_tag(content=f.read())
+            pg.evaluate("""() => { window.ler=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Float32Array(u.buffer);};
+              window.dar=a=>{const u=new Uint8Array(a.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s);}; window.F={}; }""")
+            for k,v in faixas.items(): pg.evaluate("([k,s]) => { F[k]=ler(s); }",[k,b64(v)])
+            resumo=pg.evaluate("([m,d,e]) => { window.R=arranjarChip(F,m,d,e); return R.resumo; }",[mapa,dur,estilo])
+            lados=[np.frombuffer(base64.b64decode(pg.evaluate("k => dar(R[k])",k)),np.float32) for k in ("esq","dir")]
+        finally: br.close()
+    return np.stack(lados,1), resumo
+
+def converte(x, de, para, canais):
+    """(n, canais) de uma taxa para outra, com o ffmpeg."""
+    r=subprocess.run(["ffmpeg","-v","error","-f","f32le","-ar",str(de),"-ac",str(canais),"-i","-","-ar",str(para),"-f","f32le","-"],
+                     input=np.ascontiguousarray(x,np.float32).tobytes(),stdout=subprocess.PIPE,check=True).stdout
+    return np.frombuffer(r,np.float32).reshape(-1,canais).copy()
+
+def som_do_video(o, y):
+    """Áudio sem o vocal, (n, 2) em 48 kHz; o mesmo em mono, na taxa da análise; e as faixas em mono."""
+    from separar import separar_estereo, reamostrar
+    try: faixas,mix=separar_estereo(o.musica,o.inicio,o.duracao,o.saida)
+    except SystemExit as e: raise SystemExit(f"{e}\nPara gerar sem a IA, com a música inteira: --finger-som completa")
+    mono={k:reamostrar(v.mean(0),len(y)) for k,v in faixas.items()}
+    if o.finger_som in ("8bit","16bit"):
+        base=analisar(y,[],o.bpm,"tudo","dificil",None,vias=4,livres=True,com_segurar=False)
+        x,r=arranjo_bits(mono,base,len(y)/SR,o.finger_som)
+        print(f"versão {o.finger_som.replace('bit','-bit')} sem vocal: {r['cantadas']} notas cantadas, {r['instrumentais']} de instrumentos",flush=True)
+        if r["cantadas"]<len(y)/SR*.3: print("Achei pouca melodia cantada neste trecho: confira de ouvido ou use outro --finger-som.",flush=True)
+    else:
+        v=mix-faixas["vocals"] if o.finger_som=="semvoz" else faixas["drums"]+(faixas["bass"] if o.finger_som=="ritmo" else 0)
+        pico=float(np.abs(v).max()) if v.size else 0
+        if pico<.03: print("Essa parte quase não existe neste trecho: o som pode sair vazio.",flush=True)
+        if pico>1e-4: v=v*(min(1,.97/pico) if o.finger_som=="semvoz" else .92/pico)
+        x=converte(v.T,44100,48000,2)
+    novo=converte(x.mean(1,keepdims=True),48000,SR,1)[:,0]
+    return x, np.pad(novo[:len(y)],(0,max(0,len(y)-len(novo)))), mono
+
 def gerar(o):
     from playwright.sync_api import sync_playwright
     from gerar import faixa_picos
     y=carregar(o.musica,o.inicio,o.duracao)
-    stems=None
-    if o.separar:
+    stems=novo=None; original=y; seguir=o.seguir
+    if o.finger_som!="completa" and not o.capa:
+        try:
+            novo,y,stems=som_do_video(o,y)
+            if seguir in ("otimizado","grito"): seguir="tudo"     # as notas já seguem o áudio que vai tocar
+        except SystemExit:
+            if not o.foto: raise
+            print("Foto sem a IA de separação: notas marcadas na música completa.",flush=True)
+    if novo is None and o.separar:
         from separar import separar, modelo_para
         stems=separar(o.musica,o.inicio,o.duracao,o.saida,nome=modelo_para(o.seguir))
-    mapa=analisar(y, [], o.bpm,o.seguir,"dificil",stems,vias=4,livres=True,com_segurar=False)
+    mapa=analisar(y, [], o.bpm,seguir,"dificil",None if novo is not None else stems,vias=4,livres=True,com_segurar=False)
     if stems is not None and not mapa.get("canto"):
         from analisar import mapa_vocal
-        mapa.update(mapa_vocal(stems.get("vocals"), y))
+        mapa.update(mapa_vocal(stems.get("vocals"), original))
     mapa["inicio"], mapa["ajuste"] = o.inicio, o.ajuste_letra
     reservar_cta(mapa,o.cta)
     fases=None
@@ -122,14 +173,16 @@ def gerar(o):
     elif o.som=="efeitos":
         x=np.zeros((n,2),np.float32)
     else:
-        raw=subprocess.check_output(["ffmpeg","-v","error","-ss",str(o.inicio),"-t",str(dur),"-i",o.musica,
-                                    "-ac","2","-ar","48000","-f","f32le","-"])
-        x=np.frombuffer(raw,np.float32).reshape(-1,2).copy()
+        if novo is not None: x=novo
+        else:
+            raw=subprocess.check_output(["ffmpeg","-v","error","-ss",str(o.inicio),"-t",str(dur),"-i",o.musica,
+                                        "-ac","2","-ar","48000","-f","f32le","-"])
+            x=np.frombuffer(raw,np.float32).reshape(-1,2).copy()
         x=np.pad(x[:n],((0,max(0,n-len(x))),(0,0)))
         fade=min(n//2,round(.15*48000)); tail=min(n//2,round(1.5*48000))
         if fade: x[:fade]*=np.linspace(0,1,fade)[:,None]
         if tail: x[-tail:]*=np.linspace(1,0,tail)[:,None]
-        x=retro(x,o.finger_audio)
+        if novo is None or o.finger_som not in ("8bit","16bit"): x=retro(x,o.finger_audio)
     mp4=os.path.join(o.saida,"video.mp4")
     subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",lista,"-f","f32le","-ar","48000","-ac","2","-i","-",
                     "-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart",mp4],input=x.astype(np.float32).tobytes(),check=True)
