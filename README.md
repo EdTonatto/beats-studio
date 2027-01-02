@@ -44,8 +44,8 @@ O tema chama `palco3d()` e define `cena3d(estado)`. O 3D precisa de placa de ví
 
 ## Modo 4 faixas (dois dedões)
 Quatro faixas em 3D; o dedão direito toca as duas da direita (sons graves) e o esquerdo as duas da esquerda (agudos).
-Enquanto um dedão segura uma faixa, a outra do mesmo lado fica vazia; duas do mesmo lado só saem juntas, com o dedão deitado.
-Dificuldade: normal (quase sempre uma nota), médio e difícil (mais toques com 2 e 4 ao mesmo tempo). O dourado aperta as 4.
+Enquanto um dedão segura uma faixa, a outra do mesmo lado fica vazia; toques simultâneos só acontecem no dourado.
+Dificuldade: fácil (até 1,8 toques comuns/s), normal, médio e difícil. Um único toque por vez em todos os níveis; somente o dourado aperta as 4. A separação mínima entre ataques comuns é 280/200/180/160 ms, respectivamente.
 Na página: Modo "4 faixas". No Python:
 
     python localworker/gerar.py musica.mp3 --modo faixas --tema neon --dificuldade medio --trecho auto
@@ -122,7 +122,7 @@ No Windows, use `py localworker\download_mp4.py`.
 
 Campo "Botões e setas seguem" na página, `--seguir` no Python: `tudo`, `bateria`, `baixo`, `guitarra`, `bumbo` ou `marcantes`.
 
-- `bumbo` (kicks): um botão por bumbo e nada mais. O detector aprende o som do bumbo da própria música e, em música de andamento certo, alinha cada um à grade. Onde a música fica sem bumbo, a pista fica vazia. A dificuldade quase não muda nada.
+- `bumbo` (kicks): um botão por bumbo e nada mais. O detector aprende o som do bumbo da própria música e, em música de andamento certo, alinha cada um à grade. Onde a música fica sem bumbo, a pista fica vazia. O nível Fácil limita a densidade; todos os níveis respeitam um intervalo mínimo entre toques.
 - `marcantes`: os sons que se destacam (naipes, viradas, entradas), com menos botões e mais fortes.
 
 A separação é feita por processamento de sinal, sem IA, e pode errar em músicas com o baixo muito forte: confira de ouvido.

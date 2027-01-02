@@ -3,17 +3,23 @@
 // A distribuição é feita com os graves à esquerda; com mapa.graves 'direita' (o padrão da página e do Python) ela sai espelhada.
 // Tudo é função do tempo, do mapa da música e da semente: os mesmos dados dão o mesmo vídeo.
 const FW = 540, FH = 960, FTAU = Math.PI * 2;
-const NIVEL_F = { normal: { folga: .22, acordes: .05 }, medio: { folga: .16, acordes: .14 }, dificil: { folga: .11, acordes: .24 } };
+const NIVEL_F = { facil: { folga: .30, global: .28 }, normal: { folga: .22, global: .20 }, medio: { folga: .18, global: .18 }, dificil: { folga: .16, global: .16 } };
 const fclamp = x => Math.min(1, Math.max(0, x)), fsm = x => { x = fclamp(x); return x * x * (3 - 2 * x); };
 const fconta = (t, L) => { let a = 0, b = L.length; while (a < b) { const m = a + b >> 1; L[m] <= t ? a = m + 1 : b = m; } return a; };
 
 // ---------- quais dedos tocam cada som ----------
 // Regra da mão de verdade: cada dedão faz uma coisa por vez. Enquanto segura uma faixa, a outra do mesmo lado fica vazia;
-// as duas do mesmo lado só saem juntas (dedão deitado).
+// somente o dourado reúne as quatro faixas.
 function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
   const N = NIVEL_F[dificuldade] || NIVEL_F.normal, batida = 60 / mapa.bpm, dur = mapa.duracao;
-  const ouros = [...mapa.dourados].sort((a, b) => a - b), longeOuro = t => ouros.every(o => Math.abs(t - o) > .3);
-  const sons = mapa.notas.filter(n => !n.dupla && longeOuro(n.t)).map((n, i) => ({ t: n.t, d: n.d || 0, g: n.g ?? 1, f: n.f ?? .5, p: n.p, q: n.q, som: n.som || 'melodia', i })).sort((a, b) => a.t - b.t);
+  const ouros = [...new Set(mapa.dourados)].sort((a, b) => a - b), longeOuro = t => ouros.every(o => Math.abs(t - o) > .3);
+  const candidatos = mapa.notas.filter(n => !n.dupla && longeOuro(n.t)).map((n, i) => ({ t: n.t, d: n.d || 0, g: n.g ?? 1, f: n.f ?? .5, p: n.p, q: n.q, som: n.som || 'melodia', i })).sort((a, b) => a.t - b.t);
+  const sons = [];
+  for (const s of candidatos.sort((a,b)=>b.f-a.f || a.t-b.t || a.i-b.i)) {
+    if (sons.every(n=>Math.abs(n.t-s.t)>=N.global-1e-9)) sons.push(s);
+  }
+  sons.sort((a,b)=>a.t-b.t);
+
   const toques = [];
   const curta = (t, d) => {   // o segurar termina antes do próximo dourado
     const o = ouros.find(o => o > t && o < t + d + .25); if (o !== undefined) d = Math.max(0, o - .25 - t);
@@ -55,22 +61,7 @@ function planejarFaixas(mapa, { semente = 7, dificuldade = 'normal' } = {}) {
       toques.push({ t: s.t, d, f: s.f, som: s.som, maos: m ? [[], [2 + k]] : [[k], []] });
       livre[m] = s.t + d + N.folga;
     }
-    // acordes nos sons mais fortes (mais frequentes quanto mais difícil)
-    const ocupada = (m, a, b) => toques.some(q => q.maos[m].length && q.t < b && q.t + q.d > a);
-    const quer = Math.round(toques.length * N.acordes), feitos = [];
-    for (const q of [...toques].sort((a, b) => b.f - a.f || a.t - b.t)) {
-      if (feitos.length >= quer) break;
-      if (feitos.some(u => Math.abs(u - q.t) < Math.max(1, batida * 2))) continue;
-      const m = q.maos[0].length ? 0 : 1, outra = 1 - m, k = q.maos[m][0];
-      const outraLivre = !ocupada(outra, q.t - N.folga, q.t + q.d + N.folga);
-      const n = feitos.length;
-      let tipo = dificuldade === 'normal' ? 'cruzado' : dificuldade === 'medio' ? ['cruzado', 'mesmo'][n % 2] : ['cruzado', 'mesmo', 'quatro'][n % 3];
-      if (tipo !== 'mesmo' && !outraLivre) { if (dificuldade === 'normal') continue; tipo = 'mesmo'; }
-      if (tipo !== 'cruzado') q.maos[m] = m ? [2, 3] : [0, 1];
-      if (tipo === 'cruzado') q.maos[outra] = [3 - k];
-      if (tipo === 'quatro') q.maos[outra] = outra ? [2, 3] : [0, 1];
-      feitos.push(q.t);
-    }
+
   }
   for (const o of ouros) toques.push({ t: o, d: 0, f: 1, ouro: true, maos: [[0, 1], [2, 3]] });
   toques.sort((a, b) => a.t - b.t);

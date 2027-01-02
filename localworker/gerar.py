@@ -104,8 +104,8 @@ def main():
     a.add_argument("--graves", choices=["direita", "esquerda"], default="direita",
                    help="lado dos sons graves (padrão: direita, com os agudos à esquerda); vale para botoes, faixas e setas")
     a.add_argument("--bpm", type=float, help="força o andamento, se a detecção errar")
-    a.add_argument("--dificuldade", choices=["normal", "medio", "dificil"], default="normal",
-                   help="modos botoes e faixas: até 2,5 (normal), 4 (medio) ou 6 (dificil) botões por segundo")
+    a.add_argument("--dificuldade", choices=["facil", "normal", "medio", "dificil"], default="normal",
+                   help="modos botoes, faixas e setas: facil (até 1,8 toques normais/s), normal, medio ou dificil")
     a.add_argument("--saida", default="saida"); a.add_argument("--fps", type=int, default=60); a.add_argument("--crf", type=int, default=22)
     a.add_argument("--info", action="store_true", help="só mostra o resumo da música")
     a.add_argument("--trecho", choices=["auto", "tudo"], default="tudo", help="auto escolhe começo e duração (mínimo 60 s)")

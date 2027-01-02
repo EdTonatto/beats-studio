@@ -261,7 +261,7 @@ def achar_caixas(y, S, f, bumbos):
 # faixas do modo separado: 0 bumbo, 1 caixa, 2 baixo, 3 voz e melodia
 SETA_DA_FAIXA = (1, 2, 0, 3)                      # nas setas: baixo, cima, esquerda, direita
 DEDAO_DA_FAIXA = (0, 2, 1, 3)                     # nas 4 faixas: bumbo e baixo no dedão esquerdo, caixa e melodia no direito
-FOLGA_DEDAO = dict(normal=.22, medio=.16, dificil=.11)   # a mesma do faixas.js (NIVEL_F)
+FOLGA_DEDAO = dict(facil=.30, normal=.22, medio=.16, dificil=.11)   # a mesma do faixas.js (NIVEL_F)
 
 BANDA_SUSTENTA = dict(baixo=(40, 300), guitarra=(250, 4000))   # onde procurar a nota que se sustenta
 PAUSA_HOLD = 0.4                                              # respiro entre uma nota de segurar e a próxima
@@ -366,7 +366,7 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
     ataques = [dict(t=t, v=v, k=k) for k, l in trilhas.items() for t, v in l]
     if len(ataques) < max(4, dur * .15):
         raise SystemExit("Achei poucos toques nas faixas separadas deste trecho: gere sem --separar.")
-    for a in ataques:                             # golpes juntos viram um toque duplo no mesmo instante
+    for a in ataques:                             # golpes juntos competem no mesmo instante; só um será escolhido
         if a["k"]:
             junto = [b["t"] for b in ataques if b["k"] < a["k"] and abs(b["t"] - a["t"]) < .035]
             if junto: a["t"] = junto[0]
@@ -378,9 +378,8 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
 
     nivel = NIVEIS[dificuldade]
     folga = nivel["colados"](batida)              # respiro entre toques da mesma faixa
-    teto = nivel["por_segundo"] if dedoes else dict(normal=3.5, medio=4.5, dificil=6)[dificuldade]
+    teto = nivel["por_segundo"] if dedoes else dict(facil=1.8, normal=3.5, medio=4.5, dificil=6)[dificuldade]
     fixas = dedoes and seguir != "bumbo"          # só bumbo: o faixas.js espalha os toques pelas faixas
-    deitados = []                                 # instantes em que um dedão deita sobre as duas faixas do lado
     respiro = max(folga * 1.5, batida * .45, .22)
     peso = (1.3, 1.2, 1.0, .9)                    # quando não cabe tudo: bateria primeiro
     escolhidos = []
@@ -388,15 +387,8 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
         t = a["t"]
         if len(escolhidos) >= int(dur * teto): break
         if t < 1.5 or t > dur - .6 or any(abs(t - o) < respiro for o in escolhidos_ouro): continue
-        juntos = [b for b in escolhidos if abs(b["t"] - t) < .001]
-        if len(juntos) >= 2 or any(b["k"] == a["k"] and abs(b["t"] - t) < folga for b in escolhidos): continue
-        if any(.001 <= abs(b["t"] - t) < .11 for b in escolhidos): continue   # nem quase junto
-        if fixas:                                 # um dedão faz uma coisa por vez
-            mesma = [b for b in escolhidos if DEDAO_DA_FAIXA[b["k"]] // 2 == DEDAO_DA_FAIXA[a["k"]] // 2]
-            if any(.001 <= abs(b["t"] - t) < FOLGA_DEDAO[dificuldade] for b in mesma): continue
-            if any(abs(b["t"] - t) < .001 for b in mesma):   # as duas do mesmo lado: fora do normal, e de vez em quando
-                if dificuldade == "normal" or any(abs(t - u) < max(1, batida * 2) for u in deitados): continue
-                deitados.append(t)
+        if any(abs(b["t"] - t) < max(folga, FOLGA_GLOBAL[dificuldade]) for b in escolhidos): continue
+        if fixas and any(DEDAO_DA_FAIXA[b["k"]] // 2 == DEDAO_DA_FAIXA[a["k"]] // 2 and abs(b["t"] - t) < FOLGA_DEDAO[dificuldade] for b in escolhidos): continue
         escolhidos.append(a)
 
     if seguir != "bumbo":   # segurar: baixo e voz enquanto a nota continua soando; o resto segue tocando
@@ -420,7 +412,7 @@ def notas_separadas(faixas, batidas, ouros, batida, bpm, dur, seguir, vias, difi
 
     notas = [dict(t=round(float(o), 3), p=p, d=0, dupla=True) for o in escolhidos_ouro if 1.5 <= o <= dur - .6 for p in (0, 1)]
     for a in escolhidos:
-        nota = dict(t=round(float(a["t"]), 3), p=a["k"] % 2, d=round(float(a.get("d", 0)), 3), dupla=False)
+        nota = dict(t=round(float(a["t"]), 3), p=a["k"] % 2, d=round(float(a.get("d", 0)), 3), dupla=False, f=round(float(a["v"]), 3), origem=("bumbo", "caixa", "baixo", "voz e melodia")[a["k"]])
         if dedoes:
             nota.update(g=1, f=round(float(a["v"]), 3), som=("bumbo", "caixa", "baixo", "melodia")[a["k"]])
             if fixas: nota.update(q=DEDAO_DA_FAIXA[a["k"]], p=DEDAO_DA_FAIXA[a["k"]] // 2)
@@ -533,9 +525,35 @@ def envelope_instrumento(S, f, fps, instrumento):
 # limiar = força mínima de um som; viz = vizinhança do pico (quadros); colados = folga mínima (s) entre botões;
 # por_segundo = teto de botões; lado = respiro no mesmo lado
 NIVEIS = dict(
+    facil=dict(limiar=.19, viz=4, colados=lambda batida: min(max(.28, batida * .5), .42), por_segundo=1.8, lado=.25),
     normal=dict(limiar=.14, viz=3, colados=lambda batida: min(max(.19, batida * .36), .3), por_segundo=2.5, lado=.15),
     medio=dict(limiar=.1, viz=2, colados=lambda batida: min(max(.14, batida * .25), .2), por_segundo=4, lado=.13),
     dificil=dict(limiar=.06, viz=2, colados=lambda batida: min(max(.1, batida * .18), .13), por_segundo=6, lado=.11))
+
+# Barreira final após TODAS as estratégias e inserção dos segurar: ataques
+# normais nunca ficam juntos, nem em lados diferentes. Dourados têm prioridade.
+FOLGA_GLOBAL = dict(facil=.28, normal=.20, medio=.18, dificil=.16)
+
+def limpar_toques(notas, ouros, dificuldade, duracao):
+    folga = FOLGA_GLOBAL[dificuldade]
+    ouro = {}
+    for n in notas:
+        if n["dupla"]:
+            ouro[(n["t"], n["p"])] = n
+    tempos = sorted(set(round(float(t), 3) for t in ouros) | {t for t, _ in ouro})
+    comuns = [n for n in notas if not n["dupla"] and all(abs(n["t"] - t) >= folga - 1e-9 for t in tempos)]
+    # Conserva os ataques mais audíveis e as notas sustentadas em caso de conflito.
+    comuns.sort(key=lambda n: (-(min(2, n.get("f", .5)) + (.35 if n.get("d", 0) > 0 else 0)), n["t"], n["p"]))
+    escolhidos = []
+    for n in comuns:
+        if all(abs(n["t"] - m["t"]) >= folga - 1e-9 for m in escolhidos):
+            escolhidos.append(n)
+    escolhidos.sort(key=lambda n: (n["t"], n["p"]))
+    if dificuldade == "facil":
+        teto = int(duracao * 1.8)
+        if len(escolhidos) > teto:
+            escolhidos = [escolhidos[int((i + .5) * len(escolhidos) / teto)] for i in range(teto)]
+    return sorted(list(ouro.values()) + escolhidos, key=lambda n: (n["t"], n["p"])), tempos
 
 def mapa_vocal(voz, mixagem):
     """Envelope da voz isolada a 50 Hz, independente do mapa de botões; equivalente ao navegador."""
@@ -648,6 +666,14 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     voz_mapa = mapa_vocal(faixas.get("vocals"), y) if faixas is not None else {}
 
     def fechar(notas, ouros, **mais):
+        notas, ouros = limpar_toques(notas, ouros, dificuldade, dur)
+        if "faixas" in mais:
+            contagem = {k: 0 for k in mais["faixas"]}
+            for n in notas:
+                if n["dupla"]: continue
+                k = n.get("origem") or ("grito" if seguir == "grito" and n["d"] > 0 else n.get("som"))
+                if k in contagem: contagem[k] += 1
+            mais["faixas"] = contagem
         passo = int(fps / 10)
         return dict(duracao=len(y)/SR, bpm=round(float(bpm), 1),
                     batidas=batidas_finas(beats, fps),
@@ -674,7 +700,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
     def achar(env):
         lista = []
         v = nivel["viz"]
-        for i in range(3, q - 3):
+        for i in range(max(3, v), q - max(3, v)):
             if env[i] > nivel["limiar"] and env[i] == env[i-v:i+v+1].max() and energia[i] > .06:
                 if lista and i - lista[-1]["i"] < v + 1: continue
                 lo, hi = max(0, i-2), min(q, i+3)
@@ -754,10 +780,10 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
 
     # escolhe do mais forte para o mais fraco, sem deixar dois botões colados
     folga, teto = nivel["colados"](batida), nivel["por_segundo"]
-    if seguir == "bumbo": teto = max(teto, bpm / 60 * 1.15)        # um botão por bumbo, mesmo em música rápida
+    if seguir == "bumbo" and dificuldade != "facil": teto = max(teto, bpm / 60 * 1.15)        # um botão por bumbo, mesmo em música rápida
     if seguir == "marcantes":
-        folga = dict(normal=max(.3, batida * .7), medio=max(.2, batida * .45), dificil=.15)[dificuldade]
-        teto = dict(normal=1.6, medio=2.4, dificil=3.5)[dificuldade]
+        folga = dict(facil=max(.4, batida * .9), normal=max(.3, batida * .7), medio=max(.2, batida * .45), dificil=.15)[dificuldade]
+        teto = dict(facil=1.2, normal=1.6, medio=2.4, dificil=3.5)[dificuldade]
     respiro = max(folga * 1.5, batida * .45, .22)
     escolhidos = []
     for k in sorted(range(len(ataques)), key=lambda k: (-ataques[k]["nota"], k)):
@@ -827,7 +853,7 @@ def analisar(y, dourados=None, bpm_fixo=None, seguir="tudo", dificuldade="normal
             lado = 1 - lado
             if t < livre[lado]: continue
         hold = segura.get(k, 0)   # o outro lado segue tocando
-        nota = dict(t=round(float(t), 3), p=lado, d=hold, dupla=False)
+        nota = dict(t=round(float(t), 3), p=lado, d=hold, dupla=False, f=round(float(c["s"]), 3))
         if livres: nota.update(g=round(float(c["g"] / (c["a"] + .05)), 3), f=round(float(c["s"]), 3))
         notas.append(nota)
         livre[lado] = t + hold + nivel["lado"]

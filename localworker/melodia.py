@@ -8,13 +8,13 @@ Nas setas, cada som tem a sua: bumbo para baixo, caixa para cima, baixo para a e
 direita (na guitarra, as quatro setas vão da nota mais grave à mais aguda).
 Em todos, a nota que continua soando vira nota de segurar."""
 import numpy as np
-from analisar import SR, HOP, N, NIVEIS, FOLGA_DEDAO, espectro_de, soando, sustentacao, tempo_fino, achar_bumbos, achar_caixas, BANDA_SUSTENTA, PAUSA_HOLD, ataques_de
+from analisar import SR, HOP, N, NIVEIS, FOLGA_DEDAO, FOLGA_GLOBAL, espectro_de, soando, sustentacao, tempo_fino, achar_bumbos, achar_caixas, BANDA_SUSTENTA, PAUSA_HOLD, ataques_de
 
 FPS = SR / HOP
 FRENTE = ("guitarra", "voz", "teclado")              # quem pode puxar a mão direita
 BONUS = dict(guitarra=1.15, voz=1.05, teclado=.9)    # no empate, o que costuma chamar mais o ouvido
 PESO = dict(bumbo=1.3, guitarra=1.25, voz=1.25, teclado=1.2, caixa=1.0, baixo=.9)   # quem fica quando não cabe tudo
-TETO_LADO = dict(normal=1.7, medio=2.5, dificil=3.5)  # modo otimizado: toques por segundo em cada mão
+TETO_LADO = dict(facil=.9, normal=1.7, medio=2.5, dificil=3.5)  # modo otimizado: toques por segundo em cada mão
 
 def altura(y, t, ate):
     """Nota (número MIDI) que soa logo depois do ataque em t: soma dos harmônicos, de mi grave a mi agudo."""
@@ -134,20 +134,13 @@ def notas_melodia(y, faixas, batidas, ouros, batida, dur, seguir, dificuldade, d
     mao = max(folga, FOLGA_DEDAO[dificuldade] if dedoes else nivel["lado"])
     respiro = max(folga * 1.5, batida * .45, .22)
     teto = dur * (TETO_LADO[dificuldade] if otimizado else nivel["por_segundo"])
-    if setas: teto = dur * dict(normal=3.5, medio=4.5, dificil=6)[dificuldade]   # o mesmo do --separar nas setas
-    conta = [0, 0]; deitados = []; escolhidos = []
+    if setas: teto = dur * dict(facil=1.8, normal=3.5, medio=4.5, dificil=6)[dificuldade]   # o mesmo do --separar nas setas
+    conta = [0, 0]; escolhidos = []
     for e in eventos:
         t, q = e[0], e[2]; h = mao_de(q); c = h if otimizado and not setas else 0
         if conta[c] >= int(teto): continue
         if t < 1.5 or t > dur - .6 or any(abs(t - o) < respiro for o in certos): continue
-        if any(.001 <= abs(t - x[0]) < (.11 if mao_de(x[2]) != h else mao) for x in escolhidos): continue
-        if not otimizado and any(abs(t - x[0]) < folga for x in escolhidos): continue
-        if setas and sum(abs(t - x[0]) < .001 for x in escolhidos) >= 2: continue   # no máximo duas setas juntas
-        juntos = [x for x in escolhidos if mao_de(x[2]) == h and abs(t - x[0]) < .001]
-        if juntos:   # as duas do mesmo lado juntas (dedão deitado): só nas 4 faixas, fora do normal e de vez em quando
-            if setas or not dedoes or dificuldade == "normal" or len(juntos) > 1 or juntos[0][2] == q: continue
-            if any(abs(t - u) < max(1, batida * 2) for u in deitados): continue
-            deitados.append(t)
+        if any(abs(t - x[0]) < max(folga, FOLGA_GLOBAL[dificuldade], mao if mao_de(x[2]) == h else 0) for x in escolhidos): continue
         escolhidos.append(e); conta[c] += 1
     escolhidos.sort(key=lambda e: (e[0], e[2]))
     if len(escolhidos) < max(4, dur * .15):
@@ -172,7 +165,7 @@ def notas_melodia(y, faixas, batidas, ouros, batida, dur, seguir, dificuldade, d
     contagem = {}
     for i, (t, v, q, k) in enumerate(escolhidos):
         if i in fora: continue
-        nota = dict(t=round(float(t), 3), p=q // 2, d=round(float(segura.get(i, 0.0)), 3), dupla=False)
+        nota = dict(t=round(float(t), 3), p=q // 2, d=round(float(segura.get(i, 0.0)), 3), dupla=False, f=round(float(v), 3), origem=k)
         if dedoes: nota.update(g=1, f=round(float(v), 3), q=int(q), som=dict(voz="voz", guitarra="guitarra", teclado="teclado", piano="teclado", bumbo="bumbo", caixa="caixa", baixo="baixo").get(k, "melodia"))
         elif setas: nota["q"] = int(q)
         notas.append(nota)
