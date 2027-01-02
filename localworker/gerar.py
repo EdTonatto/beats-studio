@@ -91,7 +91,7 @@ def faixa_picos(tempos, dur, taxa=48000):
     return y
 
 def main():
-    from analisar import carregar, analisar, escolher_tema, sugerir_trecho, reservar_cta
+    from analisar import carregar, analisar, escolher_tema, sugerir_trecho, reservar_cta, mapa_vocal
     a = argparse.ArgumentParser()
     a.add_argument("musica"); a.add_argument("--tema", default="auto"); a.add_argument("--titulo")
     a.add_argument("--inicio", type=float, default=0); a.add_argument("--duracao", type=float)
@@ -149,16 +149,32 @@ def main():
         import faixas
         return faixas.gerar(o)
     y = carregar(o.musica, o.inicio, o.duracao)
+    # A boca do tema pode pedir voz isolada independentemente do instrumento selecionado.
+    import re
+    caminho_tema = os.path.join(AQUI, "temas", o.tema + ".js")
+    pede_voz = False
+    if not o.info and not o.capa and o.modo == "botoes" and o.tema in temas():
+        with open(caminho_tema, encoding="utf-8") as f:
+            pede_voz = bool(re.search(r"\bsincronizaVoz\s*:\s*true\b", f.read()))
     faixas = None
-    if o.separar:
+    if o.separar or pede_voz:
         from separar import separar, modelo_para
+        if pede_voz and not o.separar:
+            print("isolando a voz para animar a boca, sem alterar os botões...", flush=True)
         faixas = separar(o.musica, o.inicio, o.duracao, o.saida, nome=modelo_para(o.seguir))
-    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas,
+    mapa = analisar(y, [float(v) for v in o.dourados.split(",")] if o.dourados else None, o.bpm, o.seguir, o.dificuldade, faixas if o.separar else None,
                     vias=4 if o.modo in ("setas", "faixas") else 2, livres=o.modo == "faixas")
+    if faixas is not None and "canto" not in mapa:
+        mapa.update(mapa_vocal(faixas.get("vocals"), y))
+    if pede_voz and not mapa.get("canto"):
+        raise SystemExit("A faixa vocal não chegou ao motor; tente separar novamente antes de gerar.")
+    if mapa.get("canto"):
+        ativo = sum(q > .065 for q in mapa["canto"])
+        print(f"boca: voz isolada em {100*ativo/len(mapa['canto']):.0f}% do trecho", flush=True)
     mapa["graves"] = o.graves
     mapa["inicio"], mapa["ajuste"] = o.inicio, o.ajuste_letra   # os versos do tema são marcados no tempo da música original
     reservar_cta(mapa, o.cta)
-    if faixas is not None: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
+    if "faixas" in mapa: print("toques por faixa:", ", ".join(f"{k} {v}" for k, v in mapa["faixas"].items()), flush=True)
     if o.info: return info(o, y, mapa)
     tema = escolher_tema(y, mapa) if o.tema == "auto" else o.tema
     if tema not in temas(): raise SystemExit(f"Tema '{tema}' não existe. Temas: {', '.join(temas())}")

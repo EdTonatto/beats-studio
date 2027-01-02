@@ -132,7 +132,7 @@ function protagonist(s){
 const w0=makeWorld(0,0),w1=makeWorld(1,.55),w2=makeWorld(2,1);
 // literal values retained for the publisher's intact format checker
 const worlds=[{...w0,forca:0},{...w1,forca:.55},{...w2,forca:1}];
-return {...worlds[0],mundos:worlds,versos:[],voz:[],protagonista:protagonist,capaMundo:2,giro:.42,cenas:[0,1,0,2,1,2,2,2],
+return {...worlds[0],mundos:worlds,versos:[],voz:[],sincronizaVoz:true,protagonista:protagonist,capaMundo:2,giro:.42,cenas:[0,1,0,2,1,2,2,2],
  cores:[['#29bfb3','#16585c','#baffea'],['#f06d55','#842e35','#ffd1af']],destaque:'#ffd07d',barra:'#f7e2ab',
  intro:['OWN','THE BLOCK'],unidade:'STEPS',elogios:['LOUD!','NICE!'],ouroTxt:['BOOM!'],
  icones:[()=>{elipse(0,0,31,31,'#baffea',E,0,5);elipse(0,0,20,20,'#16585c',E,0,4);elipse(0,0,10,10,'#29bfb3',E,0,3);for(const q of [-1,1])elipse(q*25,-22,5,5,'#fff')},

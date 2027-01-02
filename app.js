@@ -1,4 +1,4 @@
-import { SR, analisar, sugerirTrecho, temaAutomatico, importancia } from './analisar.js';
+import { SR, analisar, sugerirTrecho, temaAutomatico, importancia, mapaVocal } from './analisar.js?v=20270102-vocal3';
 import { somDourado } from './efeitos.js';
 import { montarMP4 } from './mp4.js';
 import { separarFaixas, fecharSeparador, TAXA_SEPARADOR } from './separador.js';
@@ -8,7 +8,7 @@ const tela = $('tela'), FPS = 60;
 let projeto = null, tocando = null, ocupado = false, bufferMusica = null, arquivoLido = null;
 
 const EXIGE = 'nevoa nevoaMax amb vinheta cores destaque barra intro unidade elogios ouroTxt icones texBotao pistaPx chaoPx prepara ceu neblina nObjetos objeto poste particula apertador'.split(' ');
-const texto = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('Não achei o arquivo ' + u); return r.text(); });
+const texto = u => fetch(u + (u.includes('?') ? '&' : '?') + 'v=20270102-vocal3', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('Não achei o arquivo ' + u); return r.text(); });
 const respira = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 const diz = (m, erro) => { $('estado').textContent = m; $('estado').className = erro ? 'erro' : ''; };
 
@@ -285,15 +285,29 @@ $('montar').onclick = async () => {
     $('inicio').value = +inicio.toFixed(2); $('duracao').value = +dur.toFixed(1);
     diz('Analisando a batida…'); await new Promise(r => setTimeout(r, 30));
     const y = inteira.subarray(Math.round(inicio * SR), Math.round((inicio + dur) * SR));
-    const separadas = !aneis() && $('separar').checked ? await faixasDoTrecho(arquivo, inicio, dur, y.length) : null;
-    if (separadas) { diz('Marcando os botões…'); await new Promise(r => setTimeout(r, 30)); }
-    const mapa = analisar(y, { bpmFixo, faixas: separadas, setas: setas(), dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
+    // Um tema com sincronizaVoz pede a faixa vocal mesmo quando as notas vêm da mixagem.
+    const meu = $('arquivo-tema').files[0], temaSelecionado = $('tema').value;
+    const codigoAntecipado = $('modo').value === 'botoes' && (meu || temaSelecionado !== 'auto')
+      ? (meu ? await meu.text() : await texto(`temas/${temaSelecionado}.js`)) : null;
+    const pedeVoz = /\bsincronizaVoz\s*:\s*true\b/.test(codigoAntecipado || '');
+    const separarNotas = !aneis() && $('separar').checked;
+    if (pedeVoz && !separarNotas) diz('Isolando a voz para animar a boca, sem alterar os botões…');
+    const separadas = (separarNotas || pedeVoz) ? await faixasDoTrecho(arquivo, inicio, dur, y.length) : null;
+    if (separadas) { diz('Marcando os botões e analisando o vocal…'); await new Promise(r => setTimeout(r, 30)); }
+    const mapa = analisar(y, { bpmFixo, faixas: separarNotas ? separadas : null, setas: setas(), dourados, seguir: $('seguir').value, dificuldade: ['botoes', 'faixas', 'setas'].includes($('modo').value) ? $('dificuldade').value : 'normal', livres: faixas(), comSegurar: !aneis() });
+    if (separadas?.vocals && !mapa.canto) Object.assign(mapa, mapaVocal(separadas.vocals, y));
+    if (pedeVoz && (!mapa.canto?.length || !mapa.passo_canto)) throw new Error('A faixa vocal não chegou ao motor. Não vou gerar a boca imóvel; recarregue e tente novamente.');
+    const vocalAtivo = mapa.canto?.filter(v => v > .065).length || 0;
+    const resumoVocal = mapa.canto?.length ? (vocalAtivo
+      ? `\nBoca sincronizada à voz isolada: ${Math.round(vocalAtivo / mapa.canto.length * 100)}% do trecho com abertura vocal.`
+      : '\nNenhum vocal acima do limiar foi detectado neste trecho: a boca fica fechada.')
+      : '\nVoz não separada; sincronização vocal exata indisponível.';
+    console.info('[vocal3]', { tema: temaSelecionado, pedeVoz, separarNotas, amostras: mapa.canto?.length || 0, vocalAtivo });
     mapa.graves = $('graves').value;
     mapa.inicio = inicio; mapa.ajuste = Number($('ajuste-letra').value) || 0;   // os versos do tema são marcados no tempo da música original
     if (!aneis()) reservarCTA(mapa, $('cta').value);   // os botões acabam antes da chamada final
     ctaMontado = $('cta').value !== 'nao';
 
-    const meu = $('arquivo-tema').files[0];
     if (aneis()) {
       mapa.importancia = importancia(y, mapa.batidas);
       let tema = $('tema').value === 'auto' ? 'neon' : $('tema').value, codigo;
@@ -340,12 +354,12 @@ $('montar').onclick = async () => {
     }
     let tema = $('tema').value, codigo;
     if (meu) {
-      codigo = await meu.text();
+      codigo = codigoAntecipado || await meu.text();
       tema = (codigo.match(/TEMAS\.(\w+)\s*=/) || [])[1];
       if (!tema) throw new Error('Esse arquivo não parece um tema (faltou TEMAS.nome = …).');
     } else {
       if (tema === 'auto') tema = temaAutomatico(y, mapa.bpm);
-      codigo = await texto(`temas/${tema}.js`);
+      codigo = codigoAntecipado || await texto(`temas/${tema}.js`);
     }
     diz('Desenhando o cenário…'); await new Promise(r => setTimeout(r, 30));
     const t1 = $('t1').value.trim(), t2 = $('t2').value.trim();
@@ -353,7 +367,7 @@ $('montar').onclick = async () => {
     projeto = { ...motor, mapa, inicio, dur, nome: arquivo.name.replace(/\.[^.]+$/, ''), tema };
     await prepararPrevia();
     pintar(Math.min(3, dur / 2));
-    diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${mapa.dourados.map(v => v.toFixed(1)).join(', ')} s.` + resumoFaixas(mapa));
+    diz(`Pronto. ${mapa.bpm} BPM, ${mapa.notas.length} botões, ${mapa.dourados.length} momentos dourados, tema ${tema}.\nTrecho: ${inicio.toFixed(2)} s + ${dur.toFixed(1)} s (${motivo}).\nNo Instagram, comece a música em ${inicio.toFixed(2)} s (${Math.floor(inicio / 60)}:${(inicio % 60).toFixed(1).padStart(4, '0')}). Picos em: ${mapa.dourados.map(v => v.toFixed(1)).join(', ')} s.` + resumoFaixas(mapa) + resumoVocal);
   } catch (e) { console.error(e); diz(e.message, true); }
   ocupar(false);
 };
