@@ -15,8 +15,17 @@ const FINGER_WORLDS = {
   oceano:{sky:'#122943',horizon:'#216f85',far:'#1f5367',near:'#173b52',floor:'#24455a',trim:'#51e2c8',light:'#a6f3eb',kind:'sea'},
   castelo:{sky:'#29263c',horizon:'#76637c',far:'#51495e',near:'#353444',floor:'#4d4b58',trim:'#d2ad79',light:'#ffd78f',kind:'castle'},
   deserto:{sky:'#462640',horizon:'#ed9564',far:'#a76559',near:'#754956',floor:'#785b54',trim:'#ffbe77',light:'#ffe0a1',kind:'desert'},
+  'drunken-sailor':{sky:'#735e65',horizon:'#e9ad70',far:'#2c6470',near:'#263b4b',floor:'#584339',trim:'#d5a66d',light:'#ffe5a8',kind:'sailor'},
   gelo:{sky:'#142f50',horizon:'#5587aa',far:'#3f6689',near:'#29465d',floor:'#405d76',trim:'#9de7fa',light:'#d2f9fc',kind:'ice'}
 };
+// Five scenes in one song-specific theme; the phase sequence is independent of note density.
+const FINGER_SAILOR = [
+ {sky:'#6c727e',horizon:'#f6bc77',far:'#376e7a',near:'#213f50',floor:'#654c39',trim:'#d7a867',light:'#fff2bd',kind:'sailor',scene:0},
+ {sky:'#367d9d',horizon:'#aee4d4',far:'#28758a',near:'#235267',floor:'#704c32',trim:'#dcad71',light:'#ffedbd',kind:'sailor',scene:1},
+ {sky:'#25334d',horizon:'#586777',far:'#244f70',near:'#172e48',floor:'#453b48',trim:'#7795a2',light:'#cce5ed',kind:'sailor',scene:2},
+ {sky:'#273353',horizon:'#b17980',far:'#434d71',near:'#29354b',floor:'#4e4451',trim:'#d8b880',light:'#ffdf9f',kind:'sailor',scene:3},
+ {sky:'#402c4c',horizon:'#d98b63',far:'#4e6572',near:'#363548',floor:'#694333',trim:'#e8ad62',light:'#fff0a6',kind:'sailor',scene:4}
+];
 function fingerHash(v) { let s=2166136261; for(const c of String(v)) s=Math.imul(s^c.charCodeAt(0),16777619); return s>>>0; }
 function fingerRand(seed) { let s=seed>>>0; return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296); }
 function fingerClamp(x,a=0,b=1){ return Math.max(a,Math.min(b,x)); }
@@ -32,11 +41,11 @@ function fingerPhases(raw=FINGER_PRESET, dur=75) {
 function planejarFinger(mapa, op={}) {
   const dur=Number(mapa.duracao), phases=fingerPhases(op.fases??FINGER_PRESET,dur);
   const seed=fingerHash((op.semente??7)+'|'+(op.identidade??'')+'|'+mapa.bpm+'|'+dur);
-  const rand=fingerRand(seed), worlds=Object.keys(FINGER_WORLDS);
+  const rand=fingerRand(seed), worlds=Object.keys(FINGER_WORLDS).filter(k=>k!=='drunken-sailor');
   // Shuffle without repeats, then rotate according to source characteristics. Explicit per-stage themes override.
   for(let i=worlds.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[worlds[i],worlds[j]]=[worlds[j],worlds[i]];}
   if(op.tema && op.tema!=='auto' && !Object.hasOwn(FINGER_WORLDS,op.tema)) throw Error('Tema Finger inválido.');
-  if(op.tema && op.tema!=='auto'){const i=worlds.indexOf(op.tema);worlds.splice(i,1);worlds.unshift(op.tema);}
+  if(op.tema && op.tema!=='auto'){const i=worlds.indexOf(op.tema);if(i>=0)worlds.splice(i,1);worlds.unshift(op.tema);}
   const used=new Set(), energy=mapa.energia||[], step=Number(mapa.passo_energia)||.1;
   const mean=energy.length?energy.reduce((a,b)=>a+b,0)/energy.length:0;
   phases.forEach((p,i)=>{
@@ -81,12 +90,77 @@ function motorFinger(canvas,D){
   const mX=(i,z)=>horizonX+(left+(right-left)*i/4-horizonX)*z;
   const yZ=z=>horizon+(line-horizon)*z;
   const notes=D.notas;
-  const cache=D.phases.map(p=>{
-    const r=fingerRand(p.seed), c=FINGER_WORLDS[p.tema];
+  const cache=D.phases.map((p,i)=>{
+    const r=fingerRand(p.seed), c=p.tema==='drunken-sailor'?FINGER_SAILOR[i%5]:FINGER_WORLDS[p.tema];
     return {c, stars:Array.from({length:90},()=>[r()*W,r()*H,r()]), objects:Array.from({length:24},()=>[r(),r(),r(),r()]),texture:Array.from({length:50},()=>[r(),r(),r()])};
   });
+  function sailor(i,t){
+    const {c,stars,objects}=cache[i], scene=c.scene, beat=(t*D.bpm/60)%1;
+    const bob=Math.sin(t*(scene===2?3.6:1.8))* (scene===2?5:2);
+    const ship=(x,y,k,flip=1)=>{
+      g.save();g.translate(Math.round(x),Math.round(y));g.scale(k*flip,k);g.rotate(Math.sin(t*1.7+x)*.035);
+      poly([[-29,0],[29,0],[20,12],[-18,12]],'#3a252b');
+      rect(-23,1,45,3,'#bd8450');rect(-18,7,36,2,'#78513d');rect(-1,-39,2,40,'#432e35');
+      poly([[-3,-34],[-3,-4],[-24,-4],[-20,-16]],'#fff0c4');
+      poly([[3,-31],[24,-5],[3,-5],[10,-18]],'#e6c18c');
+      rect(-1,-40,14,4,'#e27c59');rect(-18,3,3,3,'#f5ca77');rect(14,3,3,3,'#f5ca77');g.restore();
+    };
+    const cabin=(x,y,w,h)=>{
+      rect(x,y,w,h,'#573d3e');rect(x+3,y+3,w-6,h-3,'#98674c');
+      poly([[x-4,y],[x+w/2,y-12],[x+w+4,y]],'#453140');rect(x+2,y+2,w-4,2,'#ddb47a');
+      for(let z=5;z<w-6;z+=12){rect(x+z,y+8,6,8,'#392e3c');rect(x+z+1,y+9,4,5,c.light);}
+      rect(x+w/2-4,y+h-11,8,11,'#4b3440');
+    };
+    const barrel=(x,y)=>{rect(x,y,13,17,'#503039');rect(x+1,y+1,11,15,'#946443');rect(x+3,y+2,2,13,'#d49a60');rect(x,y+4,13,2,'#34434a');rect(x,y+12,13,2,'#34434a');};
+    const rope=(x,y,w)=>{stroke([[x,y],[x+w/2,y+8],[x+w,y]],'#c49b68',2);};
+    rect(0,0,W,H,c.sky);for(let y=0;y<150;y+=3){g.globalAlpha=y/150;rect(0,y,W,3,c.horizon);}g.globalAlpha=1;
+    if(scene!==2){const sunX=scene===3?42:216,sunY=scene===1?69:105;
+      g.fillStyle=c.light;g.beginPath();g.arc(sunX,sunY,scene===3?17:25,0,Math.PI*2);g.fill();
+      for(let j=0;j<5;j++)rect(sunX-25,sunY+5+j*4,50,1,c.horizon);
+    }
+    for(let j=0;j<10;j++){const x=(objects[j][0]*W+t*(scene===2?9:2))%320-25,y=36+objects[j][1]*92;
+      rect(x,y,34,4,scene===2?'#34435c':'#c7b1a1');rect(x+7,y-3,19,5,scene===2?'#34435c':'#ddc2a6');}
+    // Water with independently scrolling wave layers; draw behind both track and hand.
+    rect(0,145,W,H-145,c.far);
+    for(let j=0;j<9;j++){const y=148+j*38;const points=[[0,H]];
+      for(let x=0;x<=W;x+=4)points.push([x,y+Math.sin(x/(11+j)+t*(1.4+j*.17)+j)*((scene===2?7:3)+j*.65)]);
+      points.push([W,H]);poly(points,j%2?c.far:c.near);
+      for(let k=0;k<9;k++){const x=(objects[(k+j)%24][0]*W+t*(2+j*.8))%W;rect(x,y+Math.sin(x/12+t*1.6+j)*4,5+j*1.5,1+(j>4),c.trim);}
+    }
+    if(scene===0||scene===4){
+      for(const [x,y,w,h] of [[0,185,38,44],[40,200,32,34],[219,181,44,53],[176,211,34,28]])cabin(x,y,w,h);
+      for(const x of [8,245]){rect(x,228,17,250,'#4f343e');for(let y=230;y<H;y+=13){rect(x,y,17,2,'#b58252');rect(x+3,y+3,2,8,'#76513d');}}
+      for(const x of [23,232]){rect(x,291,5,100,'#523a3c');rect(x-2,292,9,3,'#dbac70');barrel(x-6,414);}
+      rope(10,309,28);rope(232,309,28);
+      ship(65+Math.sin(t*.3)*15,259+bob,.7);ship(207,319+bob,1.05,-1);
+      if(scene===4){for(let k=0;k<11;k++){const x=k*27,y=280+Math.sin(k*.8)*8;rect(x,y,7,2,'#4d3440');rect(x+2,y+2,4,5,k%2?'#ffbe70':'#80d9bf');}
+        for(let k=0;k<24;k++){let [x,y,a]=stars[k];rect(x,265+(y-t*12+4800)%200,2,2,k%2?c.light:'#f09c72');}}
+    }else if(scene===1||scene===2){
+      // The player stands on a moving wooden deck with a broad sail and rigging.
+      ship(51+Math.sin(t*.55)*8,247+bob,.72);ship(223+Math.sin(t*.4)*9,174+bob,.46,-1);
+      poly([[0,328+bob],[43,341+bob],[227,341+bob],[270,328+bob],[270,480],[0,480]],'#66483c');
+      for(let y=350;y<480;y+=12){rect(0,y+bob,W,2,'#493440');rect(0,y+3+bob,W,1,'#a37751');}
+      for(let k=0;k<7;k++){const x=10+k*42;stroke([[135+(x-135)*.35,340+bob],[x,480]],'#50383e',1);}
+      for(const x of [15,247]){rect(x,147+bob,5,199,'#553840');rect(x+1,147+bob,2,199,'#b78351');rope(x-9,280+bob,28);barrel(x-4,397+bob);}
+      poly([[22,155+bob],[73,171+bob],[62,245+bob],[22,230+bob]],scene===2?'#89949e':'#f2d8a2');
+      poly([[247,155+bob],[198,171+bob],[207,245+bob],[247,230+bob]],scene===2?'#89949e':'#f2d8a2');
+      if(scene===2){for(let j=0;j<62;j++){const [x,y,a]=stars[j],yy=(y+t*(80+a*55))%H,xx=(x-t*35+W*100)%W;stroke([[xx,yy],[xx-4,yy+9]],'#779aaf',1);}
+        if(Math.sin(t*1.8)>.986){stroke([[216,45],[203,71],[214,71],[194,108]],'#d7e9eb',2);}}
+    }else{
+      // Lighthouse island; rotating beam is local and subtle, never a full-screen flash.
+      poly([[0,365],[22,298],[45,279],[74,329],[95,365]],'#273549');poly([[175,377],[199,302],[230,268],[260,322],[270,377]],'#31394e');
+      const lx=224,ly=262;poly([[lx-13,ly],[lx+13,ly],[lx+9,ly-86],[lx-9,ly-86]],'#e6d5b9');
+      for(let j=0;j<3;j++)rect(lx-10-j,ly-68+j*24,20+j*2,10,'#a65c57');
+      rect(lx-13,ly-91,26,6,'#3d3b50');rect(lx-8,ly-103,16,12,'#ffdc8b');poly([[lx-15,ly-103],[lx,ly-114],[lx+15,ly-103]],'#5d3b49');
+      g.globalAlpha=.18;const beam=Math.sin(t*.65)*113;poly([[lx,ly-98],[lx+beam-35,ly-150],[lx+beam+35,ly-124]],c.light);g.globalAlpha=1;
+      ship(38+Math.sin(t*.5)*14,262+bob,.8);
+    }
+    // Side accents alternate with the pulse; keep the actual lane colors unchanged.
+    for(let k=0;k<4;k++){const y=245+k*57;for(const x of [4,259]){rect(x,y,7,12,'#3b303c');rect(x+2,y+2,3,7,beat<.18?c.light:c.trim);}}
+  }
   function world(i,t){
     const {c,stars,objects,texture}=cache[i];const kind=c.kind;
+    if(kind==='sailor'){sailor(i,t);return;}
     const gradient=g.createLinearGradient(0,0,0,H);gradient.addColorStop(0,c.sky);gradient.addColorStop(.52,c.horizon);gradient.addColorStop(1,c.far);g.fillStyle=gradient;g.fillRect(0,0,W,H);
     // Pixel ridge silhouettes and layered terrain below the hand.
     for(let layer=0;layer<3;layer++){
@@ -202,7 +276,8 @@ function motorFinger(canvas,D){
     if(i>0&&t-p.inicio<.6){g.globalAlpha=Math.max(0,1-(t-p.inicio)/.6)*.55;rect(0,35,W,25,'#f5e5ff');g.globalAlpha=1;txt(p.dedos>D.phases[i-1].dedos?'4TH FINGER UNLOCKED':'NEXT WORLD',135,50,10,'#fff');}
     out.imageSmoothingEnabled=false;out.drawImage(pix,0,0,1080,1920);
   }
-  function capa(info={}){desenhar(D.duracao*.45);out.fillStyle='#171429dd';out.fillRect(50,1100,980,210);out.fillStyle='#fff';out.textAlign='center';out.font='bold 70px monospace';out.fillText(String(info.musica||'FINGER RHYTHM').replace(/\|/g,' ').slice(0,24),540,1190,930);out.font='bold 44px monospace';out.fillStyle='#ffcb55';out.fillText(String(info.banda||'FOLLOW THE RHYTHM').slice(0,30),540,1260,900);}
+  function capa(info={}){desenhar(D.duracao*.45);out.fillStyle='#171429dd';out.fillRect(50,1100,980,210);out.fillStyle='#fff';out.textAlign='center';out.font='bold 70px monospace';out.fillText(String(info.musica||'FINGER RHYTHM').replace(/\|/g,' ').slice(0,24),540,1190,930);out.font='bold 44px monospace';out.fillStyle='#ffcb55';out.fillText(String(info.banda||'FOLLOW THE RHYTHM').slice(0,30),540,1260,900);if(info.slogan){out.fillStyle='#171429dd';out.fillRect(80,1000,920,86);out.fillStyle='#ffcb55';out.font='bold 48px monospace';out.fillText(String(info.slogan).slice(0,32),540,1060,880);}}
   return {desenhar,capa};
 }
 if(typeof module!=='undefined')module.exports={planejarFinger,fingerPhases,FINGER_PRESET,FINGER_SPEED,FINGER_WORLDS};
+
