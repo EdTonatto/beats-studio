@@ -121,7 +121,9 @@ def main():
     a.add_argument("--capa", action="store_true", help="só gera a capa (thumbnail)")
     a.add_argument("--nome", help="nome da música na capa; com ele, o vídeo completo também gera a capa")
     a.add_argument("--banda", default=""); a.add_argument("--slogan", default="TNTT BEATS CHALLENGE")
-    a.add_argument("--modo", choices=["botoes", "aneis", "setas", "faixas"], default="botoes", help="botoes (dois botões), aneis (bola presa em anéis) setas (dança, quatro direções) ou faixas (4 faixas, dois dedões)")
+    a.add_argument("--modo", choices=["botoes", "aneis", "setas", "faixas", "finger"], default="botoes", help="botoes (dois botões), aneis (bola presa em anéis) setas (dança, quatro direções) ou faixas (4 faixas, dois dedões)")
+    a.add_argument("--finger-audio", choices=["original","8bit","16bit","hibrido"], default="16bit", help="timbre DSP para Finger Rhythm")
+    a.add_argument("--finger-fases", help="arquivo JSON com fases personalizadas do Finger Rhythm")
     a.add_argument("--semente", type=int, default=7, help="modos aneis e setas: o mesmo número dá o mesmo vídeo")
     a.add_argument("--abrir", help="modo aneis: segundos (dentro do trecho) em que a música abre, ex.: 16,32")
     a.add_argument("--foto", help="só desenha estes segundos, em PNG (ex.: 5,12.3)")
@@ -145,6 +147,9 @@ def main():
     if o.modo == "setas" and not o.info:
         import setas
         return setas.gerar(o)
+    if o.modo == "finger" and not o.info:
+        import finger
+        return finger.gerar(o)
     if o.modo == "faixas" and not o.info:
         import faixas
         return faixas.gerar(o)
@@ -217,3 +222,4 @@ def main():
     print(f"pronto: {mp4} ({time.time() - t0:.0f} s)")
 
 if __name__ == "__main__": main()
+
