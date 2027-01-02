@@ -37,7 +37,18 @@ function planejarFinger(mapa, op={}) {
   for(let i=worlds.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[worlds[i],worlds[j]]=[worlds[j],worlds[i]];}
   if(op.tema && op.tema!=='auto' && !Object.hasOwn(FINGER_WORLDS,op.tema)) throw Error('Tema Finger inválido.');
   if(op.tema && op.tema!=='auto'){const i=worlds.indexOf(op.tema);worlds.splice(i,1);worlds.unshift(op.tema);}
-  phases.forEach((p,i)=>{p.tema=p.tema||(op.tema&&op.tema!=='auto'?op.tema:worlds[i%worlds.length]);p.seed=fingerHash(seed+'|'+i+'|'+p.tema);});
+  const used=new Set(), energy=mapa.energia||[], step=Number(mapa.passo_energia)||.1;
+  const mean=energy.length?energy.reduce((a,b)=>a+b,0)/energy.length:0;
+  phases.forEach((p,i)=>{
+    const section=energy.slice(Math.floor(p.inicio/step),Math.ceil(p.fim/step));
+    const e=section.length?section.reduce((a,b)=>a+b,0)/section.length:mean;
+    const intense=mapa.bpm>=135||e>mean*1.25, calm=mapa.bpm<100&&e<=mean*1.1;
+    const preferred=intense?['vulcao','neon','cosmos','castelo']:calm?['floresta','oceano','gelo','deserto']:['neon','cosmos','floresta','castelo','oceano'];
+    if(used.size===worlds.length)used.clear();
+    const next=worlds.find(k=>!used.has(k)&&preferred.includes(k))||worlds.find(k=>!used.has(k));
+    p.tema=p.tema||(op.tema&&op.tema!=='auto'?op.tema:next);used.add(p.tema);
+    p.seed=fingerHash(seed+'|'+i+'|'+p.tema);
+  });
   // Use only detected attacks from the provided source. Deduplicate golden doubles rather than inventing notes.
   const candidates=(mapa.notas||[]).filter(n=>Number.isFinite(n.t)&&n.t>=.35&&n.t<dur-(op.cta===true?3.5:.15)).sort((a,b)=>a.t-b.t);
   const notas=[];let last=-10,lane=-1;const usage=[0,0,0,0];
