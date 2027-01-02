@@ -118,3 +118,38 @@ Fotos em seis momentos: começo, antes do 1º dourado, logo depois dele, depois 
 ## Marca d'água (todos os modos)
 
 O motor escreve `@tntt.beats` logo abaixo da barra de progresso. O tema não desenha a marca nem cobre esse espaço com texto próprio.
+
+## Modo Finger Rhythm (`temas-finger/NOME.js`)
+
+Pixel art esculpida por código, em 360x640. O motor cuida de pista, notas, botões, mão, placar, contador, capa e troca de fase; o tema desenha o lugar. Modelo de tema de música: `temas-finger/drunken-sailor.js` (cinco paradas da mesma viagem). Modelos de peças: `temas-finger/mundos.js`. Ferramentas: `fingerarte.js`.
+
+```js
+var MUNDOS_FINGER = typeof MUNDOS_FINGER === 'undefined' ? {} : MUNDOS_FINGER;
+MUNDOS_FINGER['nome'] = (K0, fase) => {            // fase: 0 a 4 (use fase % 5)
+  const K = KIT_FINGER(K0), { W, H, CX, mat, MT, T, rampa, peca, poe, luz, h2 } = K, N = fase % 5;
+  return montaFinger(K, 'nome' + N, { ...peças abaixo... });   // id diferente por cena
+};
+```
+
+| Peça | O que é |
+|---|---|
+| `nome` | nome da fase em inglês, maiúsculas, até 14 letras (aparece na troca) |
+| `nevoa`, `onda` | cor do ar no fim da pista; 3 cores da onda que traz a fase |
+| `piso: { r: [rampas], t(u, v) }` | chão da pista. `u` de -1,2 a 1,2 (pista entre -1 e 1), `v` de 0 a 4 e precisa emendar. Devolve `[rampa, luz 0 a 1]`. Base pronta: `K.lajes(larg, comp, junta)`. Escuro e calmo |
+| `parede: { h, larg, topo, r, t(u, v) }` | mureta dos dois lados. `v` = 0 no topo; `null` deixa vazado. Base: `K.murado(extra)` |
+| `poste: { w, h, fora, f(e, aceso), chama e ck, ou luz, raio e cor }` | um a cada 2 unidades, com luz na batida |
+| `arco: { r, lado, alt, fim, cone, exp, t(x, y), pecas(e) }` | viga e pilares que emolduram a mão; `t` devolve um acréscimo de luz |
+| `pulseira(e)`, `pulsoVivo(g, x, y, t, s)` | punho com o símbolo da música; a parte que se mexe é opcional |
+| `pele` | opcional: 7 cores da mão (zumbi, pedra, robô...) |
+| `placa` | opcional: material da plaquinha de notas |
+| `pintaTopo(g)` | imagem fixa de cima, 360x336: céu, horizonte em y perto de 126, algo grande no fim da pista |
+| `topoVivo(g, t, s)`, `topoFrente` | o que se mexe em cima; laterais cheias nos dois lados da pista |
+| `pintaBaixo(g)`, `baixoVivo(g, t, s)` | cena atrás da mão, de y = 326 a 640 |
+| `antesDaMao(g, t, s)` | os dois personagens, em x perto de 50 e 312, com base em y perto de 612. A mão ocupa de x = 62 a 262 |
+| `frente(g, t, s)` | partículas na frente de tudo, poucas e pequenas |
+
+`s` é o som: `bat` (1 na batida e cai), `n` e `fase` (batida atual e posição nela), `grave`, `agudo`, `nota`, `lane`, `boca` (voz, quando separada), `en` (energia), `eq(j)` (barras), `musica` (segundo na gravação original, para encenar um verso) e `fim` (0 a 1 nos últimos 6 s).
+
+Escultura: `peca(chave, w, h, ox, oy, e => ...)` desenha uma vez e guarda. A chave precisa ter tudo o que muda o desenho (quadro, boca, piscada, fase). `e` tem `esf`, `cap`, `cai`, `cil`, `cih`, `pol`, `lin`, `moita`, `rocha`, `varre`, `em` (gira e escala) e `olho`; `z` maior fica na frente. Materiais: `mat('#escuro ... #claro', T.textura)`, com 5 a 7 tons; `{ g: .7 }` brilha sozinho. Prontos em `MT`. Cena: `K.ceu`, `K.serra`, `K.nuvens`, `K.estrelas`, `K.agua`, `K.onda`, `K.cascata`, `K.chama`, `K.brilhos`, `luz`. Personagens: `K.est(t, s)` dá quadro, boca, piscada e pulo; `K.olhos` faz o rosto.
+
+Mínimos: cinco fases contando uma história, com pelo menos três cenas de cores bem diferentes; dois personagens originais com rosto, que dançam, piscam e cantam; algo grande que reage ao grave; laterais cheias; pelo menos três coisas em movimento em cada metade da tela. Sem `Math.random`. O `publicar_tema.py` abre o tema, desenha as fases e recusa tela sem pintura, fundo parado, fases parecidas ou quadro lento.

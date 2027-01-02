@@ -19,3 +19,8 @@ for(let i=0;i<d.notas.length;i++){
 assert.throws(()=>fingerPhases([{dedos:2,velocidade:'calma'}],75));
 assert.equal(fingerPhases([{dedos:3,velocidade:'calma',peso:1},{dedos:4,velocidade:'rapida',peso:2}],60)[0].fim,20);
 console.log('Finger Rhythm chart: OK',d.phases.map(p=>p.notas));
+assert.throws(()=>planejarFinger(mapa,{tema:'nao-existe'}));
+global.MUNDOS_FINGER={'tema-da-musica':()=>({})};
+assert.deepEqual([...new Set(planejarFinger(mapa,{tema:'tema-da-musica'}).phases.map(p=>p.tema))],['tema-da-musica']);
+assert.ok(!planejarFinger(mapa,{}).phases.some(p=>p.tema==='tema-da-musica'));
+console.log('Finger Rhythm temas: OK');

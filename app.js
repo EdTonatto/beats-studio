@@ -1,5 +1,5 @@
 import { retroBuffer } from './retroaudio.js?v=20270102-finger';
-import { SR, analisar, sugerirTrecho, temaAutomatico, importancia, mapaVocal } from './analisar.js?v=20270102-progressivo';
+import { SR, analisar, sugerirTrecho, temaAutomatico, importancia, mapaVocal } from './analisar.js?v=20270102-finger3';
 import { somDourado } from './efeitos.js';
 import { montarMP4 } from './mp4.js';
 import { separarFaixas, fecharSeparador, TAXA_SEPARADOR } from './separador.js';
@@ -9,7 +9,7 @@ const tela = $('tela'), FPS = 60;
 let projeto = null, tocando = null, ocupado = false, bufferMusica = null, arquivoLido = null;
 
 const EXIGE = 'nevoa nevoaMax amb vinheta cores destaque barra intro unidade elogios ouroTxt icones texBotao pistaPx chaoPx prepara ceu neblina nObjetos objeto poste particula apertador'.split(' ');
-const texto = u => fetch(u + (u.includes('?') ? '&' : '?') + 'v=20270102-progressivo', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('Não achei o arquivo ' + u); return r.text(); });
+const texto = u => fetch(u + (u.includes('?') ? '&' : '?') + 'v=20270102-finger3', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('Não achei o arquivo ' + u); return r.text(); });
 const respira = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 const diz = (m, erro) => { $('estado').textContent = m; $('estado').className = erro ? 'erro' : ''; };
 
@@ -28,8 +28,11 @@ async function criarMotor(tema, codigoTema, mapa, intro) {
 }
 
 const faixas = () => $('modo').value === 'faixas', finger = () => $('modo').value === 'finger';
-async function criarFinger(mapa, opcoes){
-  const codigo=await texto('finger.js'), canvas=document.createElement('canvas');
+const FINGER_PRONTOS=['auto','floresta','neon','cosmos','vulcao','oceano','castelo','deserto','gelo'];
+async function criarFinger(mapa, opcoes, proprio=''){
+  let fases=[];try{fases=JSON.parse(opcoes.fases||'[]')||[];}catch{}
+  const extras=[...new Set([proprio?'auto':opcoes.tema,...(Array.isArray(fases)?fases.map(p=>p?.tema):[])])].filter(k=>k&&!FINGER_PRONTOS.includes(k)&&/^[a-z0-9_-]+$/.test(k));
+  const codigo=(await Promise.all(['fingerarte.js','temas-finger/mundos.js',...extras.map(k=>`temas-finger/${k}.js`),'finger.js'].map(texto))).concat(proprio).join('\n'), canvas=document.createElement('canvas');
   return new Function('mapa','opcoes','canvas', codigo+'\nconst D=planejarFinger(mapa,opcoes), m=motorFinger(canvas,D); return {canvas,D,...m};')(mapa,opcoes,canvas);
 }
 
@@ -331,8 +334,10 @@ $('montar').onclick = async () => {
     }
     if (finger()) {
       diz('Montando fases, dedos e mundos…'); await respira();
-      const tema=$('tema').value, fases=$('finger-fases').value.trim() || undefined;
-      const motor=await criarFinger(mapa,{tema,fases,semente:Number($('semente').value)||7,identidade:arquivo.name,cta:$('cta').value!=='nao'});
+      let tema=$('tema').value, proprio='';
+      if(meu){proprio=await meu.text();tema=(proprio.match(/MUNDOS_FINGER(?:\.(\w+)|\[['"]([\w-]+)['"]\])\s*=/)||[]).slice(1).find(Boolean);if(!tema)throw new Error('Esse arquivo não parece um tema do modo Finger (faltou MUNDOS_FINGER.nome = …).');}
+      const fases=$('finger-fases').value.trim() || undefined;
+      const motor=await criarFinger(mapa,{tema,fases,semente:Number($('semente').value)||7,identidade:arquivo.name,cta:$('cta').value!=='nao'},proprio);
       const som=retroBuffer(await reamostrar(bufferMusica,48000,2,inicio,dur,true),$('finger-audio').value);
       projeto={...motor,mapa:{...mapa,dourados:[]},inicio,dur,nome:arquivo.name.replace(/\.[^.]+$/,''),tema:'finger-'+tema,som};
       pintar(Math.min(motor.D.tempos[0]??2,dur/2));

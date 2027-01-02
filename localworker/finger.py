@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import subprocess
 from multiprocessing import Pool
 import numpy as np
@@ -9,13 +10,26 @@ from analisar import carregar, analisar, reservar_cta
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+PRONTOS = ("auto", "floresta", "neon", "cosmos", "vulcao", "oceano", "castelo", "deserto", "gelo")
+
+def arquivos(op):
+    """Motor, mundos prontos e só os temas de música que este vídeo usa."""
+    pedidos = [op.get("tema") or "auto"] + [f.get("tema") for f in op.get("fases") or [] if isinstance(f, dict)]
+    extras = []
+    for k in dict.fromkeys(k for k in pedidos if k and k not in PRONTOS):
+        if not re.fullmatch(r"[a-z0-9_-]+", k) or not os.path.exists(os.path.join(RAIZ, "temas-finger", k + ".js")):
+            raise SystemExit(f"Tema Finger '{k}' não existe em temas-finger/.")
+        extras.append(f"temas-finger/{k}.js")
+    return ["fingerarte.js", "temas-finger/mundos.js", *extras, "finger.js"]
+
 def pagina(p, mapa, op, popup="nao"):
     from gerar import abrir, por_popup
     br = abrir(p)
     pg = br.new_page(viewport={"width": 540, "height": 960})
     pg.set_content('<meta charset="utf-8"><canvas id="c"></canvas>')
-    with open(os.path.join(RAIZ, "finger.js"), encoding="utf-8") as f:
-        pg.add_script_tag(content=f.read())
+    for nome in arquivos(op):
+        with open(os.path.join(RAIZ, nome), encoding="utf-8") as f:
+            pg.add_script_tag(content=f.read())
     D = pg.evaluate("""([mapa,op]) => {
         window.D=planejarFinger(mapa,op); window.M=motorFinger(document.getElementById('c'),D);
         return D;
@@ -71,6 +85,10 @@ def gerar(o):
         from separar import separar, modelo_para
         stems=separar(o.musica,o.inicio,o.duracao,o.saida,nome=modelo_para(o.seguir))
     mapa=analisar(y, [], o.bpm,o.seguir,"dificil",stems,vias=4,livres=True,com_segurar=False)
+    if stems is not None and not mapa.get("canto"):
+        from analisar import mapa_vocal
+        mapa.update(mapa_vocal(stems.get("vocals"), y))
+    mapa["inicio"], mapa["ajuste"] = o.inicio, o.ajuste_letra
     reservar_cta(mapa,o.cta)
     fases=None
     if o.finger_fases:
@@ -118,3 +136,42 @@ def gerar(o):
     for a in arqs+[lista]: os.remove(a)
     print("pronto:",mp4,flush=True)
 
+
+def conferir(nome, codigo):
+    """Abre um tema de música, desenha as cinco fases e devolve o que falta (usado pelo publicar_tema.py)."""
+    from playwright.sync_api import sync_playwright
+    from gerar import abrir
+    falta=[]
+    mapa=dict(duracao=50,bpm=120,batidas=[i*.5 for i in range(101)],passo_energia=.1,energia=[.3+.6*((i//60)%2) for i in range(500)],
+              notas=[dict(t=i*.5,p=i%2,som=["bumbo","caixa","baixo","melodia"][i%4],f=.8) for i in range(1,100)])
+    with sync_playwright() as p:
+        br=abrir(p); pg=br.new_page(); pg.set_content("<p>")
+        try:
+            for a in ("fingerarte.js","temas-finger/mundos.js"):
+                with open(os.path.join(RAIZ,a),encoding="utf-8") as f: pg.add_script_tag(content=f.read())
+            pg.add_script_tag(content=codigo)
+            with open(os.path.join(RAIZ,"finger.js"),encoding="utf-8") as f: pg.add_script_tag(content=f.read())
+            r=pg.evaluate("""([mapa,nome]) => {
+              const falta=[], F=MUNDOS_FINGER[nome]; if(!F) return ['MUNDOS_FINGER.'+nome];
+              const K=fingerArte(document), ids=new Set();
+              for(let i=0;i<5;i++){ const m=F(K,i); ids.add(m.id);
+                for(const k of ['id','nome','nevoa','onda','piso','parede','poste','arco','pulseira','topo','baixo','topoVivo','baixoVivo','antesDaMao','frente']) if(!m[k]) falta.push('fase '+(i+1)+': '+k); }
+              if(falta.length) return falta;
+              if(ids.size<3) falta.push('pelo menos 3 cenas com id diferente (achei '+ids.size+')');
+              const D=planejarFinger(mapa,{tema:nome}), L=(c)=>{const q=document.createElement('canvas');q.width=90;q.height=160;const g=q.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=false;g.drawImage(c,0,0,90,160);return g.getImageData(0,0,90,160).data;};
+              const medias=[]; let ms=0;
+              for(let i=0;i<5;i++){ const c=document.createElement('canvas'), M=motorFinger(c,D), t=i*10+5.02; M.desenhar(t); const a=L(c);
+                let furo=0; for(let k=3;k<a.length;k+=4) if(a[k]<250) furo++; if(furo) falta.push('fase '+(i+1)+': '+Math.ceil(furo/144)+'% da tela sem pintura');
+                const t0=performance.now(); M.desenhar(t+.3); ms=Math.max(ms,performance.now()-t0); const b=L(c);
+                let mexe=0,n=0; for(let y=0;y<160;y++)for(let x=0;x<90;x++){ if(y>30&&y<80&&x>12&&x<78) continue; if(y>=80&&x>17&&x<64) continue; n++; const k=(y*90+x)*4; if(Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2])>40) mexe++; }
+                if(mexe/n<.06) falta.push('fase '+(i+1)+': fundo quase parado ('+(mexe/n*100).toFixed(0)+'% se mexe, mínimo 6%)');
+                const q=[]; for(const [y0,y1] of [[16,30],[95,115],[130,158]]) for(let z=0;z<3;z++){ let s=0,w=0; for(let y=y0;y<y1;y++)for(let x=0;x<90;x++){if(x>17&&x<64&&y>80)continue;s+=a[(y*90+x)*4+z];w++;} q.push(s/w); } medias.push(q); }
+              let dif=0; for(let i=0;i<5;i++) if(medias.slice(0,i).every(o=>o.reduce((s,v,k)=>s+Math.abs(v-medias[i][k]),0)/9>12)) dif++;
+              if(dif<3) falta.push('pelo menos 3 fases com cores bem diferentes (achei '+dif+')');
+              if(ms>400) falta.push('quadro lento demais ('+Math.round(ms)+' ms): guarde as peças com peca()');
+              return falta; }""",[mapa,nome])
+            falta+=r
+        except Exception as e:
+            falta.append("rodar sem erro: "+str(e).splitlines()[0])
+        finally: br.close()
+    return falta

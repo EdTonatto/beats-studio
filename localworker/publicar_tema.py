@@ -15,7 +15,7 @@ if len(sys.argv) != 3:
     sys.exit(__doc__)
 origem, rotulo = Path(sys.argv[1]).resolve(), sys.argv[2]
 nome = origem.stem
-if not re.fullmatch(r"[a-z][a-z0-9_]*", nome) or nome in ("auto", "comum"):
+if not re.fullmatch(r"[a-z][a-z0-9_-]*", nome) or nome in ("auto", "comum", "mundos"):
     sys.exit(f"Nome de tema inválido: {nome} (use letras minúsculas, números e _)")
 codigo = origem.read_text(encoding="utf-8")
 if re.search(rf"TEMAS_ANEIS\.{nome}\s*=", codigo):     # tema do modo anéis: uma cópia só, usada pela página e pelo Python
@@ -24,10 +24,12 @@ elif re.search(rf"TEMAS_SETAS\.{nome}\s*=", codigo):   # tema do modo setas (dan
     pastas = [raiz / "temas-setas"]
 elif re.search(rf"TEMAS_FAIXAS\.{nome}\s*=", codigo):    # tema do modo 4 faixas (dois dedões): uma cópia só
     pastas = [raiz / "temas-faixas"]
+elif re.search(rf"MUNDOS_FINGER(\.{nome}|\[['\"]{nome}['\"]\])\s*=", codigo):   # tema do modo finger (dedos): uma cópia só
+    pastas = [raiz / "temas-finger"]
 elif re.search(rf"TEMAS\.{nome}\s*=", codigo):
     pastas = [raiz / "temas", raiz / "localworker" / "temas"]
 else:
-    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=..., TEMAS_ANEIS.{nome}=... TEMAS_SETAS.{nome}=... ou TEMAS_FAIXAS.{nome}=...")
+    sys.exit(f"O arquivo precisa definir TEMAS.{nome}=..., TEMAS_ANEIS.{nome}=... TEMAS_SETAS.{nome}=..., TEMAS_FAIXAS.{nome}=... ou MUNDOS_FINGER.{nome}=...")
 # padrão cheio: cada modo tem as peças que deixam o vídeo preenchido e variado
 sem_comentario = re.sub(r"//[^\n]*|/\*.*?\*/", "", codigo, flags=re.S)
 tem = lambda k: re.search(rf"\b{k}\s*[:(=,}}]", sem_comentario)
@@ -40,6 +42,15 @@ if "TEMAS_FAIXAS" in codigo:
             falta = conferir(nome, codigo)
         except ImportError:
             print("Aviso: sem o Playwright instalado, conferi só os nomes das peças.")
+elif "MUNDOS_FINGER" in codigo:
+    falta = [f"reagir ao som com {k}" for k in ("s.bat", "s.grave", "s.boca") if k not in sem_comentario and not (k == "s.boca" and ".est(" in sem_comentario)]
+    if "Math.random" in sem_comentario: falta.append("trocar Math.random por h2()")
+    sys.path.insert(0, str(raiz / "localworker"))
+    try:
+        from finger import conferir
+        falta += conferir(nome, codigo)
+    except ImportError:
+        print("Aviso: sem o Playwright instalado, não abri o tema para conferir.")
 elif "TEMAS_ANEIS" in codigo:
     falta = [k for k in ("cenario", "moldura") if not tem(k)]
 elif "TEMAS_SETAS" in codigo:
