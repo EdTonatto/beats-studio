@@ -125,6 +125,9 @@ def main():
     a.add_argument("--finger-audio", choices=["original","8bit","16bit","hibrido"], default="16bit", help="timbre DSP para Finger Rhythm")
     a.add_argument("--finger-som", choices=["8bit","16bit","ritmo","bateria","semvoz","completa"], default="8bit",
                    help="modo finger, áudio do vídeo: 8bit (padrão) = versão de videogame sem vocal, com a melodia cantada tocada em 8-bit; 16bit = o mesmo, com timbres mais encorpados e eco; ritmo = bateria e baixo; bateria; semvoz = a gravação sem o vocal; completa. Todos menos completa usam o Demucs")
+    a.add_argument("--midi-som", choices=["8bit","16bit"], default="8bit", help="com um .mid ou partitura .json no lugar do MP3: som de 8 ou 16 bits")
+    a.add_argument("--midi-melodia", type=int, help="número da parte do MIDI que é a melodia, se a escolha automática errar")
+    a.add_argument("--sem-levada", action="store_true", help="não acrescenta bateria quando o MIDI não tem")
     a.add_argument("--finger-fases", help="arquivo JSON com fases personalizadas do Finger Rhythm")
     a.add_argument("--semente", type=int, default=7, help="modos aneis e setas: o mesmo número dá o mesmo vídeo")
     a.add_argument("--abrir", help="modo aneis: segundos (dentro do trecho) em que a música abre, ex.: 16,32")
@@ -132,6 +135,11 @@ def main():
     o = a.parse_args(); os.makedirs(o.saida, exist_ok=True); t0 = time.time()
     os.environ["TNTT_ARROBA"], os.environ["TNTT_ARROBA_POPUP"] = o.arroba, o.arroba_popup
     os.environ["TNTT_CTA"] = o.cta
+    from midi import eh_escrita, para_audio
+    if eh_escrita(o.musica):   # música escrita: vira áudio aqui e dispensa a IA
+        o.musica, bpm = para_audio(o); o.bpm = o.bpm or bpm
+        o.finger_som, o.finger_audio, o.separar = "completa", "original", False
+        if o.seguir in ("otimizado", "grito"): o.seguir = "tudo"
     if o.seguir == "otimizado": o.separar = True   # este modo depende das faixas separadas
     if o.separar and o.modo == "aneis": raise SystemExit("--separar vale só para os modos botoes, setas e faixas.")
     if o.separar and o.seguir not in ("tudo", "bumbo", "guitarra", "grito", "otimizado"): raise SystemExit("Com --separar, --seguir aceita tudo (padrão), bumbo, guitarra, grito ou otimizado.")

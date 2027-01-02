@@ -44,6 +44,17 @@ a[hidden],[data-modo][hidden]{display:none!important}
     <legend>1. Música</legend>
     <label for="musica">Áudio ou vídeo (mp3, wav, m4a, mp4)</label>
     <input type="file" id="musica">
+    <label for="midi">Ou um MIDI (.mid), opcional: a música vira 8-bit ou 16-bit, sem vocal e sem IA</label>
+    <input type="file" id="midi" accept=".mid,.midi,.kar,.rmi">
+    <div id="midi-opcoes" hidden>
+      <label for="midi-som">Som do MIDI</label>
+      <select id="midi-som"><option value="8bit">8-bit (videogame antigo)</option><option value="16bit">16-bit (mais encorpado, com eco)</option></select>
+      <label for="midi-melodia">Melodia (troque se a música sair irreconhecível)</label>
+      <select id="midi-melodia"></select>
+      <label class="caixa" for="midi-levada"><input type="checkbox" id="midi-levada" checked> Acrescentar bateria, se o MIDI não tiver</label>
+      <button type="button" id="midi-tirar">Tirar o MIDI</button>
+      <p id="midi-nota" style="color:var(--suave);font-size:13px"></p>
+    </div>
     <label for="trecho">Trecho</label>
     <select id="trecho">
       <option value="auto">Automático (60 a 90 s)</option>
@@ -127,11 +138,13 @@ a[hidden],[data-modo][hidden]{display:none!important}
     </div>
     <p data-modo="botoes setas faixas" style="color:var(--suave);font-size:13px;margin-top:6px">Na prévia a música sempre toca, para você conferir. Nas opções sem música, o MP4 leva só o efeito ou só os estalos.</p>
     <div data-modo="finger" hidden>
+      <div id="finger-gravacao">
       <label for="finger-som">Áudio do vídeo</label>
       <select id="finger-som"><option value="8bit">Versão 8-bit, sem vocal (videogame antigo, como a demonstração)</option><option value="16bit">Versão 16-bit, sem vocal (mais encorpada, com cordas, harpa e eco)</option><option value="ritmo">Só o ritmo (bateria e baixo)</option><option value="bateria">Só a bateria</option><option value="semvoz">Sem o vocal (os instrumentos da gravação)</option><option value="completa">Música completa, com vocal</option></select>
       <p style="color:var(--suave);font-size:13px">Tirar o vocal usa a IA de separação: cerca de 285 MB, baixados uma vez. Use um computador com Chrome ou Edge. As notas seguem o áudio escolhido.</p>
       <label for="finger-audio">Timbre da gravação (não muda as versões 8-bit e 16-bit)</label>
       <select id="finger-audio"><option value="16bit">16-bit (sampler retrô)</option><option value="8bit">8-bit (chiptune DSP)</option><option value="hibrido">Híbrido (original + retrô)</option><option value="original">Original</option></select>
+      </div>
       <label for="finger-fases">Fases (JSON opcional; vazio = 5 fases padrão)</label>
       <textarea id="finger-fases" rows="4" placeholder='[{"dedos":3,"velocidade":"calma","peso":1,"tema":"floresta"}, …]'></textarea>
       <p style="color:var(--suave);font-size:13px">3 calma → 3 média → 4 calma → 4 média → 4 rápida. Tema automático varia por fase e música. O timbre retrô é um efeito DSP, não uma transcrição MIDI.</p>
@@ -186,7 +199,7 @@ a[hidden],[data-modo][hidden]{display:none!important}
 </div>
 </main>
 <script src="popup.js"></script>
-<script type="module" src="app.js?v=20270102-finger5"></script>
+<script type="module" src="app.js?v=20270102-finger6"></script>
 </body>
 </html>
 

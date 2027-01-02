@@ -153,3 +153,19 @@ MUNDOS_FINGER['nome'] = (K0, fase) => {            // fase: 0 a 4 (use fase % 5)
 Escultura: `peca(chave, w, h, ox, oy, e => ...)` desenha uma vez e guarda. A chave precisa ter tudo o que muda o desenho (quadro, boca, piscada, fase). `e` tem `esf`, `cap`, `cai`, `cil`, `cih`, `pol`, `lin`, `moita`, `rocha`, `varre`, `em` (gira e escala) e `olho`; `z` maior fica na frente. Materiais: `mat('#escuro ... #claro', T.textura)`, com 5 a 7 tons; `{ g: .7 }` brilha sozinho. Prontos em `MT`. Cena: `K.ceu`, `K.serra`, `K.nuvens`, `K.estrelas`, `K.agua`, `K.onda`, `K.cascata`, `K.chama`, `K.brilhos`, `luz`. Personagens: `K.est(t, s)` dá quadro, boca, piscada e pulo; `K.olhos` faz o rosto.
 
 Mínimos: cinco fases contando uma história, com pelo menos três cenas de cores bem diferentes; dois personagens originais com rosto, que dançam, piscam e cantam; algo grande que reage ao grave; laterais cheias; pelo menos três coisas em movimento em cada metade da tela. Sem `Math.random`. O `publicar_tema.py` abre o tema, desenha as fases e recusa tela sem pintura, fundo parado, fases parecidas ou quadro lento.
+
+## Partitura em texto (`localworker/midi.py`)
+
+Para compor a versão 8-bit e 16-bit de uma obra em domínio público ou original. `python midi.py NOME.json --saida saida/NOME` cria `NOME-8bit.mp3`, `NOME-16bit.mp3` e `NOME.mid` (o `.mid` vai no campo MIDI do Studio).
+
+```json
+{ "titulo": "Nome", "bpm": 122, "levada": "marcha",
+  "partes": { "A": { "melodia": "A4:.5 A4:.25 A4:.25 r:1 | C#5:1 D5:1", "acordes": "Dm:2 A:2", "segunda": "opcional", "baixo": "opcional" } },
+  "ordem": [["A", 0], ["A", 2], ["A", 4]] }
+```
+
+- Notas `C4` (dó central), `F#4`, `Bb3`; `r` é pausa; depois de `:` vem a duração em batidas. `|` só ajuda a ler.
+- Acordes maiores (`C`) e menores (`Dm`). Em cada parte, melodia, acordes, segunda voz e baixo precisam somar as mesmas batidas: o script avisa quando não fecha.
+- `levada`: `marcha`, `rock`, `valsa` (3 por compasso) ou `nenhuma`. `compasso`: 4 por padrão.
+- O número em `ordem` é a força da repetição, de 0 (calma) a 4 (auge, com a melodia dobrada uma oitava acima). `segunda` entra a partir de 2. Comece baixo e cresça.
+- Melodia entre C4 e C6. O total ideal é de 60 a 75 s.
